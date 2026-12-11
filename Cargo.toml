@@ -35,7 +35,7 @@ chrono = { version = "0.4.46", features = ["serde"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 futures-util = "0.3.34"
 hex = "0.4.3"
-hmac = "0.12"
+hmac = "0.13"
 lettre = { version = "0.11.26", default-features = false, features = ["tokio1", "tokio1-rustls", "ring", "rustls-native-certs", "smtp-transport", "builder"] }
 # `generate`: claves DKIM RSA/Ed25519 para el envío directo (ver src/direct/dkim.rs).
 mail-auth = { version = "0.7", features = ["generate"] }
