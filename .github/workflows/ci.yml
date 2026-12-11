@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    # The tests create a throwaway database per test on this server (see src/db.rs, `testing`).
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: rustmail
+          POSTGRES_PASSWORD: rustmail
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rustmail"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      RUSTMAIL_TEST_DATABASE_URL: postgres://rustmail:rustmail@127.0.0.1:5432/postgres
+      # Backup tests call pg_dump/pg_restore, which must be at least as new as the server.
+      RUSTMAIL_PG_BIN_DIR: /usr/lib/postgresql/18/bin
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL 18 client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo fmt
+        # The code has not been fully run through rustfmt yet: this step reports but does not block.
+        # After running `cargo fmt --all` on the repository, remove `continue-on-error`.
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --all-targets --locked
+      - name: cargo test
+        run: cargo test --locked --no-fail-fast
+
+  web:
+    name: Web (tsc, vitest, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: tsc
+        run: npx tsc --noEmit
+      - name: vitest
+        run: npx vitest run
+      - name: build
+        run: npm run build

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="api">
+  <rect width="56" height="56" rx="16" fill="#475569" fill-opacity=".12"/>
+  <rect x=".5" y=".5" width="55" height="55" rx="15.5" fill="none" stroke="#475569" stroke-opacity=".28"/>
+  <g transform="translate(14 14) scale(1.1667)" fill="none" stroke="#475569" color="#475569" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4.5 4L8 16M16 8l4.5 4-4.5 4M13.5 5.5l-3 13"/></g>
+</svg>

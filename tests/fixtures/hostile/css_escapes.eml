@@ -1,0 +1,24 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: Escapes de CSS
+Message-ID: <css_escapes@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<div style="background:\75 rl(https://evil.example/e1.png)">1</div>
+<div style="background:\000075rl(https://evil.example/e2.png)">2</div>
+<div style="background:u\rl(https://evil.example/e3.png)">3</div>
+<div style="background:\55 RL(https://evil.example/e4.png)">4</div>
+<div style="background:\5c 75rl(https://evil.example/e5.png)">5</div>
+<div style="background-image:image-set(&quot;https://evil.example/e6.png&quot; 1x)">6</div>
+<div style="background-image:-webkit-image-set('https://evil.example/e7.png' 1x)">7</div>
+<div style="background:url(https\3a //evil.example/e8.png)">8</div>
+<div style="background:&#92;75rl(https://evil.example/e9.png)">9</div>
+<div style="background:url(&#x68;ttps://evil.example/e10.png)">10</div>
+<div style="background:ur\
+l(https://evil.example/e11.png)">11</div>
+<div style="--fondo:url(https://evil.example/e12.png);background:var(--fondo)">12</div>
+<div style="background:src(&quot;https://evil.example/e13.png&quot;)">13</div>
+</body></html>

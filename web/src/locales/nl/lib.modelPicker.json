@@ -1,0 +1,22 @@
+{
+  "hint.noKey": "Voer je sleutel in om de modellen te zien",
+  "error.load": "Kan de modellen niet laden",
+  "status.loading": "Modellen laden…",
+  "status.count": {
+    "one": "{count} model beschikbaar",
+    "other": "{count, number} modellen beschikbaar"
+  },
+  "status.none": "De provider heeft geen modellen teruggegeven",
+  "reload.label": "Modellen opnieuw laden",
+  "reload.title": "Opnieuw laden",
+  "option.unavailable": "{id} (niet beschikbaar)",
+  "manual.placeholder": "Exacte modelnaam",
+  "manual.fromList": "Kies uit de lijst",
+  "manual.link": "Typ de naam handmatig",
+  "manual.option": "Typ de naam handmatig…",
+  "select.listFailed": "Kan de lijst niet laden",
+  "select.choose": "Kies een model",
+  "search.placeholder": "Modellen zoeken…",
+  "search.label": "Modellen",
+  "search.noMatch": "Geen modellen gevonden."
+}

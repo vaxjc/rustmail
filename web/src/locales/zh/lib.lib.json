@@ -1,0 +1,20 @@
+{
+  "ui.loading": "正在加载",
+  "chips.invalid": "地址无效",
+  "chips.remove": "移除 {value}",
+  "about.source": "源代码",
+  "about.freeSoftware": "RustMail 是自由软件（{license}）",
+  "codes.fileTitle": "RustMail · 恢复码",
+  "codes.account": "账户：{email}",
+  "codes.generated": "生成时间：{date}",
+  "codes.oneUse": "每个恢复码只能使用一次。请妥善保管。",
+  "codes.fileName": "rustmail-recovery-codes.txt",
+  "passkey.noneCreated": "未创建通行密钥",
+  "passkey.noneChosen": "未选择通行密钥",
+  "passkey.cancelled": "已取消或已超时，请重试。",
+  "passkey.alreadyRegistered": "此通行密钥已在你的账户中注册。",
+  "passkey.notAllowedHere": "此浏览器不允许在当前地址使用通行密钥。",
+  "passkey.notSupported": "此设备不支持通行密钥。",
+  "passkey.failed": "无法使用通行密钥",
+  "api.tooLarge": "文件太大"
+}

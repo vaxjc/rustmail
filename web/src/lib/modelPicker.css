@@ -1,0 +1,30 @@
+/* AI model picker (lib/ModelPicker.tsx). */
+.mp-field > label { font-size: 13px; color: var(--text-2); font-weight: 500; }
+.mp-select, .mp-input {
+  width: 100%; min-width: 0; box-sizing: border-box; font: inherit; color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface);
+}
+.mp-select:focus, .mp-input:focus { outline: 2px solid var(--brand); border-color: transparent; }
+.mp-select:disabled { color: var(--text-3); background: var(--surface-2); cursor: not-allowed; }
+.mp-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mp-hint { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.mp-link { background: none; border: 0; padding: 0; color: var(--brand); font: inherit; cursor: pointer; text-decoration: underline; }
+.mp-bar { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: -4px 0 8px; font-size: 13px; color: var(--text-2); }
+.mp-bar-text.mp-error { color: var(--danger); }
+.mp-spin { animation: mp-spin 0.9s linear infinite; }
+@keyframes mp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mp-spin { animation: none; } }
+
+.mp-combo { position: relative; }
+.mp-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+  max-height: min(320px, 50vh); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-2);
+}
+.mp-opt { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 6px; cursor: pointer; min-height: 32px; justify-content: center; }
+.mp-opt.active { background: var(--hover); }
+.mp-opt.current .mp-opt-label { font-weight: 600; }
+.mp-opt.unavailable .mp-opt-label { color: var(--text-3); }
+.mp-opt.manual { color: var(--brand); border-top: 1px solid var(--border); border-radius: 0 0 6px 6px; }
+.mp-opt-id { font-size: 12px; color: var(--text-3); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.mp-empty { padding: 8px 10px; }

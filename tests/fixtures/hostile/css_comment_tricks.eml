@@ -1,0 +1,16 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: Trucos con comentarios CSS
+Message-ID: <css_comment_tricks@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<div style="background:u/**/rl(https://evil.example/c1.png)">a</div>
+<div style="background:url(/**/https://evil.example/c2.png)">b</div>
+<div style="background-image:/*x*/url( 'https://evil.example/c3.png' )">c</div>
+<div style="width:expression(alert(1))">d</div>
+<div style="color:red;/*;background:url(https://evil.example/c4.png)*/;background:url(https://evil.example/c5.png)">e</div>
+<div style="background:url(https://evil.example/c6.png)/*">f</div>
+</body></html>

@@ -1,0 +1,24 @@
+From: Facturas <facturas@proveedor.example>
+To: ana@rustmail.test
+Subject: Factura 2026-114
+Message-ID: <mismatched_attachment@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b2"
+
+--b2
+Content-Type: text/plain; charset=utf-8
+
+Adjunto la factura.
+--b2
+Content-Type: application/pdf; name="factura.pdf"
+Content-Disposition: attachment; filename="factura.pdf"
+Content-Transfer-Encoding: base64
+
+TVqQAAMAAAAEAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABUaGlzIHByb2dyYW0gY2Fubm90IGJlIHJ1biBpbiBET1MgbW9kZQ==
+--b2
+Content-Type: image/png; name="logo.png"
+Content-Disposition: attachment; filename="logo.png"
+
+<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>
+--b2--

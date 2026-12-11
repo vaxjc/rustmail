@@ -1,0 +1,61 @@
+{
+  "reason.homoglyph": "używa liter lub cyfr łatwych do pomylenia z innymi",
+  "reason.other_suffix": "ma taką samą nazwę z innym zakończeniem",
+  "reason.typo": "zmienia jedną lub dwie litery",
+  "reason.embedded": "umieszcza tę nazwę wewnątrz innej domeny",
+  "reason.other": "jest inna",
+  "warn.spoofed": "<b>Możliwe podszywanie się.</b> Ta wiadomość twierdzi, że pochodzi z Twojej organizacji ({email}), ale nie udało się zweryfikować, że została stamtąd wysłana. Nie odpowiadaj, nie otwieraj załączników ani linków i powiadom osobę zarządzającą RustMail.",
+  "warn.authFail": "Ta wiadomość nie przeszła weryfikacji nadawcy (DMARC lub SPF i DKIM). Mogła nie zostać wysłana z adresu {email}. Zachowaj ostrożność w przypadku linków, załączników i próśb o płatność.",
+  "warn.lookalikeOrg": "Domena <b>{domain}</b> wygląda jak <b>{target}</b> (domena Twojej organizacji), ale nie jest taka sama: {reason}.",
+  "warn.lookalikeContact": "Domena <b>{domain}</b> wygląda jak <b>{target}</b> (jeden z Twoich stałych kontaktów), ale nie jest taka sama: {reason}.",
+  "warn.displayAddress": "Nazwa „{name}” sugeruje adres <b>{claims}</b>, ale wiadomość pochodzi z adresu {email}. Patrz na adres, a nie na nazwę.",
+  "warn.displayOrg": "Nazwa „{name}” sugeruje Twoją organizację ({claims}), ale wiadomość pochodzi z adresu {email}. Patrz na adres, a nie na nazwę.",
+  "warn.displayBrand": "Nazwa „{name}” sugeruje <b>{claims}</b>, ale wiadomość pochodzi z adresu {email}. Patrz na adres, a nie na nazwę.",
+  "warn.punycode": "Domena nadawcy zawiera znaki specjalne: zapisano ją jako <b>{unicode}</b> ({ascii}). Sprawdź, czy to na pewno ten nadawca, za którego go uważasz.",
+  "warn.replyTo": "Jeśli odpowiesz, odpowiedź trafi na adres <b>{address}</b>, w innej domenie niż domena nadawcy.",
+  "warn.firstTime": "Pierwszy raz otrzymujesz e-mail z tego adresu.",
+  "shield.blocked": {
+    "one": "Zablokowano {count} moduł śledzący",
+    "few": "Zablokowano {count} moduły śledzące",
+    "many": "Zablokowano {count} modułów śledzących",
+    "other": "Zablokowano {count, number} modułu śledzącego"
+  },
+  "shield.active": "Ochrona prywatności włączona",
+  "shield.trackers": "Usunięto piksele śledzące, które informują nadawcę, kiedy i gdzie otwierasz wiadomość.",
+  "shield.trackersFrom": "Usunięto piksele śledzące, które informują nadawcę, kiedy i gdzie otwierasz wiadomość, pochodzące z: <domains>{list}</domains>.",
+  "shield.links": {
+    "one": "Oczyszczono {count} link: bez parametrów śledzących (utm_…, fbclid, mc_eid…).",
+    "few": "Oczyszczono {count} linki: bez parametrów śledzących (utm_…, fbclid, mc_eid…).",
+    "many": "Oczyszczono {count} linków: bez parametrów śledzących (utm_…, fbclid, mc_eid…).",
+    "other": "Oczyszczono {count, number} linku: bez parametrów śledzących (utm_…, fbclid, mc_eid…)."
+  },
+  "shield.images": {
+    "one": "{count} obraz wczytano przez serwer proxy RustMail: nadawca nie widzi Twojego adresu IP ani przeglądarki.",
+    "few": "{count} obrazy wczytano przez serwer proxy RustMail: nadawca nie widzi Twojego adresu IP ani przeglądarki.",
+    "many": "{count} obrazów wczytano przez serwer proxy RustMail: nadawca nie widzi Twojego adresu IP ani przeglądarki.",
+    "other": "{count, number} obrazu wczytano przez serwer proxy RustMail: nadawca nie widzi Twojego adresu IP ani przeglądarki."
+  },
+  "shield.settings": "Ustawienia prywatności",
+  "images.alwaysToast": "Obrazy od {email} będą zawsze wyświetlane",
+  "images.loadFailed": "Nie udało się wczytać obrazów",
+  "images.blocked": {
+    "one": "Zablokowano 1 zdalny obraz, aby chronić Twoją prywatność.",
+    "few": "Zablokowano {count} zdalne obrazy, aby chronić Twoją prywatność.",
+    "many": "Zablokowano {count} zdalnych obrazów, aby chronić Twoją prywatność.",
+    "other": "Zablokowano {count, number} zdalnego obrazu, aby chronić Twoją prywatność."
+  },
+  "images.off": "Zdalne obrazy są wyłączone w Ustawieniach → Prywatność.",
+  "images.show": "Pokaż obrazy",
+  "images.always": "Zawsze pokazuj od tego nadawcy",
+  "link.textMismatch": "Tekst linku wyświetla „{shown}”, ale w rzeczywistości prowadzi do innej witryny.",
+  "link.punycode": "Domena zawiera znaki specjalne ({ascii}); może naśladować inną domenę, używając podobnych liter.",
+  "link.nonLatin": "Domena zawiera litery spoza podstawowego alfabetu łacińskiego.",
+  "link.ip": "Link prowadzi do adresu IP zamiast do domeny.",
+  "link.lookalike": "Domena wygląda jak „{domain}”, ale nie jest taka sama.",
+  "link.userinfo": "Link zawiera nazwę użytkownika lub hasło przed domeną, co jest częstą sztuczką oszustów.",
+  "link.title": "Zamierzasz otworzyć: {host}",
+  "link.open": "Otwórz link",
+  "link.leaving": "Zamierzasz opuścić RustMail.",
+  "link.realDomain": "Rzeczywista domena",
+  "link.fullAddress": "Pełny adres"
+}

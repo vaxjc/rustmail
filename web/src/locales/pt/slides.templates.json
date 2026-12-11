@@ -1,0 +1,306 @@
+{
+  "proposal": {
+    "title": "Proposta para [Cliente]",
+    "subtitle": "Preparada por [Sua empresa] · [Data]",
+    "slides": [
+      {
+        "title": "O que entendemos",
+        "bullets": [
+          "A situação atual do cliente",
+          "Principais desafios",
+          "O que sucesso significa para você"
+        ]
+      },
+      {
+        "title": "Nossa proposta",
+        "bullets": [
+          "Uma abordagem em três fases",
+          "Uma equipe dedicada",
+          "Resultados mensuráveis desde o primeiro mês"
+        ]
+      },
+      {
+        "title": "Cronograma",
+        "bullets": [
+          "Fase 1 · Diagnóstico (2 semanas)",
+          "Fase 2 · Implantação (6 semanas)",
+          "Fase 3 · Acompanhamento (contínuo)"
+        ]
+      },
+      {
+        "title": "Investimento",
+        "bullets": [
+          "Plano básico",
+          "Plano completo",
+          "Condições de pagamento"
+        ]
+      },
+      {
+        "title": "Próximos passos",
+        "bullets": [
+          "Revisar a proposta em conjunto",
+          "Assinar o contrato",
+          "Reunião de início"
+        ],
+        "notes": "Encerre com uma data específica para a próxima reunião."
+      }
+    ]
+  },
+  "quarterly": {
+    "title": "Relatório trimestral",
+    "subtitle": "T[N] · [Ano]",
+    "slides": [
+      {
+        "title": "Resumo",
+        "bullets": [
+          "Receita acima da meta",
+          "Dois lançamentos concluídos",
+          "Nova equipe de suporte"
+        ]
+      },
+      {
+        "title": "Receita por mês",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Principais métricas",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "O que aprendemos",
+        "bullets": [
+          "O que funcionou",
+          "O que não funcionou",
+          "O que vamos mudar"
+        ]
+      },
+      {
+        "title": "Prioridades do próximo trimestre",
+        "bullets": [
+          "Prioridade 1",
+          "Prioridade 2",
+          "Prioridade 3"
+        ]
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Mês 1",
+        "Mês 2",
+        "Mês 3"
+      ],
+      "series": [
+        {
+          "name": "Receita",
+          "values": [
+            120,
+            145,
+            170
+          ]
+        },
+        {
+          "name": "Meta",
+          "values": [
+            130,
+            140,
+            150
+          ]
+        }
+      ]
+    },
+    "table": [
+      [
+        "Métrica",
+        "Meta",
+        "Realizado"
+      ],
+      [
+        "Novos clientes",
+        "120",
+        "134"
+      ],
+      [
+        "Retenção",
+        "92%",
+        "94%"
+      ],
+      [
+        "Satisfação",
+        "4,5",
+        "4,6"
+      ]
+    ]
+  },
+  "course": {
+    "title": "Tema da aula",
+    "subtitle": "Curso · Encontro [N]",
+    "slides": [
+      {
+        "title": "Objetivos de hoje",
+        "bullets": [
+          "Entender o conceito principal",
+          "Ver exemplos práticos",
+          "Resolver um exercício em grupo"
+        ]
+      },
+      {
+        "title": "Conceitos-chave",
+        "layout": "section",
+        "subtitle": "O essencial em poucas ideias"
+      },
+      {
+        "title": "Explicação",
+        "bullets": [
+          "Definição",
+          "Por que é importante",
+          "Erros comuns"
+        ]
+      },
+      {
+        "title": "Exemplo resolvido",
+        "bullets": [
+          "O problema",
+          "Solução passo a passo",
+          "Resultado"
+        ]
+      },
+      {
+        "title": "Exercício",
+        "bullets": [
+          "Instruções",
+          "Tempo: 15 minutos",
+          "Discussão em grupo"
+        ]
+      },
+      {
+        "title": "Resumo e tarefa de casa",
+        "bullets": [
+          "Ideias para lembrar",
+          "Leitura recomendada",
+          "Tarefa para o próximo encontro"
+        ]
+      }
+    ]
+  },
+  "team": {
+    "title": "Conheça a equipe",
+    "subtitle": "[Nome da equipe]",
+    "slides": [
+      {
+        "title": "Nossa missão",
+        "layout": "section",
+        "subtitle": "Uma frase que explica por que existimos"
+      },
+      {
+        "title": "Quem somos",
+        "bullets": [
+          "Pessoa 1 · Função",
+          "Pessoa 2 · Função",
+          "Pessoa 3 · Função",
+          "Pessoa 4 · Função"
+        ]
+      },
+      {
+        "title": "Como trabalhamos",
+        "bullets": [
+          "Reuniões semanais",
+          "Metas trimestrais",
+          "Comunicação aberta"
+        ]
+      },
+      {
+        "title": "Conquistas recentes",
+        "bullets": [
+          "Conquista 1",
+          "Conquista 2",
+          "Conquista 3"
+        ]
+      },
+      {
+        "title": "Como falar conosco",
+        "bullets": [
+          "E-mail da equipe",
+          "Canal de chat",
+          "Horário de atendimento"
+        ]
+      }
+    ]
+  },
+  "pitch": {
+    "title": "[Nome do projeto]",
+    "subtitle": "Uma frase que resume tudo",
+    "slides": [
+      {
+        "title": "O problema",
+        "bullets": [
+          "Quem o tem",
+          "Quanto custa a eles",
+          "Por que agora"
+        ]
+      },
+      {
+        "title": "A solução",
+        "bullets": [
+          "O que fazemos",
+          "Como funciona",
+          "Por que é melhor"
+        ]
+      },
+      {
+        "title": "Mercado",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Modelo de negócio",
+        "bullets": [
+          "Como ganhamos dinheiro",
+          "Preços",
+          "Canais"
+        ]
+      },
+      {
+        "title": "Tração",
+        "bullets": [
+          "Usuários",
+          "Receita",
+          "Parceiros"
+        ]
+      },
+      {
+        "title": "Equipe",
+        "bullets": [
+          "Fundador · experiência",
+          "Cofundador · experiência"
+        ]
+      },
+      {
+        "title": "Nosso pedido",
+        "layout": "section",
+        "subtitle": "Investimento, parceiros ou apoio"
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Mercado total",
+        "Mercado endereçável",
+        "Alvo"
+      ],
+      "series": [
+        {
+          "name": "Mercado",
+          "values": [
+            60,
+            30,
+            10
+          ]
+        }
+      ]
+    }
+  }
+}

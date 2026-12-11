@@ -1,0 +1,306 @@
+{
+  "proposal": {
+    "title": "Voorstel voor [Klant]",
+    "subtitle": "Opgesteld door [Jouw bedrijf] · [Datum]",
+    "slides": [
+      {
+        "title": "Wat we begrepen hebben",
+        "bullets": [
+          "De huidige situatie van de klant",
+          "Belangrijkste uitdagingen",
+          "Wat succes voor jou betekent"
+        ]
+      },
+      {
+        "title": "Ons voorstel",
+        "bullets": [
+          "Een aanpak in drie fasen",
+          "Een vast team",
+          "Meetbare resultaten vanaf de eerste maand"
+        ]
+      },
+      {
+        "title": "Planning",
+        "bullets": [
+          "Fase 1 · Verkenning (2 weken)",
+          "Fase 2 · Uitrol (6 weken)",
+          "Fase 3 · Opvolging (doorlopend)"
+        ]
+      },
+      {
+        "title": "Investering",
+        "bullets": [
+          "Basispakket",
+          "Volledig pakket",
+          "Betalingsvoorwaarden"
+        ]
+      },
+      {
+        "title": "Vervolgstappen",
+        "bullets": [
+          "Het voorstel samen doornemen",
+          "De overeenkomst ondertekenen",
+          "Kick-off-bijeenkomst"
+        ],
+        "notes": "Sluit af met een concrete datum voor de volgende bijeenkomst."
+      }
+    ]
+  },
+  "quarterly": {
+    "title": "Kwartaalrapport",
+    "subtitle": "K[N] · [Jaar]",
+    "slides": [
+      {
+        "title": "Samenvatting",
+        "bullets": [
+          "Omzet boven target",
+          "Twee lanceringen afgerond",
+          "Nieuw supportteam"
+        ]
+      },
+      {
+        "title": "Omzet per maand",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Kerncijfers",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Wat we geleerd hebben",
+        "bullets": [
+          "Wat werkte",
+          "Wat niet werkte",
+          "Wat we gaan veranderen"
+        ]
+      },
+      {
+        "title": "Prioriteiten volgend kwartaal",
+        "bullets": [
+          "Prioriteit 1",
+          "Prioriteit 2",
+          "Prioriteit 3"
+        ]
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Maand 1",
+        "Maand 2",
+        "Maand 3"
+      ],
+      "series": [
+        {
+          "name": "Omzet",
+          "values": [
+            120,
+            145,
+            170
+          ]
+        },
+        {
+          "name": "Target",
+          "values": [
+            130,
+            140,
+            150
+          ]
+        }
+      ]
+    },
+    "table": [
+      [
+        "Kerncijfer",
+        "Target",
+        "Werkelijk"
+      ],
+      [
+        "Nieuwe klanten",
+        "120",
+        "134"
+      ],
+      [
+        "Retentie",
+        "92%",
+        "94%"
+      ],
+      [
+        "Tevredenheid",
+        "4,5",
+        "4,6"
+      ]
+    ]
+  },
+  "course": {
+    "title": "Onderwerp van de les",
+    "subtitle": "Cursus · Les [N]",
+    "slides": [
+      {
+        "title": "Doelen van vandaag",
+        "bullets": [
+          "Het hoofdconcept begrijpen",
+          "Praktijkvoorbeelden zien",
+          "Een opdracht in groepen oplossen"
+        ]
+      },
+      {
+        "title": "Kernbegrippen",
+        "layout": "section",
+        "subtitle": "De essentie in een paar ideeën"
+      },
+      {
+        "title": "Uitleg",
+        "bullets": [
+          "Definitie",
+          "Waarom het ertoe doet",
+          "Veelgemaakte fouten"
+        ]
+      },
+      {
+        "title": "Uitgewerkt voorbeeld",
+        "bullets": [
+          "Het probleem",
+          "Oplossing stap voor stap",
+          "Resultaat"
+        ]
+      },
+      {
+        "title": "Oefening",
+        "bullets": [
+          "Instructies",
+          "Tijd: 15 minuten",
+          "Groepsdiscussie"
+        ]
+      },
+      {
+        "title": "Samenvatting en huiswerk",
+        "bullets": [
+          "Ideeën om te onthouden",
+          "Aanbevolen literatuur",
+          "Huiswerk voor de volgende les"
+        ]
+      }
+    ]
+  },
+  "team": {
+    "title": "Maak kennis met het team",
+    "subtitle": "[Teamnaam]",
+    "slides": [
+      {
+        "title": "Onze missie",
+        "layout": "section",
+        "subtitle": "Eén zin die uitlegt waarom we bestaan"
+      },
+      {
+        "title": "Wie we zijn",
+        "bullets": [
+          "Persoon 1 · Rol",
+          "Persoon 2 · Rol",
+          "Persoon 3 · Rol",
+          "Persoon 4 · Rol"
+        ]
+      },
+      {
+        "title": "Hoe we werken",
+        "bullets": [
+          "Wekelijkse overleggen",
+          "Kwartaaldoelen",
+          "Open communicatie"
+        ]
+      },
+      {
+        "title": "Recente resultaten",
+        "bullets": [
+          "Resultaat 1",
+          "Resultaat 2",
+          "Resultaat 3"
+        ]
+      },
+      {
+        "title": "Zo bereik je ons",
+        "bullets": [
+          "Team-e-mail",
+          "Chatkanaal",
+          "Spreekuur"
+        ]
+      }
+    ]
+  },
+  "pitch": {
+    "title": "[Projectnaam]",
+    "subtitle": "Eén zin die het samenvat",
+    "slides": [
+      {
+        "title": "Het probleem",
+        "bullets": [
+          "Wie het heeft",
+          "Wat het hen kost",
+          "Waarom nu"
+        ]
+      },
+      {
+        "title": "De oplossing",
+        "bullets": [
+          "Wat we doen",
+          "Hoe het werkt",
+          "Waarom het beter is"
+        ]
+      },
+      {
+        "title": "Markt",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Verdienmodel",
+        "bullets": [
+          "Hoe we geld verdienen",
+          "Prijzen",
+          "Kanalen"
+        ]
+      },
+      {
+        "title": "Traction",
+        "bullets": [
+          "Gebruikers",
+          "Omzet",
+          "Partners"
+        ]
+      },
+      {
+        "title": "Team",
+        "bullets": [
+          "Oprichter · ervaring",
+          "Medeoprichter · ervaring"
+        ]
+      },
+      {
+        "title": "Onze vraag",
+        "layout": "section",
+        "subtitle": "Investering, partners of steun"
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Totale markt",
+        "Bereikbare markt",
+        "Doelgroep"
+      ],
+      "series": [
+        {
+          "name": "Markt",
+          "values": [
+            60,
+            30,
+            10
+          ]
+        }
+      ]
+    }
+  }
+}

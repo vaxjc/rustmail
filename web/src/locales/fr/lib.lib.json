@@ -1,0 +1,20 @@
+{
+  "ui.loading": "Chargement",
+  "chips.invalid": "Adresse non valide",
+  "chips.remove": "Supprimer {value}",
+  "about.source": "Code source",
+  "about.freeSoftware": "RustMail est un logiciel libre ({license})",
+  "codes.fileTitle": "RustMail · Codes de récupération",
+  "codes.account": "Compte : {email}",
+  "codes.generated": "Généré le : {date}",
+  "codes.oneUse": "Chaque code ne fonctionne qu’une seule fois. Conservez-les en lieu sûr.",
+  "codes.fileName": "rustmail-recovery-codes.txt",
+  "passkey.noneCreated": "Aucune clé d’accès n’a été créée",
+  "passkey.noneChosen": "Aucune clé d’accès n’a été choisie",
+  "passkey.cancelled": "Annulé ou délai dépassé. Réessayez.",
+  "passkey.alreadyRegistered": "Cette clé d’accès est déjà enregistrée sur votre compte.",
+  "passkey.notAllowedHere": "Ce navigateur n’autorise pas les clés d’accès à cette adresse.",
+  "passkey.notSupported": "Cet appareil ne prend pas en charge les clés d’accès.",
+  "passkey.failed": "Impossible d’utiliser la clé d’accès",
+  "api.tooLarge": "Le fichier est trop volumineux"
+}

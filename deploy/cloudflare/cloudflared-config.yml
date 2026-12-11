@@ -1,0 +1,21 @@
+# Locally managed Cloudflare Tunnel (cloudflared installed on the server itself, without Docker).
+# With Docker Compose, the `tunnel` profile with a token is simpler (see docs/DEPLOY.md).
+#
+# Steps:
+#   cloudflared tunnel login
+#   cloudflared tunnel create rustmail                 # creates the tunnel and its credentials file
+#   cloudflared tunnel route dns rustmail mail.example.com
+#   sudo cp cloudflared-config.yml /etc/cloudflared/config.yml   # then edit it
+#   sudo cloudflared service install
+#
+# RustMail must listen on 127.0.0.1:8080 (RUSTMAIL_HTTP_ADDR) on this same machine.
+
+tunnel: TUNNEL-ID                                      # shown by `cloudflared tunnel create`
+credentials-file: /etc/cloudflared/TUNNEL-ID.json      # copy the generated .json here
+
+ingress:
+  - hostname: mail.example.com
+    service: http://127.0.0.1:8080
+    # cloudflared keeps the original Host header; RustMail needs it to validate Origin.
+  # Any other host name: 404.
+  - service: http_status:404

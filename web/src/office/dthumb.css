@@ -1,0 +1,4 @@
+/* RustMail document thumbnails (web/src/office/DriveThumb.tsx). */
+.ofc-dthumb { display: block; width: 78%; height: 92%; margin: 8% auto 0; background: #fff; border-radius: 3px 3px 0 0; border-top: 3px solid var(--brand); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); overflow: hidden; padding: 8px 10px; text-align: left; }
+.ofc-dthumb-text { display: block; font-size: 6.5px; line-height: 1.45; color: #444; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ofc-dthumb-icon { display: grid; place-items: center; height: 100%; opacity: 0.8; }

@@ -1,0 +1,306 @@
+{
+  "proposal": {
+    "title": "Proposition pour [Client]",
+    "subtitle": "Préparée par [Votre société] · [Date]",
+    "slides": [
+      {
+        "title": "Ce que nous avons compris",
+        "bullets": [
+          "La situation actuelle du client",
+          "Les principaux défis",
+          "Ce que signifie la réussite pour vous"
+        ]
+      },
+      {
+        "title": "Notre proposition",
+        "bullets": [
+          "Une approche en trois phases",
+          "Une équipe dédiée",
+          "Des résultats mesurables dès le premier mois"
+        ]
+      },
+      {
+        "title": "Calendrier",
+        "bullets": [
+          "Phase 1 · Découverte (2 semaines)",
+          "Phase 2 · Déploiement (6 semaines)",
+          "Phase 3 · Suivi (en continu)"
+        ]
+      },
+      {
+        "title": "Investissement",
+        "bullets": [
+          "Formule de base",
+          "Formule complète",
+          "Conditions de paiement"
+        ]
+      },
+      {
+        "title": "Prochaines étapes",
+        "bullets": [
+          "Examiner la proposition ensemble",
+          "Signer l’accord",
+          "Réunion de lancement"
+        ],
+        "notes": "Terminez par une date précise pour la prochaine réunion."
+      }
+    ]
+  },
+  "quarterly": {
+    "title": "Rapport trimestriel",
+    "subtitle": "T[N] · [Année]",
+    "slides": [
+      {
+        "title": "Synthèse",
+        "bullets": [
+          "Chiffre d’affaires supérieur à l’objectif",
+          "Deux lancements réalisés",
+          "Nouvelle équipe support"
+        ]
+      },
+      {
+        "title": "Chiffre d’affaires par mois",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Indicateurs clés",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Ce que nous avons appris",
+        "bullets": [
+          "Ce qui a fonctionné",
+          "Ce qui n’a pas fonctionné",
+          "Ce que nous allons changer"
+        ]
+      },
+      {
+        "title": "Priorités du prochain trimestre",
+        "bullets": [
+          "Priorité 1",
+          "Priorité 2",
+          "Priorité 3"
+        ]
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Mois 1",
+        "Mois 2",
+        "Mois 3"
+      ],
+      "series": [
+        {
+          "name": "Chiffre d’affaires",
+          "values": [
+            120,
+            145,
+            170
+          ]
+        },
+        {
+          "name": "Objectif",
+          "values": [
+            130,
+            140,
+            150
+          ]
+        }
+      ]
+    },
+    "table": [
+      [
+        "Indicateur",
+        "Objectif",
+        "Réel"
+      ],
+      [
+        "Nouveaux clients",
+        "120",
+        "134"
+      ],
+      [
+        "Fidélisation",
+        "92%",
+        "94%"
+      ],
+      [
+        "Satisfaction",
+        "4.5",
+        "4.6"
+      ]
+    ]
+  },
+  "course": {
+    "title": "Sujet du cours",
+    "subtitle": "Cours · Séance [N]",
+    "slides": [
+      {
+        "title": "Objectifs du jour",
+        "bullets": [
+          "Comprendre le concept principal",
+          "Voir des exemples pratiques",
+          "Résoudre un exercice en groupe"
+        ]
+      },
+      {
+        "title": "Concepts clés",
+        "layout": "section",
+        "subtitle": "L’essentiel en quelques idées"
+      },
+      {
+        "title": "Explication",
+        "bullets": [
+          "Définition",
+          "Pourquoi c’est important",
+          "Erreurs courantes"
+        ]
+      },
+      {
+        "title": "Exemple commenté",
+        "bullets": [
+          "Le problème",
+          "Solution pas à pas",
+          "Résultat"
+        ]
+      },
+      {
+        "title": "Exercice",
+        "bullets": [
+          "Consignes",
+          "Durée : 15 minutes",
+          "Discussion en groupe"
+        ]
+      },
+      {
+        "title": "Synthèse et travail à faire",
+        "bullets": [
+          "Idées à retenir",
+          "Lectures recommandées",
+          "Travail pour la prochaine séance"
+        ]
+      }
+    ]
+  },
+  "team": {
+    "title": "Rencontrez l’équipe",
+    "subtitle": "[Nom de l’équipe]",
+    "slides": [
+      {
+        "title": "Notre mission",
+        "layout": "section",
+        "subtitle": "Une phrase qui explique pourquoi nous existons"
+      },
+      {
+        "title": "Qui nous sommes",
+        "bullets": [
+          "Personne 1 · Rôle",
+          "Personne 2 · Rôle",
+          "Personne 3 · Rôle",
+          "Personne 4 · Rôle"
+        ]
+      },
+      {
+        "title": "Comment nous travaillons",
+        "bullets": [
+          "Réunions hebdomadaires",
+          "Objectifs trimestriels",
+          "Communication ouverte"
+        ]
+      },
+      {
+        "title": "Réalisations récentes",
+        "bullets": [
+          "Réalisation 1",
+          "Réalisation 2",
+          "Réalisation 3"
+        ]
+      },
+      {
+        "title": "Comment nous joindre",
+        "bullets": [
+          "E-mail de l’équipe",
+          "Canal de discussion",
+          "Permanences"
+        ]
+      }
+    ]
+  },
+  "pitch": {
+    "title": "[Nom du projet]",
+    "subtitle": "Une phrase qui résume tout",
+    "slides": [
+      {
+        "title": "Le problème",
+        "bullets": [
+          "Qui est concerné",
+          "Ce que cela lui coûte",
+          "Pourquoi maintenant"
+        ]
+      },
+      {
+        "title": "La solution",
+        "bullets": [
+          "Ce que nous faisons",
+          "Comment cela fonctionne",
+          "Pourquoi c’est mieux"
+        ]
+      },
+      {
+        "title": "Marché",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Modèle économique",
+        "bullets": [
+          "Comment nous gagnons de l’argent",
+          "Tarifs",
+          "Canaux"
+        ]
+      },
+      {
+        "title": "Traction",
+        "bullets": [
+          "Utilisateurs",
+          "Chiffre d’affaires",
+          "Partenaires"
+        ]
+      },
+      {
+        "title": "Équipe",
+        "bullets": [
+          "Fondateur · expérience",
+          "Cofondateur · expérience"
+        ]
+      },
+      {
+        "title": "Notre demande",
+        "layout": "section",
+        "subtitle": "Investissement, partenaires ou soutien"
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Marché total",
+        "Marché adressable",
+        "Cible"
+      ],
+      "series": [
+        {
+          "name": "Marché",
+          "values": [
+            60,
+            30,
+            10
+          ]
+        }
+      ]
+    }
+  }
+}

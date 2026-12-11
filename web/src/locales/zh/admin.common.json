@@ -1,0 +1,11 @@
+{
+  "title.withModule": "{title} · {module} · RustMail",
+  "title.plain": "{title} · RustMail",
+  "confirm.typeToConfirm": "输入 <b>{text}</b> 以确认",
+  "address.localLabel": "地址名称（@ 之前）",
+  "address.localPlaceholder": "名称",
+  "address.domain": "域名",
+  "password.generate": "生成",
+  "password.copy": "复制密码",
+  "password.show": "显示密码"
+}

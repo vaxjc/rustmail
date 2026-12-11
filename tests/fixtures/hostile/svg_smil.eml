@@ -1,0 +1,19 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: SVG con SMIL
+Message-ID: <svg_smil@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" onload="alert(1)">
+<a xlink:href="javascript:alert(1)"><text x="0" y="15">clic</text></a>
+<a href="#"><animate attributeName="href" values="javascript:alert(2)"/><set attributeName="href" to="javascript:alert(3)"/><animate attributeName="href" from="#" by="javascript:alert(4)"/><text>x</text></a>
+<rect width="10" height="10" fill="url(https://evil.example/f.svg#p)" filter="url(https://evil.example/f.svg#y)" style="mask:url(https://evil.example/m.svg#m)"/>
+<image href="https://evil.example/svgimg.png" xlink:href="https://evil.example/svgimg2.png"/>
+<use href="https://evil.example/u.svg#a"/>
+<foreignObject><iframe src="https://evil.example/fo.html"></iframe></foreignObject>
+<feImage xlink:href="https://evil.example/fe.png"/>
+</svg>
+</body></html>

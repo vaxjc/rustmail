@@ -1,0 +1,36 @@
+# Build artifacts and local dependencies (they are built inside the image)
+target/
+web/node_modules/
+web/dist/
+web/tsconfig.tsbuildinfo
+**/node_modules/
+
+# Local data: must never end up in the image
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Version control, editors and OS
+.git/
+.gitignore
+.claude/
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Deployment kit and secrets
+deploy/
+.env
+*.env
+
+# Docs and tests aren't needed to build
+docs/
+tests/
+scripts/
+*.md
+# Keys: never inside the image
+*.key
+rustmail-master.key
+orbita-master.key

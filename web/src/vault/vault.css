@@ -1,0 +1,55 @@
+/* Vault and PGP */
+.vlt-form { display: flex; flex-direction: column; gap: 10px; }
+.vlt-form textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; box-sizing: border-box; }
+.vlt-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding-left: 0; }
+.vlt-warn { display: flex; gap: 8px; align-items: flex-start; background: color-mix(in srgb, var(--amber) 14%, transparent); border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 10px; line-height: 1.45; }
+.vlt-warn svg { flex: none; margin-top: 2px; }
+
+.vlt-locked { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.vlt-locked span { flex: 1 1 200px; }
+
+.vlt-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.vlt-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.vlt-badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.vlt-badge.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.vlt-badge.warn { color: var(--text); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.vlt-badge.vault { color: var(--brand-strong); border-color: color-mix(in srgb, var(--brand) 35%, transparent); background: var(--brand-softer); }
+.vlt-msg-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+
+.vlt-phrase { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.vlt-phrase li { padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); overflow-wrap: anywhere; }
+.vlt-phrase li span { display: inline-block; min-width: 1.6em; font-size: 11px; }
+.vlt-check { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+.vlt-card h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; font-size: 16px; }
+.vlt-block { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; }
+.vlt-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 12px; }
+.vlt-dl dt { color: var(--text-2); }
+.vlt-dl dd { margin: 0; min-width: 0; }
+.vlt-fpr { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; word-break: break-word; }
+.vlt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.vlt-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.vlt-check-row { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+.vlt-check-row input { margin-top: 3px; flex: none; }
+.vlt-options { margin: 8px 0; }
+.vlt-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; }
+.vlt-progress progress { flex: 1 1 160px; height: 10px; }
+.vlt-list { margin: 0 0 8px; padding-left: 20px; line-height: 1.5; }
+.vlt-details { margin-top: 16px; }
+.vlt-details summary { cursor: pointer; color: var(--brand-strong); }
+.vlt-details ul { line-height: 1.5; }
+.vlt-contacts { list-style: none; padding: 0; margin: 0; }
+.vlt-contacts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.vlt-contacts li > div { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
+
+.vlt-compose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.vlt-compose.on { background: var(--brand-softer); }
+.vlt-compose .muted { flex: 1 1 200px; min-width: 0; }
+.vlt-e2ee { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 600px) {
+  .vlt-phrase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vlt-check { grid-template-columns: 1fr; }
+  .vlt-dl { grid-template-columns: 1fr; }
+  .vlt-dl dt { margin-top: 6px; }
+}

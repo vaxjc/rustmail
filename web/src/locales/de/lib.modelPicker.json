@@ -1,0 +1,22 @@
+{
+  "hint.noKey": "Geben Sie Ihren Schlüssel ein, um die Modelle zu sehen",
+  "error.load": "Die Modelle konnten nicht geladen werden",
+  "status.loading": "Modelle werden geladen…",
+  "status.count": {
+    "one": "{count} Modell verfügbar",
+    "other": "{count, number} Modelle verfügbar"
+  },
+  "status.none": "Der Anbieter hat keine Modelle zurückgegeben",
+  "reload.label": "Modelle neu laden",
+  "reload.title": "Neu laden",
+  "option.unavailable": "{id} (nicht verfügbar)",
+  "manual.placeholder": "Exakter Modellname",
+  "manual.fromList": "Aus der Liste auswählen",
+  "manual.link": "Namen manuell eingeben",
+  "manual.option": "Namen manuell eingeben…",
+  "select.listFailed": "Die Liste konnte nicht geladen werden",
+  "select.choose": "Modell auswählen",
+  "search.placeholder": "Modelle suchen…",
+  "search.label": "Modelle",
+  "search.noMatch": "Keine passenden Modelle."
+}

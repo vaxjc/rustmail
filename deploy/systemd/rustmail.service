@@ -1,0 +1,81 @@
+# RustMail as a systemd service (without Docker). Instructions: docs/DEPLOY.md, "Without Docker".
+#
+# Expected layout:
+#   /opt/rustmail/bin/rustmail        binary (cargo build --release)
+#   /opt/rustmail/web/dist/           web interface (npm run build)
+#   /etc/rustmail/rustmail.env        RUSTMAIL_* variables (mode 640, root:rustmail)
+#   /var/lib/rustmail/                data: attachments and mail blobs (created by systemd)
+#   PostgreSQL 18 on this machine (or reachable from it): create the role and the database once,
+#     sudo -u postgres createuser -P rustmail && sudo -u postgres createdb -O rustmail rustmail
+#   and put RUSTMAIL_DATABASE_URL=postgres://rustmail:PASSWORD@127.0.0.1:5432/rustmail in rustmail.env.
+#   Backups: `rustmail backup create` (encrypted, needs pg_dump) or pg_dump directly.
+#   /var/lib/rustmail-keys/           master key for encryption at rest (generated on first start;
+#                                     COPY IT off the server: without it the data is unreadable)
+#
+#   sudo cp deploy/systemd/rustmail.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now rustmail
+
+[Unit]
+Description=RustMail: mail, calendar and meetings
+Documentation=file:/opt/rustmail/docs/DEPLOY.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rustmail
+Group=rustmail
+WorkingDirectory=/opt/rustmail
+# Defaults for this installation. Anything you set in rustmail.env takes precedence
+# (systemd applies EnvironmentFile= on top of Environment=).
+Environment=RUSTMAIL_DATABASE_URL=postgres://rustmail@127.0.0.1:5432/rustmail
+Environment=RUSTMAIL_BLOB_DIR=/var/lib/rustmail/blobs
+Environment=RUSTMAIL_WEB_DIR=/opt/rustmail/web/dist
+Environment=RUSTMAIL_MASTER_KEY_FILE=/var/lib/rustmail-keys/rustmail-master.key
+Environment=RUST_LOG=info
+# Caddy/nginx on this same machine: the default RUSTMAIL_TRUSTED_PROXIES (127.0.0.1 and ::1) is
+# already correct. If the proxy runs on another machine, put its IP in rustmail.env (see docs/configuration.md).
+EnvironmentFile=/etc/rustmail/rustmail.env
+ExecStart=/opt/rustmail/bin/rustmail serve
+
+# Graceful shutdown: RustMail finishes in-flight work when it receives SIGINT.
+KillSignal=SIGINT
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+# /var/lib/rustmail and /var/lib/rustmail-keys, owned by User=, created automatically.
+StateDirectory=rustmail rustmail-keys
+StateDirectoryMode=0750
+
+# Allows listening on port 25 directly (RUSTMAIL_SMTP_ADDR=0.0.0.0:25) without being root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rustmail /var/lib/rustmail-keys
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+UMask=0027
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

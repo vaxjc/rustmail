@@ -1,0 +1,245 @@
+/* Two-step sign-in */
+.lg-page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  padding: 24px 16px 12px;
+}
+.lg-card {
+  position: relative;
+  overflow: hidden;
+  width: min(1040px, 100%);
+  min-height: 384px;
+  background: var(--surface);
+  border-radius: 28px;
+  padding: 36px 40px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 40px;
+  row-gap: 24px;
+  box-shadow: var(--shadow-1);
+}
+.lg-progress {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--brand), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+}
+.lg-card.busy .lg-progress {
+  opacity: 1;
+  animation: lg-progress 1.1s linear infinite;
+}
+@keyframes lg-progress {
+  from { background-position: -50% 0; }
+  to { background-position: 150% 0; }
+}
+.lg-card.busy .lg-form { opacity: 0.6; pointer-events: none; }
+
+.lg-head h1 {
+  font-size: 36px;
+  line-height: 1.2;
+  font-weight: 400;
+  margin: 24px 0 12px;
+  letter-spacing: -0.01em;
+}
+.lg-head p { margin: 0; font-size: 16px; color: var(--text); }
+
+.lg-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.lg-account:hover { background: var(--hover); }
+.lg-account:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lg-avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+}
+.lg-account-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lg-form {
+  display: flex;
+  flex-direction: column;
+  padding-top: 64px;
+  animation: lg-in 0.25s ease-out;
+}
+@keyframes lg-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-form { animation: none; }
+  .lg-card.busy .lg-progress { animation: none; }
+}
+
+/* Field with a floating label */
+.lg-field { position: relative; }
+.lg-field input {
+  width: 100%;
+  height: 56px;
+  padding: 16px 15px 0;
+  border: 1px solid #a0a3b4;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+  background: var(--surface);
+  outline: none;
+  box-sizing: border-box;
+}
+.lg-field input:hover { border-color: var(--text); }
+.lg-field input:focus { border: 2px solid var(--brand); padding-left: 14px; }
+.lg-field label {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 4px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 16px;
+  pointer-events: none;
+  transition: top 0.15s, font-size 0.15s, color 0.15s;
+}
+.lg-field input:focus + label,
+.lg-field input:not(:placeholder-shown) + label {
+  top: 0;
+  font-size: 12px;
+}
+.lg-field input:focus + label { color: var(--brand); }
+.lg-field.invalid input { border-color: var(--danger); }
+.lg-field.invalid input:focus { border-color: var(--danger); }
+.lg-field.invalid label { color: var(--danger) !important; }
+
+.lg-error { color: var(--danger); font-size: 13px; margin: 8px 0 0; }
+.lg-hint { color: var(--text-2); font-size: 14px; line-height: 1.5; margin: 16px 0 0; }
+.lg-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 14px;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.lg-show input { width: 18px; height: 18px; accent-color: var(--brand); }
+
+.lg-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 40px;
+}
+.lg-next { min-width: 96px; height: 40px; border-radius: 999px; padding: 0 24px; }
+.lg-actions .btn.text { border-radius: 999px; }
+
+.lg-footer {
+  width: min(1040px, 100%);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 16px 8px 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.lg-footer-links { display: flex; gap: 24px; flex-wrap: wrap; }
+.lg-footer a { color: inherit; text-decoration: none; }
+.lg-footer a:hover { text-decoration: underline; }
+
+/* Passkey in the email step */
+.lg-passkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 20px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.lg-passkey:hover:not(:disabled) { background: var(--brand-softer, var(--hover)); }
+.lg-passkey:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lg-passkey:disabled { opacity: 0.6; cursor: default; }
+.lg-passkey svg { flex: none; }
+
+/* Third step: 2-step verification */
+.lg-head .lg-sub { margin-top: 16px; color: var(--text-2); font-size: 14px; }
+.lg-lead { margin: 0 0 20px; font-size: 14px; line-height: 1.5; color: var(--text); }
+.lg-method-title { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 16px; font-weight: 500; }
+.lg-method-title svg { color: var(--brand); flex: none; }
+.lg-methods { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lg-method {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lg-method:hover { background: var(--hover); }
+.lg-method:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lg-method.on { border-color: var(--brand); }
+.lg-method svg { flex: none; color: var(--brand); }
+.lg-method > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lg-method strong { font-weight: 500; font-size: 14px; }
+.lg-method span span { font-size: 13px; color: var(--text-2); }
+.lg-show { line-height: 1.4; }
+
+/* Medium windows: a single column inside the card */
+@media (max-width: 840px) {
+  .lg-card { align-content: start; min-height: 0; }
+  .lg-actions { margin-top: 0; }
+  .lg-card { width: min(450px, 100%); grid-template-columns: minmax(0, 1fr); padding: 36px 36px 32px; }
+  .lg-form { padding-top: 0; }
+  .lg-head h1 { font-size: 28px; margin-top: 20px; }
+  .lg-footer { width: min(450px, 100%); }
+}
+
+/* Mobile: no card, full screen */
+@media (max-width: 600px) {
+  .lg-page { justify-content: flex-start; background: var(--surface); padding: 0; }
+  .lg-card { width: 100%; border-radius: 0; box-shadow: none; padding: 32px 24px 24px; min-height: 0; flex: 1; align-content: start; }
+  .lg-head h1 { font-size: 24px; }
+  .lg-actions { padding-top: 32px; }
+  .lg-footer { width: 100%; padding: 12px 24px 16px; }
+}

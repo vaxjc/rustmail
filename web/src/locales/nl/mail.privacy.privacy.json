@@ -1,0 +1,53 @@
+{
+  "reason.homoglyph": "het gebruikt letters of cijfers die makkelijk met andere te verwarren zijn",
+  "reason.other_suffix": "het heeft dezelfde naam met een andere extensie",
+  "reason.typo": "er zijn een of twee letters gewijzigd",
+  "reason.embedded": "die naam is in een ander domein verwerkt",
+  "reason.other": "het is anders",
+  "warn.spoofed": "<b>Mogelijke vervalsing.</b> Dit bericht beweert van je organisatie ({email}) te komen, maar het kon niet worden geverifieerd dat die het heeft verstuurd. Beantwoord het niet, open geen bijlagen of links en meld het aan degene die RustMail beheert.",
+  "warn.authFail": "Dit bericht is niet door de afzenderverificatie gekomen (DMARC, of SPF en DKIM). Het is mogelijk niet door {email} verstuurd. Wees voorzichtig met links, bijlagen en betaalverzoeken.",
+  "warn.lookalikeOrg": "Het domein <b>{domain}</b> lijkt op <b>{target}</b> (dat van je organisatie), maar is niet hetzelfde: {reason}.",
+  "warn.lookalikeContact": "Het domein <b>{domain}</b> lijkt op <b>{target}</b> (een van je vaste contacten), maar is niet hetzelfde: {reason}.",
+  "warn.displayAddress": "De naam “{name}” doet denken aan het adres <b>{claims}</b>, maar het bericht komt van {email}. Kijk naar het adres, niet naar de naam.",
+  "warn.displayOrg": "De naam “{name}” doet denken aan je organisatie ({claims}), maar het bericht komt van {email}. Kijk naar het adres, niet naar de naam.",
+  "warn.displayBrand": "De naam “{name}” doet denken aan <b>{claims}</b>, maar het bericht komt van {email}. Kijk naar het adres, niet naar de naam.",
+  "warn.punycode": "Het domein van de afzender gebruikt speciale tekens: het is geschreven als <b>{unicode}</b> ({ascii}). Controleer of het is wie je denkt.",
+  "warn.replyTo": "Als je antwoordt, gaat het antwoord naar <b>{address}</b>, een ander domein dan dat van de afzender.",
+  "warn.firstTime": "Dit is de eerste keer dat je een e-mail van dit adres ontvangt.",
+  "shield.blocked": {
+    "one": "{count} tracker geblokkeerd",
+    "other": "{count, number} trackers geblokkeerd"
+  },
+  "shield.active": "Privacybescherming aan",
+  "shield.trackers": "Trackingpixels die de afzender laten weten wanneer en waar je het bericht opent, zijn verwijderd.",
+  "shield.trackersFrom": "Trackingpixels die de afzender laten weten wanneer en waar je het bericht opent, zijn verwijderd, afkomstig van: <domains>{list}</domains>.",
+  "shield.links": {
+    "one": "{count} link opgeschoond: geen trackingparameters (utm_…, fbclid, mc_eid…).",
+    "other": "{count, number} links opgeschoond: geen trackingparameters (utm_…, fbclid, mc_eid…)."
+  },
+  "shield.images": {
+    "one": "{count} afbeelding geladen via de RustMail-proxy: de afzender ziet je IP-adres of browser niet.",
+    "other": "{count, number} afbeeldingen geladen via de RustMail-proxy: de afzender ziet je IP-adres of browser niet."
+  },
+  "shield.settings": "Privacyinstellingen",
+  "images.alwaysToast": "Afbeeldingen van {email} worden altijd getoond",
+  "images.loadFailed": "Kan de afbeeldingen niet laden",
+  "images.blocked": {
+    "one": "Er is 1 externe afbeelding geblokkeerd om je privacy te beschermen.",
+    "other": "Er zijn {count, number} externe afbeeldingen geblokkeerd om je privacy te beschermen."
+  },
+  "images.off": "Externe afbeeldingen zijn uitgeschakeld in Instellingen → Privacy.",
+  "images.show": "Afbeeldingen tonen",
+  "images.always": "Altijd tonen van deze afzender",
+  "link.textMismatch": "De linktekst toont “{shown}”, maar de link gaat in werkelijkheid naar een andere site.",
+  "link.punycode": "Het domein gebruikt speciale tekens ({ascii}); het kan een ander domein imiteren met gelijkende letters.",
+  "link.nonLatin": "Het domein gebruikt letters buiten het basis-Latijnse alfabet.",
+  "link.ip": "De link gaat naar een IP-adres in plaats van naar een domein.",
+  "link.lookalike": "Het domein lijkt op “{domain}”, maar is niet hetzelfde.",
+  "link.userinfo": "De link bevat een gebruikersnaam of wachtwoord vóór het domein, een veelgebruikte truc om te misleiden.",
+  "link.title": "Je staat op het punt te openen: {host}",
+  "link.open": "Link openen",
+  "link.leaving": "Je staat op het punt RustMail te verlaten.",
+  "link.realDomain": "Echt domein",
+  "link.fullAddress": "Volledig adres"
+}

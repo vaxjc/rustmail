@@ -1,0 +1,20 @@
+{
+  "ui.loading": "Caricamento",
+  "chips.invalid": "Indirizzo non valido",
+  "chips.remove": "Rimuovi {value}",
+  "about.source": "Codice sorgente",
+  "about.freeSoftware": "RustMail è software libero ({license})",
+  "codes.fileTitle": "RustMail · Codici di recupero",
+  "codes.account": "Account: {email}",
+  "codes.generated": "Generati il: {date}",
+  "codes.oneUse": "Ogni codice funziona una sola volta. Conservali in un posto sicuro.",
+  "codes.fileName": "rustmail-recovery-codes.txt",
+  "passkey.noneCreated": "Non è stata creata alcuna passkey",
+  "passkey.noneChosen": "Non è stata scelta alcuna passkey",
+  "passkey.cancelled": "Annullato o scaduto. Riprova.",
+  "passkey.alreadyRegistered": "Questa passkey è già registrata nel tuo account.",
+  "passkey.notAllowedHere": "Questo browser non consente le passkey a questo indirizzo.",
+  "passkey.notSupported": "Questo dispositivo non supporta le passkey.",
+  "passkey.failed": "Impossibile usare la passkey",
+  "api.tooLarge": "Il file è troppo grande"
+}

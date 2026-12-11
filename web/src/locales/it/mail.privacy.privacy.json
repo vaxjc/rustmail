@@ -1,0 +1,57 @@
+{
+  "reason.homoglyph": "usa lettere o numeri facili da confondere con altri",
+  "reason.other_suffix": "ha lo stesso nome con una terminazione diversa",
+  "reason.typo": "cambia una o due lettere",
+  "reason.embedded": "inserisce quel nome all'interno di un altro dominio",
+  "reason.other": "è diverso",
+  "warn.spoofed": "<b>Possibile furto d'identità.</b> Questo messaggio dichiara di provenire dalla tua organizzazione ({email}), ma non è stato possibile verificare che l'abbia inviato davvero. Non rispondere, non aprire allegati né link e avvisa chi gestisce RustMail.",
+  "warn.authFail": "Questo messaggio non ha superato la verifica del mittente (DMARC, oppure SPF e DKIM). Potrebbe non essere stato inviato da {email}. Fai attenzione a link, allegati e richieste di pagamento.",
+  "warn.lookalikeOrg": "Il dominio <b>{domain}</b> assomiglia a <b>{target}</b> (quello della tua organizzazione), ma non è lo stesso: {reason}.",
+  "warn.lookalikeContact": "Il dominio <b>{domain}</b> assomiglia a <b>{target}</b> (uno dei tuoi contatti abituali), ma non è lo stesso: {reason}.",
+  "warn.displayAddress": "Il nome “{name}” suggerisce l'indirizzo <b>{claims}</b>, ma il messaggio proviene da {email}. Guarda l'indirizzo, non il nome.",
+  "warn.displayOrg": "Il nome “{name}” suggerisce la tua organizzazione ({claims}), ma il messaggio proviene da {email}. Guarda l'indirizzo, non il nome.",
+  "warn.displayBrand": "Il nome “{name}” suggerisce <b>{claims}</b>, ma il messaggio proviene da {email}. Guarda l'indirizzo, non il nome.",
+  "warn.punycode": "Il dominio del mittente usa caratteri speciali: si scrive <b>{unicode}</b> ({ascii}). Verifica che sia chi pensi.",
+  "warn.replyTo": "Se rispondi, la risposta andrà a <b>{address}</b>, che ha un dominio diverso da quello del mittente.",
+  "warn.firstTime": "È la prima volta che ricevi un'email da questo indirizzo.",
+  "shield.blocked": {
+    "one": "Bloccato {count} tracker",
+    "many": "Bloccati {count, number} tracker",
+    "other": "Bloccati {count, number} tracker"
+  },
+  "shield.active": "Protezione della privacy attiva",
+  "shield.trackers": "Sono stati rimossi i pixel di tracciamento che dicono al mittente quando e dove apri il messaggio.",
+  "shield.trackersFrom": "Sono stati rimossi i pixel di tracciamento che dicono al mittente quando e dove apri il messaggio, da: <domains>{list}</domains>.",
+  "shield.links": {
+    "one": "{count} link ripulito: senza parametri di tracciamento (utm_…, fbclid, mc_eid…).",
+    "many": "{count, number} link ripuliti: senza parametri di tracciamento (utm_…, fbclid, mc_eid…).",
+    "other": "{count, number} link ripuliti: senza parametri di tracciamento (utm_…, fbclid, mc_eid…)."
+  },
+  "shield.images": {
+    "one": "{count} immagine caricata tramite il proxy di RustMail: il mittente non vede il tuo indirizzo IP né il tuo browser.",
+    "many": "{count, number} immagini caricate tramite il proxy di RustMail: il mittente non vede il tuo indirizzo IP né il tuo browser.",
+    "other": "{count, number} immagini caricate tramite il proxy di RustMail: il mittente non vede il tuo indirizzo IP né il tuo browser."
+  },
+  "shield.settings": "Impostazioni della privacy",
+  "images.alwaysToast": "Le immagini di {email} verranno sempre mostrate",
+  "images.loadFailed": "Impossibile caricare le immagini",
+  "images.blocked": {
+    "one": "C'è 1 immagine remota bloccata per proteggere la tua privacy.",
+    "many": "Ci sono {count, number} immagini remote bloccate per proteggere la tua privacy.",
+    "other": "Ci sono {count, number} immagini remote bloccate per proteggere la tua privacy."
+  },
+  "images.off": "Le immagini remote sono disattivate in Impostazioni → Privacy.",
+  "images.show": "Mostra le immagini",
+  "images.always": "Mostra sempre per questo mittente",
+  "link.textMismatch": "Il testo del link mostra “{shown}”, ma in realtà porta a un altro sito.",
+  "link.punycode": "Il dominio usa caratteri speciali ({ascii}); potrebbe imitarne un altro con lettere simili.",
+  "link.nonLatin": "Il dominio usa lettere al di fuori dell'alfabeto latino di base.",
+  "link.ip": "Il link porta a un indirizzo IP invece che a un dominio.",
+  "link.lookalike": "Il dominio assomiglia a “{domain}”, ma non è lo stesso.",
+  "link.userinfo": "Il link include un nome utente o una password prima del dominio, un trucco comune per ingannare.",
+  "link.title": "Stai per aprire: {host}",
+  "link.open": "Apri il link",
+  "link.leaving": "Stai per uscire da RustMail.",
+  "link.realDomain": "Dominio reale",
+  "link.fullAddress": "Indirizzo completo"
+}

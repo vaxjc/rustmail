@@ -1,0 +1,119 @@
+# RustMail's curated list of email trackers.
+#
+# Written by hand for this project (not copied from any third-party list). Distributed under the
+# same license as the rest of RustMail. It is deliberately short: only services whose main purpose
+# is to know whether you open an email or which link you click. Better a few clear hits than
+# breaking legitimate newsletter images.
+#
+# Format:
+#   [domains]     Any image served from this domain (or a subdomain) is a tracker.
+#   [paths]       "domain/path" matches only paths starting like that on that domain (and
+#                 subdomains); "/path" is a path fragment that gives away an open pixel on any domain.
+#   [params]      Link parameters whose only purpose is following the reader. "prefix*" matches
+#                 any parameter starting like that.
+#
+# Lines starting with "#" are comments. Case and spaces are ignored.
+
+[domains]
+# "Read receipt" extensions for personal mail.
+mailtrack.io
+getnotify.com
+bananatag.com
+t.yesware.com
+track.mixmax.com
+r.superhuman.com
+t.sidekickopen.com
+# Advertising measurement pixels sometimes embedded in newsletters.
+pixel.wp.com
+bat.bing.com
+analytics.twitter.com
+ct.pinterest.com
+px.ads.linkedin.com
+# Ad networks and web analytics: their pixels and tags often appear in newsletters.
+doubleclick.net
+google-analytics.com
+googletagmanager.com
+googleadservices.com
+googlesyndication.com
+app-measurement.com
+
+[paths]
+# Open pixels of bulk-mail platforms (the domain also serves normal images).
+list-manage.com/track/open
+mandrillapp.com/track/open
+sendgrid.net/wf/open
+sendgrid.net/mpss/o
+mjt.lu/oo/
+rs6.net/on.jsp
+exct.net/open.aspx
+hubspotemail.net/e2t/to/
+hubspot.com/__ptq.gif
+facebook.com/tr
+sparkpostmail.com/q/
+mailgun.org/o/
+customeriomail.com/e/o/
+# Conversion and audience pixels served from the search engine's main domain
+# (that domain also serves legitimate images, so only these paths are blocked).
+google.com/pagead/
+google.com/ads/
+# Generic path fragments of open pixels.
+/track/open
+/tracking/open
+/trk/open
+/wf/open
+/open.php
+/open.aspx
+/email/open
+/mail/open
+/e/o/
+/pixel.gif
+/pixel.png
+/open.gif
+/beacon.gif
+/tracker.gif
+/1x1.gif
+/spacer-track
+
+[params]
+# Campaigns (de facto standard to measure where a visit comes from).
+utm_*
+# Click identifiers of social networks and ad platforms.
+fbclid
+gclid
+dclid
+gbraid
+wbraid
+msclkid
+twclid
+ttclid
+yclid
+igshid
+li_fat_id
+epik
+# Newsletters and marketing automation.
+mc_eid
+mc_cid
+_hsenc
+_hsmi
+__hstc
+__hssc
+__hsfp
+hsctatracking
+mkt_tok
+oly_anon_id
+oly_enc_id
+vero_id
+vero_conv
+ml_subscriber
+ml_subscriber_hash
+rb_clickid
+s_cid
+wickedid
+_kx
+trk_contact
+trk_msg
+trk_module
+trk_sid
+_bta_tid
+_bta_c
+sc_cid

@@ -1,0 +1,57 @@
+{
+  "reason.homoglyph": "il utilise des lettres ou des chiffres faciles à confondre avec d’autres",
+  "reason.other_suffix": "il porte le même nom avec une terminaison différente",
+  "reason.typo": "il modifie une ou deux lettres",
+  "reason.embedded": "il place ce nom à l’intérieur d’un autre domaine",
+  "reason.other": "il est différent",
+  "warn.spoofed": "<b>Usurpation d’identité possible.</b> Ce message prétend provenir de votre organisation ({email}), mais il n’a pas été possible de vérifier qu’elle l’a envoyé. Ne répondez pas, n’ouvrez ni pièces jointes ni liens, et prévenez la personne qui administre RustMail.",
+  "warn.authFail": "Ce message a échoué à la vérification de l’expéditeur (DMARC, ou SPF et DKIM). Il se peut qu’il n’ait pas été envoyé par {email}. Soyez prudent avec les liens, les pièces jointes et les demandes de paiement.",
+  "warn.lookalikeOrg": "Le domaine <b>{domain}</b> ressemble à <b>{target}</b> (celui de votre organisation), mais ce n’est pas le même : {reason}.",
+  "warn.lookalikeContact": "Le domaine <b>{domain}</b> ressemble à <b>{target}</b> (l’un de vos contacts habituels), mais ce n’est pas le même : {reason}.",
+  "warn.displayAddress": "Le nom « {name} » laisse penser que l’adresse est <b>{claims}</b>, mais le message provient de {email}. Regardez l’adresse, pas le nom.",
+  "warn.displayOrg": "Le nom « {name} » laisse penser qu’il s’agit de votre organisation ({claims}), mais le message provient de {email}. Regardez l’adresse, pas le nom.",
+  "warn.displayBrand": "Le nom « {name} » laisse penser qu’il s’agit de <b>{claims}</b>, mais le message provient de {email}. Regardez l’adresse, pas le nom.",
+  "warn.punycode": "Le domaine de l’expéditeur utilise des caractères spéciaux : il s’écrit <b>{unicode}</b> ({ascii}). Vérifiez qu’il s’agit bien de la personne que vous pensez.",
+  "warn.replyTo": "Si vous répondez, la réponse sera envoyée à <b>{address}</b>, sur un domaine différent de celui de l’expéditeur.",
+  "warn.firstTime": "C’est la première fois que vous recevez un e-mail de cette adresse.",
+  "shield.blocked": {
+    "one": "{count} traqueur bloqué",
+    "many": "{count, number} traqueurs bloqués",
+    "other": "{count, number} traqueurs bloqués"
+  },
+  "shield.active": "Protection de la vie privée activée",
+  "shield.trackers": "Les pixels espions qui indiquent à l’expéditeur quand et où vous ouvrez le message ont été supprimés.",
+  "shield.trackersFrom": "Les pixels espions qui indiquent à l’expéditeur quand et où vous ouvrez le message ont été supprimés, provenant de : <domains>{list}</domains>.",
+  "shield.links": {
+    "one": "{count} lien nettoyé : plus de paramètres de suivi (utm_…, fbclid, mc_eid…).",
+    "many": "{count, number} liens nettoyés : plus de paramètres de suivi (utm_…, fbclid, mc_eid…).",
+    "other": "{count, number} liens nettoyés : plus de paramètres de suivi (utm_…, fbclid, mc_eid…)."
+  },
+  "shield.images": {
+    "one": "{count} image chargée via le proxy RustMail : l’expéditeur ne voit ni votre adresse IP ni votre navigateur.",
+    "many": "{count, number} images chargées via le proxy RustMail : l’expéditeur ne voit ni votre adresse IP ni votre navigateur.",
+    "other": "{count, number} images chargées via le proxy RustMail : l’expéditeur ne voit ni votre adresse IP ni votre navigateur."
+  },
+  "shield.settings": "Paramètres de confidentialité",
+  "images.alwaysToast": "Les images de {email} seront toujours affichées",
+  "images.loadFailed": "Impossible de charger les images",
+  "images.blocked": {
+    "one": "1 image distante est bloquée pour protéger votre vie privée.",
+    "many": "{count, number} images distantes sont bloquées pour protéger votre vie privée.",
+    "other": "{count, number} images distantes sont bloquées pour protéger votre vie privée."
+  },
+  "images.off": "Les images distantes sont désactivées dans Paramètres → Confidentialité.",
+  "images.show": "Afficher les images",
+  "images.always": "Toujours afficher pour cet expéditeur",
+  "link.textMismatch": "Le texte du lien affiche « {shown} », mais il mène en réalité vers un autre site.",
+  "link.punycode": "Le domaine utilise des caractères spéciaux ({ascii}) ; il peut imiter un autre domaine avec des lettres similaires.",
+  "link.nonLatin": "Le domaine utilise des lettres extérieures à l’alphabet latin de base.",
+  "link.ip": "Le lien mène vers une adresse IP au lieu d’un domaine.",
+  "link.lookalike": "Le domaine ressemble à « {domain} », mais ce n’est pas le même.",
+  "link.userinfo": "Le lien comporte un nom d’utilisateur ou un mot de passe avant le domaine, une astuce courante pour tromper.",
+  "link.title": "Vous êtes sur le point d’ouvrir : {host}",
+  "link.open": "Ouvrir le lien",
+  "link.leaving": "Vous êtes sur le point de quitter RustMail.",
+  "link.realDomain": "Domaine réel",
+  "link.fullAddress": "Adresse complète"
+}

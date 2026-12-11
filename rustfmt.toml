@@ -1,0 +1,3 @@
+# Project style: long lines, like the existing code. Format with `cargo fmt --all`.
+max_width = 140
+use_small_heuristics = "Max"

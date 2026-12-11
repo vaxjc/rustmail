@@ -1,0 +1,155 @@
+# RustMail — Docker Compose deployment.
+#
+#   cd deploy
+#   cp .env.example .env        # then edit it (or use ./install.sh, which does it for you)
+#   docker compose pull && docker compose up -d     # or `up -d --build` to compile the image here
+#
+# Optional profiles:
+#   --profile turn     TURN server (coturn) for meetings behind corporate networks
+#   --profile tunnel   Cloudflare Tunnel (server without a public IP). Caddy is not needed in that mode:
+#                      docker compose --profile tunnel up -d rustmail cloudflared
+#
+# Full guide: docs/DEPLOY.md
+
+name: rustmail
+
+services:
+  # PostgreSQL 18: RustMail's only database. Data in the `postgres-data` volume (back it up with
+  # `docker compose exec postgres pg_dump -U rustmail -Fc rustmail > rustmail.pgdump` or with
+  # `rustmail backup create`, see docs/DEPLOY.md). Not published outside the Compose network.
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rustmail
+      POSTGRES_DB: rustmail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      # UTF-8 with a real locale so that lower() and full-text search fold non-ASCII letters.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    volumes:
+      # postgres:18 keeps its data under /var/lib/postgresql/<major>/; mount the parent directory.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rustmail -d rustmail"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  rustmail:
+    # Prebuilt image published from this repository (deploy/install.sh downloads it); `docker compose
+    # up -d --build` builds it from the code instead. Another image or version: RUSTMAIL_IMAGE in .env.
+    image: ${RUSTMAIL_IMAGE:-ghcr.io/vaxjc/rustmail:latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Fixed here to match the image and volumes; everything else comes from .env.
+      RUSTMAIL_HTTP_ADDR: 0.0.0.0:8080
+      RUSTMAIL_SMTP_ADDR: 0.0.0.0:2525
+      RUSTMAIL_DATABASE_URL: postgres://rustmail:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}@postgres:5432/rustmail
+      RUSTMAIL_BLOB_DIR: /data/blobs
+      RUSTMAIL_WEB_DIR: /app/web/dist
+      # Master key for encryption at rest: generated on first start in the rustmail-keys
+      # volume. Copy it off the server: without it the data cannot be read.
+      # (RUSTMAIL_MASTER_KEY in .env, if you set it, takes precedence over the file.)
+      RUSTMAIL_MASTER_KEY_FILE: /keys/rustmail-master.key
+      # Caddy and cloudflared connect from Docker's private network: their X-Forwarded-For is trusted
+      # to learn the real client IP (rate limits, sessions). Without this RustMail only trusts
+      # 127.0.0.1. You can narrow it to the Compose network (e.g. 172.18.0.0/16).
+      RUSTMAIL_TRUSTED_PROXIES: ${RUSTMAIL_TRUSTED_PROXIES:-private}
+    volumes:
+      - rustmail-data:/data # attachments and mail blobs (the database lives in postgres-data)
+      - rustmail-keys:/keys # do not delete it: without the master key the data is unreadable
+    ports:
+      # Inbound mail over direct SMTP: the host's port 25 maps to the container's 2525.
+      # If you receive through Cloudflare Email Routing you can comment this line out.
+      - "25:2525"
+      # Dedicated sending server (RUSTMAIL_ROLE=relay): authenticated submission on 587 (STARTTLS) and 465 (TLS).
+      # With RUSTMAIL_SUBMISSION_BIND=127.0.0.1 (the default) they are not exposed to the Internet.
+      - "${RUSTMAIL_SUBMISSION_BIND:-127.0.0.1}:587:5587"
+      - "${RUSTMAIL_SUBMISSION_BIND:-127.0.0.1}:465:5465"
+    # The web port (8080) is NOT published: only Caddy (or cloudflared) reaches it over the internal network.
+    expose:
+      - "8080"
+    # Graceful shutdown: RustMail finishes in-flight work when it receives SIGINT.
+    stop_signal: SIGINT
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - rustmail
+    environment:
+      RUSTMAIL_DOMAIN: ${RUSTMAIL_DOMAIN:?Set RUSTMAIL_DOMAIN in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates: do not delete it or they will be requested again
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional TURN server. Uses the host network because it needs a wide range of UDP ports.
+  coturn:
+    image: coturn/coturn:latest
+    profiles: ["turn"]
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+    # The credentials and domain come from .env so the config file does not need editing.
+    # TURN_EXTERNAL_IP is only passed if set (needed behind NAT, e.g. AWS EC2).
+    environment:
+      TURN_DOMAIN: ${TURN_DOMAIN:-turn.invalid}
+      TURN_USER: ${TURN_USER:-rustmail}
+      TURN_PASSWORD: ${TURN_PASSWORD:-}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        [ -n "$$TURN_PASSWORD" ] || { echo "TURN_PASSWORD is missing in deploy/.env" >&2; exit 1; };
+        exec turnserver -c /etc/coturn/turnserver.conf
+        --realm="$$TURN_DOMAIN" --user="$$TURN_USER:$$TURN_PASSWORD"
+        $${TURN_EXTERNAL_IP:+--external-ip=$$TURN_EXTERNAL_IP}
+
+  # Optional Cloudflare Tunnel (server without a public IP or without opening ports 80/443).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      - rustmail
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+volumes:
+  postgres-data:
+  rustmail-data:
+  rustmail-keys:
+  caddy-data:
+  caddy-config:

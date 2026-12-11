@@ -1,0 +1,306 @@
+{
+  "proposal": {
+    "title": "Angebot für [Kunde]",
+    "subtitle": "Erstellt von [Ihre Firma] · [Datum]",
+    "slides": [
+      {
+        "title": "Was wir verstanden haben",
+        "bullets": [
+          "Die aktuelle Situation des Kunden",
+          "Hauptherausforderungen",
+          "Was Erfolg für Sie bedeutet"
+        ]
+      },
+      {
+        "title": "Unser Vorschlag",
+        "bullets": [
+          "Ein Ansatz in drei Phasen",
+          "Ein dediziertes Team",
+          "Messbare Ergebnisse ab dem ersten Monat"
+        ]
+      },
+      {
+        "title": "Zeitplan",
+        "bullets": [
+          "Phase 1 · Analyse (2 Wochen)",
+          "Phase 2 · Umsetzung (6 Wochen)",
+          "Phase 3 · Begleitung (fortlaufend)"
+        ]
+      },
+      {
+        "title": "Investition",
+        "bullets": [
+          "Basispaket",
+          "Komplettpaket",
+          "Zahlungsbedingungen"
+        ]
+      },
+      {
+        "title": "Nächste Schritte",
+        "bullets": [
+          "Das Angebot gemeinsam prüfen",
+          "Die Vereinbarung unterzeichnen",
+          "Kick-off-Meeting"
+        ],
+        "notes": "Schließen Sie mit einem konkreten Termin für das nächste Treffen."
+      }
+    ]
+  },
+  "quarterly": {
+    "title": "Quartalsbericht",
+    "subtitle": "Q[N] · [Jahr]",
+    "slides": [
+      {
+        "title": "Zusammenfassung",
+        "bullets": [
+          "Umsatz über Plan",
+          "Zwei Markteinführungen abgeschlossen",
+          "Neues Support-Team"
+        ]
+      },
+      {
+        "title": "Umsatz nach Monat",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Wichtige Kennzahlen",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Was wir gelernt haben",
+        "bullets": [
+          "Was funktioniert hat",
+          "Was nicht funktioniert hat",
+          "Was wir ändern werden"
+        ]
+      },
+      {
+        "title": "Prioritäten für das nächste Quartal",
+        "bullets": [
+          "Priorität 1",
+          "Priorität 2",
+          "Priorität 3"
+        ]
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Monat 1",
+        "Monat 2",
+        "Monat 3"
+      ],
+      "series": [
+        {
+          "name": "Umsatz",
+          "values": [
+            120,
+            145,
+            170
+          ]
+        },
+        {
+          "name": "Ziel",
+          "values": [
+            130,
+            140,
+            150
+          ]
+        }
+      ]
+    },
+    "table": [
+      [
+        "Kennzahl",
+        "Ziel",
+        "Ist"
+      ],
+      [
+        "Neukunden",
+        "120",
+        "134"
+      ],
+      [
+        "Kundenbindung",
+        "92 %",
+        "94 %"
+      ],
+      [
+        "Zufriedenheit",
+        "4,5",
+        "4,6"
+      ]
+    ]
+  },
+  "course": {
+    "title": "Thema der Stunde",
+    "subtitle": "Kurs · Sitzung [N]",
+    "slides": [
+      {
+        "title": "Ziele von heute",
+        "bullets": [
+          "Das Hauptkonzept verstehen",
+          "Praxisbeispiele sehen",
+          "Eine Übung in Gruppen lösen"
+        ]
+      },
+      {
+        "title": "Schlüsselbegriffe",
+        "layout": "section",
+        "subtitle": "Das Wesentliche in wenigen Gedanken"
+      },
+      {
+        "title": "Erklärung",
+        "bullets": [
+          "Definition",
+          "Warum es wichtig ist",
+          "Häufige Fehler"
+        ]
+      },
+      {
+        "title": "Durchgerechnetes Beispiel",
+        "bullets": [
+          "Das Problem",
+          "Lösung Schritt für Schritt",
+          "Ergebnis"
+        ]
+      },
+      {
+        "title": "Übung",
+        "bullets": [
+          "Anweisungen",
+          "Zeit: 15 Minuten",
+          "Diskussion in der Gruppe"
+        ]
+      },
+      {
+        "title": "Zusammenfassung und Hausaufgaben",
+        "bullets": [
+          "Ideen zum Merken",
+          "Empfohlene Lektüre",
+          "Hausaufgaben für die nächste Sitzung"
+        ]
+      }
+    ]
+  },
+  "team": {
+    "title": "Lernen Sie das Team kennen",
+    "subtitle": "[Teamname]",
+    "slides": [
+      {
+        "title": "Unsere Mission",
+        "layout": "section",
+        "subtitle": "Ein Satz, der erklärt, warum es uns gibt"
+      },
+      {
+        "title": "Wer wir sind",
+        "bullets": [
+          "Person 1 · Rolle",
+          "Person 2 · Rolle",
+          "Person 3 · Rolle",
+          "Person 4 · Rolle"
+        ]
+      },
+      {
+        "title": "Wie wir arbeiten",
+        "bullets": [
+          "Wöchentliche Meetings",
+          "Quartalsziele",
+          "Offene Kommunikation"
+        ]
+      },
+      {
+        "title": "Aktuelle Erfolge",
+        "bullets": [
+          "Erfolg 1",
+          "Erfolg 2",
+          "Erfolg 3"
+        ]
+      },
+      {
+        "title": "So erreichen Sie uns",
+        "bullets": [
+          "Team-E-Mail",
+          "Chat-Kanal",
+          "Sprechzeiten"
+        ]
+      }
+    ]
+  },
+  "pitch": {
+    "title": "[Projektname]",
+    "subtitle": "Ein Satz, der alles zusammenfasst",
+    "slides": [
+      {
+        "title": "Das Problem",
+        "bullets": [
+          "Wer es hat",
+          "Was es sie kostet",
+          "Warum jetzt"
+        ]
+      },
+      {
+        "title": "Die Lösung",
+        "bullets": [
+          "Was wir tun",
+          "Wie es funktioniert",
+          "Warum es besser ist"
+        ]
+      },
+      {
+        "title": "Markt",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Geschäftsmodell",
+        "bullets": [
+          "Wie wir Geld verdienen",
+          "Preisgestaltung",
+          "Kanäle"
+        ]
+      },
+      {
+        "title": "Traktion",
+        "bullets": [
+          "Nutzer",
+          "Umsatz",
+          "Partner"
+        ]
+      },
+      {
+        "title": "Team",
+        "bullets": [
+          "Gründer · Erfahrung",
+          "Mitgründer · Erfahrung"
+        ]
+      },
+      {
+        "title": "Unser Anliegen",
+        "layout": "section",
+        "subtitle": "Investition, Partner oder Unterstützung"
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Gesamtmarkt",
+        "Adressierbarer Markt",
+        "Zielmarkt"
+      ],
+      "series": [
+        {
+          "name": "Markt",
+          "values": [
+            60,
+            30,
+            10
+          ]
+        }
+      ]
+    }
+  }
+}

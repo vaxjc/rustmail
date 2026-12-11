@@ -1,0 +1,69 @@
+/* Privacy in the mail viewer (PrivacyView.tsx) and in settings. Prefix: pv- */
+
+.pv-warnings { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px 52px; }
+.pv-warn {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 8px;
+  border: 1px solid; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; min-width: 0;
+}
+.pv-warn-icon { flex: none; display: grid; place-items: center; margin-top: 1px; }
+.pv-warn.danger { background: #fef2f2; color: #7f1d1d; border-color: #fca5a5; }
+.pv-warn.warn { background: #fffbeb; color: #78350f; border-color: #fcd34d; }
+.pv-warn.info { background: var(--surface-2); color: var(--text-2); border-color: var(--border); padding: 6px 12px; font-size: 13px; }
+
+.pv-shield { margin: 0 0 8px; font-size: 13px; min-width: 0; }
+.pv-shield-btn {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid #a7f3d0; background: #ecfdf5; color: #065f46; font: inherit; cursor: pointer;
+}
+.pv-shield-btn:hover { background: #d1fae5; }
+.pv-shield-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.pv-shield-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-chevron { flex: none; transition: transform 0.15s; }
+.pv-shield.open .pv-chevron { transform: rotate(180deg); }
+.pv-shield-details {
+  margin-top: 6px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  color: var(--text-2); overflow-wrap: anywhere;
+}
+.pv-shield-details p { margin: 4px 0; }
+.pv-domains { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text); }
+
+.pv-images {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; padding: 6px 12px;
+  border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); font-size: 13px;
+}
+.pv-images > svg { flex: none; }
+.pv-images-text { flex: 1 1 200px; min-width: 0; }
+.pv-images-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.pv-link-dialog { overflow-wrap: anywhere; min-width: 0; }
+.pv-link-reasons { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pv-link-reasons li {
+  display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px;
+  background: #fffbeb; color: #78350f; border: 1px solid #fcd34d; font-size: 14px;
+}
+.pv-link-reasons li svg { flex: none; margin-top: 2px; }
+.pv-link-label { margin: 10px 0 2px; font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.pv-link-host { margin: 0; font-size: 18px; font-weight: 600; color: var(--text); }
+.pv-link-url {
+  margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text-2);
+  max-height: 6.5em; overflow: auto; word-break: break-all;
+}
+.pv-inline-icon { vertical-align: -2px; }
+.btn.pv-danger-btn { color: var(--danger); border-color: #fca5a5; }
+
+/* Settings → Privacy */
+.pv-senders { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pv-senders li {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border); border-radius: 8px; min-width: 0;
+}
+.pv-senders li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pv-add-sender { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.pv-add-sender input {
+  flex: 1 1 200px; min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  background: var(--surface); color: var(--text); font: inherit;
+}
+
+@media (max-width: 760px) {
+  .pv-warnings { margin-left: 0; }
+}

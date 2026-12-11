@@ -1,0 +1,32 @@
+name: Feature request
+description: An idea to improve RustMail.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [roadmap](https://github.com/vaxjc/rustmail/blob/main/docs/roadmap.md) first: it may already be planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you need to do that you can't do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How you'd like it to work.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: selfhosted
+    attributes:
+      label: Context
+      options:
+        - label: It fits a self-hosted server on your own domain (not a hosted service).

@@ -1,0 +1,49 @@
+# Build
+/target/
+**/*.rs.bk
+
+# Web
+/web/node_modules/
+/web/dist/
+/web/tsconfig.tsbuildinfo
+node_modules/
+
+# Local data (database, attachments, certificates): never in the repository
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.obk
+
+# Keys: the master key for encryption at rest and any other private key
+*.key
+*.pem
+rustmail-master.key
+orbita-master.key
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+deploy/.env
+*.local.json
+.claude/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Test leftovers and drafts
+/scratch/
+/tmp/
+*.log
+*.tmp
+*.orig
+*.rej

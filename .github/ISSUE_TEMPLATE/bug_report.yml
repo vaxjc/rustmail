@@ -1,0 +1,80 @@
+name: Bug report
+description: Something isn't working as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Do not include passwords, API keys, master keys or real emails.**
+        For security issues, open a [private security advisory](https://github.com/vaxjc/rustmail/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click …
+        3. See error
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`rustmail --version`, the Docker image, or the commit."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install method
+      options:
+        - Installer (deploy/install.sh)
+        - Docker Compose
+        - systemd
+        - Development (scripts/dev.sh)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: postgres
+    attributes:
+      label: PostgreSQL version
+      description: "`SELECT version();` — or \"bundled\" if you use the Compose `postgres` service."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Mail
+        - Calendar
+        - Meet
+        - Tasks
+        - Drive
+        - Documents
+        - Spreadsheets
+        - Presentations
+        - Vault (PGP)
+        - Assistant / AI
+        - Admin
+        - API / CLI / MCP
+        - Installation / deployment
+        - Translations (English / Spanish)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log lines, with personal data removed.
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS

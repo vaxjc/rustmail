@@ -1,0 +1,21 @@
+{
+  "hint.noKey": "输入密钥以查看模型",
+  "error.load": "无法加载模型",
+  "status.loading": "正在加载模型…",
+  "status.count": {
+    "other": "共 {count, number} 个可用模型"
+  },
+  "status.none": "服务商没有返回任何模型",
+  "reload.label": "重新加载模型",
+  "reload.title": "重新加载",
+  "option.unavailable": "{id}（不可用）",
+  "manual.placeholder": "准确的模型名称",
+  "manual.fromList": "从列表中选择",
+  "manual.link": "手动输入名称",
+  "manual.option": "手动输入名称…",
+  "select.listFailed": "无法加载列表",
+  "select.choose": "选择模型",
+  "search.placeholder": "搜索模型…",
+  "search.label": "模型",
+  "search.noMatch": "没有匹配的模型。"
+}

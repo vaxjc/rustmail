@@ -1,0 +1,24 @@
+{
+  "hint.noKey": "Wpisz klucz, aby zobaczyć modele",
+  "error.load": "Nie udało się wczytać modeli",
+  "status.loading": "Wczytywanie modeli…",
+  "status.count": {
+    "one": "Dostępny {count} model",
+    "few": "Dostępne {count} modele",
+    "many": "Dostępnych {count} modeli",
+    "other": "Dostępnych {count, number} modelu"
+  },
+  "status.none": "Dostawca nie zwrócił żadnych modeli",
+  "reload.label": "Wczytaj modele ponownie",
+  "reload.title": "Wczytaj ponownie",
+  "option.unavailable": "{id} (niedostępny)",
+  "manual.placeholder": "Dokładna nazwa modelu",
+  "manual.fromList": "Wybierz z listy",
+  "manual.link": "Wpisz nazwę ręcznie",
+  "manual.option": "Wpisz nazwę ręcznie…",
+  "select.listFailed": "Nie udało się wczytać listy",
+  "select.choose": "Wybierz model",
+  "search.placeholder": "Szukaj modeli…",
+  "search.label": "Modele",
+  "search.noMatch": "Brak pasujących modeli."
+}

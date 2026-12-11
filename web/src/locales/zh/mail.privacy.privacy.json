@@ -1,0 +1,49 @@
+{
+  "reason.homoglyph": "使用了容易与其他字符混淆的字母或数字",
+  "reason.other_suffix": "名称相同，但后缀不同",
+  "reason.typo": "改动了一两个字母",
+  "reason.embedded": "把该名称嵌入到了另一个域名中",
+  "reason.other": "它们不同",
+  "warn.spoofed": "<b>可能是冒充。</b>这封邮件声称来自你的组织（{email}），但无法验证确实由其发出。请不要回复，不要打开附件或链接，并告知 RustMail 的管理员。",
+  "warn.authFail": "这封邮件未通过发件人验证（DMARC，或 SPF 和 DKIM）。它可能并非由 {email} 发出。请谨慎对待其中的链接、附件和付款请求。",
+  "warn.lookalikeOrg": "域名 <b>{domain}</b> 看起来像（你所在组织的）<b>{target}</b>，但并不相同：{reason}。",
+  "warn.lookalikeContact": "域名 <b>{domain}</b> 看起来像（你的常用联系人的）<b>{target}</b>，但并不相同：{reason}。",
+  "warn.displayAddress": "名称“{name}”暗示地址是 <b>{claims}</b>，但这封邮件来自 {email}。请看地址，而不是名称。",
+  "warn.displayOrg": "名称“{name}”暗示是你的组织（{claims}），但这封邮件来自 {email}。请看地址，而不是名称。",
+  "warn.displayBrand": "名称“{name}”暗示是 <b>{claims}</b>，但这封邮件来自 {email}。请看地址，而不是名称。",
+  "warn.punycode": "发件人域名使用了特殊字符：它写作 <b>{unicode}</b>（{ascii}）。请确认它是你以为的那个发件人。",
+  "warn.replyTo": "如果你回复，回复将发送到 <b>{address}</b>，其域名与发件人不同。",
+  "warn.firstTime": "这是你第一次收到来自此地址的邮件。",
+  "shield.blocked": {
+    "other": "已拦截 {count, number} 个跟踪器"
+  },
+  "shield.active": "隐私保护已开启",
+  "shield.trackers": "已移除会告知发件人你何时何地打开邮件的跟踪像素。",
+  "shield.trackersFrom": "已移除会告知发件人你何时何地打开邮件的跟踪像素，来自：<domains>{list}</domains>。",
+  "shield.links": {
+    "other": "已清理 {count, number} 个链接：不含跟踪参数（utm_…、fbclid、mc_eid…）。"
+  },
+  "shield.images": {
+    "other": "{count, number} 张图片通过 RustMail 代理加载：发件人看不到你的 IP 地址和浏览器。"
+  },
+  "shield.settings": "隐私设置",
+  "images.alwaysToast": "将始终显示来自 {email} 的图片",
+  "images.loadFailed": "无法加载图片",
+  "images.blocked": {
+    "other": "为保护你的隐私，已拦截 {count, number} 张远程图片。"
+  },
+  "images.off": "远程图片已在“设置 → 隐私”中关闭。",
+  "images.show": "显示图片",
+  "images.always": "始终显示此发件人的图片",
+  "link.textMismatch": "链接文字显示为“{shown}”，但实际指向另一个网站。",
+  "link.punycode": "该域名使用了特殊字符（{ascii}），可能是用相似字母冒充另一个域名。",
+  "link.nonLatin": "该域名使用了基本拉丁字母以外的字母。",
+  "link.ip": "该链接指向的是 IP 地址，而不是域名。",
+  "link.lookalike": "该域名看起来像“{domain}”，但并不相同。",
+  "link.userinfo": "该链接在域名前包含用户名或密码，这是常见的欺骗手段。",
+  "link.title": "你即将打开：{host}",
+  "link.open": "打开链接",
+  "link.leaving": "你即将离开 RustMail。",
+  "link.realDomain": "真实域名",
+  "link.fullAddress": "完整地址"
+}

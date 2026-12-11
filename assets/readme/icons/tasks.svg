@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="tasks">
+  <rect width="56" height="56" rx="16" fill="#7C3AED" fill-opacity=".12"/>
+  <rect x=".5" y=".5" width="55" height="55" rx="15.5" fill="none" stroke="#7C3AED" stroke-opacity=".28"/>
+  <g transform="translate(14 14) scale(1.1667)" fill="none" stroke="#7C3AED" color="#7C3AED" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12.2 2.8 2.8L16.5 9"/></g>
+</svg>

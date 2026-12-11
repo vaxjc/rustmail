@@ -1,0 +1,23 @@
+{
+  "hint.noKey": "Inserisci la tua chiave per vedere i modelli",
+  "error.load": "Impossibile caricare i modelli",
+  "status.loading": "Caricamento dei modelli…",
+  "status.count": {
+    "one": "{count} modello disponibile",
+    "many": "{count, number} modelli disponibili",
+    "other": "{count, number} modelli disponibili"
+  },
+  "status.none": "Il provider non ha restituito alcun modello",
+  "reload.label": "Ricarica i modelli",
+  "reload.title": "Ricarica",
+  "option.unavailable": "{id} (non disponibile)",
+  "manual.placeholder": "Nome esatto del modello",
+  "manual.fromList": "Scegli dall'elenco",
+  "manual.link": "Digita il nome manualmente",
+  "manual.option": "Digita il nome manualmente…",
+  "select.listFailed": "Impossibile caricare l'elenco",
+  "select.choose": "Scegli un modello",
+  "search.placeholder": "Cerca modelli…",
+  "search.label": "Modelli",
+  "search.noMatch": "Nessun modello corrisponde."
+}

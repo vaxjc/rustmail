@@ -1,0 +1,20 @@
+{
+  "ui.loading": "Carregando",
+  "chips.invalid": "Endereço inválido",
+  "chips.remove": "Remover {value}",
+  "about.source": "Código-fonte",
+  "about.freeSoftware": "O RustMail é software livre ({license})",
+  "codes.fileTitle": "RustMail · Códigos de recuperação",
+  "codes.account": "Conta: {email}",
+  "codes.generated": "Gerados em: {date}",
+  "codes.oneUse": "Cada código funciona apenas uma vez. Guarde-os em um lugar seguro.",
+  "codes.fileName": "rustmail-recovery-codes.txt",
+  "passkey.noneCreated": "Nenhuma chave de acesso foi criada",
+  "passkey.noneChosen": "Nenhuma chave de acesso foi escolhida",
+  "passkey.cancelled": "Cancelado ou tempo esgotado. Tente novamente.",
+  "passkey.alreadyRegistered": "Esta chave de acesso já está registrada na sua conta.",
+  "passkey.notAllowedHere": "Este navegador não permite chaves de acesso neste endereço.",
+  "passkey.notSupported": "Este dispositivo não é compatível com chaves de acesso.",
+  "passkey.failed": "Não foi possível usar a chave de acesso",
+  "api.tooLarge": "O arquivo é grande demais"
+}

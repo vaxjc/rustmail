@@ -1,0 +1,11 @@
+{
+  "title.withModule": "{title} · {module} · RustMail",
+  "title.plain": "{title} · RustMail",
+  "confirm.typeToConfirm": "Geben Sie zur Bestätigung <b>{text}</b> ein",
+  "address.localLabel": "Adressname (vor dem @)",
+  "address.localPlaceholder": "name",
+  "address.domain": "Domain",
+  "password.generate": "Generieren",
+  "password.copy": "Passwort kopieren",
+  "password.show": "Passwort anzeigen"
+}

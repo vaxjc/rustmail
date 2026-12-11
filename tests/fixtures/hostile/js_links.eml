@@ -1,0 +1,22 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: Enlaces javascript:
+Message-ID: <js_links@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<a href="javascript:alert(1)">1</a>
+<a href="jav&#x09;ascript:alert(2)">2</a>
+<a href=" &#14; javascript:alert(3)">3</a>
+<a href="JaVaScRiPt&colon;alert(4)">4</a>
+<a href="vbscript:msgbox(5)">5</a>
+<a href="&#x6A;avascript:alert(6)">6</a>
+<a href="&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;&#58;alert(7)">7</a>
+<a href="java
+script:alert(8)">8</a>
+<map><area shape="rect" coords="0,0,1,1" href="javascript:alert(9)"></map>
+<a href="https://ok.example/pagina">bueno</a>
+<a href="/api/account/password">relativo</a>
+</body></html>

@@ -1,0 +1,53 @@
+{
+  "reason.homoglyph": "sie enthält Buchstaben oder Ziffern, die leicht mit anderen verwechselt werden",
+  "reason.other_suffix": "sie hat denselben Namen mit einer anderen Endung",
+  "reason.typo": "sie ändert ein oder zwei Buchstaben",
+  "reason.embedded": "sie setzt diesen Namen in eine andere Domain ein",
+  "reason.other": "sie ist anders",
+  "warn.spoofed": "<b>Mögliche Täuschung.</b> Diese Nachricht gibt vor, von Ihrer Organisation ({email}) zu stammen, es konnte aber nicht bestätigt werden, dass sie von dort gesendet wurde. Antworten Sie nicht, öffnen Sie keine Anhänge oder Links und informieren Sie die Person, die RustMail verwaltet.",
+  "warn.authFail": "Diese Nachricht hat die Absenderprüfung nicht bestanden (DMARC oder SPF und DKIM). Sie wurde möglicherweise nicht von {email} gesendet. Seien Sie vorsichtig bei Links, Anhängen und Zahlungsaufforderungen.",
+  "warn.lookalikeOrg": "Die Domain <b>{domain}</b> sieht aus wie <b>{target}</b> (die Ihrer Organisation), ist aber nicht dieselbe: {reason}.",
+  "warn.lookalikeContact": "Die Domain <b>{domain}</b> sieht aus wie <b>{target}</b> (die eines Ihrer üblichen Kontakte), ist aber nicht dieselbe: {reason}.",
+  "warn.displayAddress": "Der Name „{name}“ deutet auf die Adresse <b>{claims}</b> hin, die Nachricht kommt aber von {email}. Achten Sie auf die Adresse, nicht auf den Namen.",
+  "warn.displayOrg": "Der Name „{name}“ deutet auf Ihre Organisation ({claims}) hin, die Nachricht kommt aber von {email}. Achten Sie auf die Adresse, nicht auf den Namen.",
+  "warn.displayBrand": "Der Name „{name}“ deutet auf <b>{claims}</b> hin, die Nachricht kommt aber von {email}. Achten Sie auf die Adresse, nicht auf den Namen.",
+  "warn.punycode": "Die Domain des Absenders enthält Sonderzeichen: Sie wird <b>{unicode}</b> geschrieben ({ascii}). Prüfen Sie, ob es der ist, für den Sie ihn halten.",
+  "warn.replyTo": "Wenn Sie antworten, geht die Antwort an <b>{address}</b>, eine andere Domain als die des Absenders.",
+  "warn.firstTime": "Sie erhalten zum ersten Mal eine E-Mail von dieser Adresse.",
+  "shield.blocked": {
+    "one": "{count} Tracker blockiert",
+    "other": "{count, number} Tracker blockiert"
+  },
+  "shield.active": "Datenschutz aktiv",
+  "shield.trackers": "Tracking-Pixel, die dem Absender mitteilen, wann und wo Sie die Nachricht öffnen, wurden entfernt.",
+  "shield.trackersFrom": "Tracking-Pixel, die dem Absender mitteilen, wann und wo Sie die Nachricht öffnen, wurden entfernt, von: <domains>{list}</domains>.",
+  "shield.links": {
+    "one": "{count} Link bereinigt: keine Tracking-Parameter (utm_…, fbclid, mc_eid…).",
+    "other": "{count, number} Links bereinigt: keine Tracking-Parameter (utm_…, fbclid, mc_eid…)."
+  },
+  "shield.images": {
+    "one": "{count} Bild über den RustMail-Proxy geladen: Der Absender sieht weder Ihre IP-Adresse noch Ihren Browser.",
+    "other": "{count, number} Bilder über den RustMail-Proxy geladen: Der Absender sieht weder Ihre IP-Adresse noch Ihren Browser."
+  },
+  "shield.settings": "Datenschutzeinstellungen",
+  "images.alwaysToast": "Bilder von {email} werden immer angezeigt",
+  "images.loadFailed": "Die Bilder konnten nicht geladen werden",
+  "images.blocked": {
+    "one": "Zum Schutz Ihrer Privatsphäre wurde 1 externes Bild blockiert.",
+    "other": "Zum Schutz Ihrer Privatsphäre wurden {count, number} externe Bilder blockiert."
+  },
+  "images.off": "Externe Bilder sind unter Einstellungen → Datenschutz deaktiviert.",
+  "images.show": "Bilder anzeigen",
+  "images.always": "Von diesem Absender immer anzeigen",
+  "link.textMismatch": "Der Linktext zeigt „{shown}“, führt aber tatsächlich zu einer anderen Website.",
+  "link.punycode": "Die Domain enthält Sonderzeichen ({ascii}); sie könnte eine andere mit ähnlichen Buchstaben imitieren.",
+  "link.nonLatin": "Die Domain enthält Buchstaben außerhalb des einfachen lateinischen Alphabets.",
+  "link.ip": "Der Link führt zu einer IP-Adresse statt zu einer Domain.",
+  "link.lookalike": "Die Domain sieht aus wie „{domain}“, ist aber nicht dieselbe.",
+  "link.userinfo": "Der Link enthält vor der Domain einen Benutzernamen oder ein Passwort, ein gängiger Täuschungstrick.",
+  "link.title": "Sie sind dabei, Folgendes zu öffnen: {host}",
+  "link.open": "Link öffnen",
+  "link.leaving": "Sie verlassen gleich RustMail.",
+  "link.realDomain": "Tatsächliche Domain",
+  "link.fullAddress": "Vollständige Adresse"
+}

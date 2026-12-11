@@ -1,0 +1,306 @@
+{
+  "proposal": {
+    "title": "Oferta dla [Klient]",
+    "subtitle": "Przygotowała [Twoja firma] · [Data]",
+    "slides": [
+      {
+        "title": "Co zrozumieliśmy",
+        "bullets": [
+          "Obecna sytuacja klienta",
+          "Główne wyzwania",
+          "Co oznacza dla Ciebie sukces"
+        ]
+      },
+      {
+        "title": "Nasza propozycja",
+        "bullets": [
+          "Podejście w trzech etapach",
+          "Dedykowany zespół",
+          "Mierzalne rezultaty od pierwszego miesiąca"
+        ]
+      },
+      {
+        "title": "Harmonogram",
+        "bullets": [
+          "Etap 1 · Analiza (2 tygodnie)",
+          "Etap 2 · Wdrożenie (6 tygodni)",
+          "Etap 3 · Opieka powdrożeniowa (ciągła)"
+        ]
+      },
+      {
+        "title": "Inwestycja",
+        "bullets": [
+          "Plan podstawowy",
+          "Plan pełny",
+          "Warunki płatności"
+        ]
+      },
+      {
+        "title": "Kolejne kroki",
+        "bullets": [
+          "Wspólny przegląd oferty",
+          "Podpisanie umowy",
+          "Spotkanie rozpoczynające"
+        ],
+        "notes": "Zakończ, podając konkretną datę następnego spotkania."
+      }
+    ]
+  },
+  "quarterly": {
+    "title": "Raport kwartalny",
+    "subtitle": "Kw. [N] · [Rok]",
+    "slides": [
+      {
+        "title": "Podsumowanie",
+        "bullets": [
+          "Przychody powyżej planu",
+          "Dwa zakończone wdrożenia",
+          "Nowy zespół wsparcia"
+        ]
+      },
+      {
+        "title": "Przychody według miesięcy",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Kluczowe wskaźniki",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Czego się nauczyliśmy",
+        "bullets": [
+          "Co zadziałało",
+          "Co nie zadziałało",
+          "Co zmienimy"
+        ]
+      },
+      {
+        "title": "Priorytety na następny kwartał",
+        "bullets": [
+          "Priorytet 1",
+          "Priorytet 2",
+          "Priorytet 3"
+        ]
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Miesiąc 1",
+        "Miesiąc 2",
+        "Miesiąc 3"
+      ],
+      "series": [
+        {
+          "name": "Przychody",
+          "values": [
+            120,
+            145,
+            170
+          ]
+        },
+        {
+          "name": "Cel",
+          "values": [
+            130,
+            140,
+            150
+          ]
+        }
+      ]
+    },
+    "table": [
+      [
+        "Wskaźnik",
+        "Cel",
+        "Wykonanie"
+      ],
+      [
+        "Nowi klienci",
+        "120",
+        "134"
+      ],
+      [
+        "Utrzymanie klientów",
+        "92%",
+        "94%"
+      ],
+      [
+        "Satysfakcja",
+        "4,5",
+        "4,6"
+      ]
+    ]
+  },
+  "course": {
+    "title": "Temat lekcji",
+    "subtitle": "Kurs · Spotkanie [N]",
+    "slides": [
+      {
+        "title": "Cele na dziś",
+        "bullets": [
+          "Zrozumieć główne pojęcie",
+          "Zobaczyć praktyczne przykłady",
+          "Rozwiązać ćwiczenie w grupach"
+        ]
+      },
+      {
+        "title": "Kluczowe pojęcia",
+        "layout": "section",
+        "subtitle": "Najważniejsze w kilku myślach"
+      },
+      {
+        "title": "Wyjaśnienie",
+        "bullets": [
+          "Definicja",
+          "Dlaczego to ważne",
+          "Częste błędy"
+        ]
+      },
+      {
+        "title": "Przykład krok po kroku",
+        "bullets": [
+          "Problem",
+          "Rozwiązanie krok po kroku",
+          "Wynik"
+        ]
+      },
+      {
+        "title": "Ćwiczenie",
+        "bullets": [
+          "Instrukcje",
+          "Czas: 15 minut",
+          "Dyskusja w grupach"
+        ]
+      },
+      {
+        "title": "Podsumowanie i praca domowa",
+        "bullets": [
+          "Myśli do zapamiętania",
+          "Polecana lektura",
+          "Praca domowa na następne spotkanie"
+        ]
+      }
+    ]
+  },
+  "team": {
+    "title": "Poznaj zespół",
+    "subtitle": "[Nazwa zespołu]",
+    "slides": [
+      {
+        "title": "Nasza misja",
+        "layout": "section",
+        "subtitle": "Jedno zdanie wyjaśniające, po co istniejemy"
+      },
+      {
+        "title": "Kim jesteśmy",
+        "bullets": [
+          "Osoba 1 · Rola",
+          "Osoba 2 · Rola",
+          "Osoba 3 · Rola",
+          "Osoba 4 · Rola"
+        ]
+      },
+      {
+        "title": "Jak pracujemy",
+        "bullets": [
+          "Cotygodniowe spotkania",
+          "Cele kwartalne",
+          "Otwarta komunikacja"
+        ]
+      },
+      {
+        "title": "Ostatnie osiągnięcia",
+        "bullets": [
+          "Osiągnięcie 1",
+          "Osiągnięcie 2",
+          "Osiągnięcie 3"
+        ]
+      },
+      {
+        "title": "Jak się z nami skontaktować",
+        "bullets": [
+          "E-mail zespołu",
+          "Kanał czatu",
+          "Godziny konsultacji"
+        ]
+      }
+    ]
+  },
+  "pitch": {
+    "title": "[Nazwa projektu]",
+    "subtitle": "Jedno zdanie, które to podsumowuje",
+    "slides": [
+      {
+        "title": "Problem",
+        "bullets": [
+          "Kogo dotyczy",
+          "Ile ich to kosztuje",
+          "Dlaczego teraz"
+        ]
+      },
+      {
+        "title": "Rozwiązanie",
+        "bullets": [
+          "Co robimy",
+          "Jak to działa",
+          "Dlaczego jest lepsze"
+        ]
+      },
+      {
+        "title": "Rynek",
+        "bullets": [
+          "x"
+        ]
+      },
+      {
+        "title": "Model biznesowy",
+        "bullets": [
+          "Jak zarabiamy",
+          "Cennik",
+          "Kanały"
+        ]
+      },
+      {
+        "title": "Dotychczasowe wyniki",
+        "bullets": [
+          "Użytkownicy",
+          "Przychody",
+          "Partnerzy"
+        ]
+      },
+      {
+        "title": "Zespół",
+        "bullets": [
+          "Założyciel · doświadczenie",
+          "Współzałożyciel · doświadczenie"
+        ]
+      },
+      {
+        "title": "Nasza prośba",
+        "layout": "section",
+        "subtitle": "Inwestycja, partnerzy lub wsparcie"
+      }
+    ],
+    "chart": {
+      "labels": [
+        "Cały rynek",
+        "Rynek osiągalny",
+        "Cel"
+      ],
+      "series": [
+        {
+          "name": "Rynek",
+          "values": [
+            60,
+            30,
+            10
+          ]
+        }
+      ]
+    }
+  }
+}
