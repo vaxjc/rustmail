@@ -11,7 +11,7 @@
 ############################
 # 1) Interfaz web (Vite/React) → web/dist
 ############################
-FROM node:20-bookworm-slim AS web
+FROM node:25-bookworm-slim AS web
 WORKDIR /src/web
 # Primero solo los manifiestos: la capa de `npm ci` se reutiliza mientras no cambien las dependencias.
 COPY web/package.json web/package-lock.json ./
