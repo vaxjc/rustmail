@@ -39,7 +39,7 @@ hmac = "0.12"
 lettre = { version = "0.11.26", default-features = false, features = ["tokio1", "tokio1-rustls", "ring", "rustls-native-certs", "smtp-transport", "builder"] }
 # `generate`: claves DKIM RSA/Ed25519 para el envío directo (ver src/direct/dkim.rs).
 mail-auth = { version = "0.7", features = ["generate"] }
-mail-parser = "0.11.9"
+mail-parser = "1.0.4"
 psl = "2.1.276"
 rand = "0.10.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "multipart", "stream", "rustls-no-provider"] }
