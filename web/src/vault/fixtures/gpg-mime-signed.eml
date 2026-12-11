@@ -1,0 +1,23 @@
+From: externa@gpg.test
+To: ana@rustmail.test
+Subject: Firmado MIME
+MIME-Version: 1.0
+Content-Type: multipart/signed; micalg=pgp-sha256; protocol="application/pgp-signature"; boundary="sg1"
+
+--sg1
+Content-Type: text/plain; charset=utf-8
+
+Texto firmado con PGP/MIME.
+
+--sg1
+Content-Type: application/pgp-signature; name="signature.asc"
+
+-----BEGIN PGP SIGNATURE-----
+
+iHUEABYKAB0WIQQ/RRSJT6FBYrzKCGTmwoUx/ZrYrwUCaxwg1QAKCRDmwoUx/ZrY
+rwqBAP4+ZuGo8ZtfGmdk7fgycbrgLpHpSssx13iUHvtR9iP3hwD5AUXrfefwclbA
+QVIhzxMOJeL6gSSiSdBHsP7u9qSU1gc=
+=hh9c
+-----END PGP SIGNATURE-----
+
+--sg1--

@@ -1,0 +1,36 @@
+From: Externa GPG <externa@gpg.test>
+To: ana@rustmail.test
+Subject: ...
+Message-ID: <gpg1@gpg.test>
+MIME-Version: 1.0
+Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary="out1"
+
+--out1
+Content-Type: application/pgp-encrypted
+
+Version: 1
+
+--out1
+Content-Type: application/octet-stream; name="encrypted.asc"
+
+-----BEGIN PGP MESSAGE-----
+
+hF4DCrqlfzzGnIwSAQdAEYrY7EJ7dtppbiRSMGq6sercpyKcmQbN1ZDTAPI1+AIw
+fh3dgiCkh2csoCdHqj4G5DqWnI8pBDRjUjQVcxFcSpNPJ0XhOGeA/jQGJumEOah/
+0ukB3IscknXP8Lcg6b3VC8vSAazwqD7vD2iD8k0cXVlUHBwHnLzz/tSZHaKZUV7N
+wnXsL+kFCE/Nykkw1BCcrs0URNMOHvGJ+q6T32Iav5VY2K7QtAYchKD5PZI7Opu5
+Uow+mMNuGTDKPukdTgVDDTeYJhXTVjNjDlPH2AQ7QAoav3pUboqR+M76Qbi9c/YB
+sYdaJZPny1yGyKgqvx/v3/d3ckJI3yw7/nmVux6b0qcDfyromjW2bpFDNsxYjeSd
+lbcc2bzFYZdv5pUw5rW267Aa/J7VKj0YLtp9eKfTKZNuIoKxenibNXPr3Hi4432B
+r3GOYuuqPOchm6OM7VGdqsoujB0XhESYnzYTzMtB+bsLwMfyilh4K5dAyxH/mYIB
+l8WSagbo1YEE74x/ObqR3RV+fQc/NgTDRvKE6IUtFZs/JL8hQxV06woW054cMgEj
+q5VRadcCAOjTKriz+54S3SKqLI5fBYsoBDyLBLB5o03Y5UgBZsDTNaPxeANl78Uy
+RhpsEcZFCWAE4ZwHL3PqYSCEAAmosGjTnPIAuCEsDoBzBbx2CVwRtsiKQWz7fteP
+4XeRxTBFe9l2FB3YbWD/PPovX8U3M7+HWTR536zVJatqKMlf4XMJy2z0S/3ifCBS
+3W9cPV+LHDd1QGmvUdedHoSLjQVt2iutYop6ogYGv6R8Ik82v7GTrB/LOCDoeg2C
+DQMKAve2C9zBS0SE5OYMYNduW8aTnCtK1sdjrt9N7h9fMUCHay0Bu0sDZWxrtEOI
+JlusCY33AsGdrzmhA9gZs14v
+=Gf+g
+-----END PGP MESSAGE-----
+
+--out1--

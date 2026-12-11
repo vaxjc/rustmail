@@ -1,0 +1,19 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: Manejadores de eventos
+Message-ID: <event_handlers@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body onload="alert(1)">
+<img src="x" onerror="alert(2)">
+<div onmouseover="alert(3)">a</div>
+<details open ontoggle="alert(4)"><summary>s</summary></details>
+<marquee onstart="alert(5)">m</marquee>
+<p ONCLICK="alert(6)">p</p>
+<p/onclick="alert(7)">q</p>
+<script>alert(8)</script><noscript><img src=x onerror=alert(9)></noscript>
+<math><mtext><table><mglyph><style><img src=x onerror=alert(10)></style></mglyph></table></mtext></math>
+<template><img src=x onerror=alert(11)></template>
+</body></html>

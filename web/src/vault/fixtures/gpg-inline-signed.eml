@@ -1,0 +1,16 @@
+From: externa@gpg.test
+To: ana@rustmail.test
+Subject: Firmado en linea
+Content-Type: text/plain; charset=utf-8
+
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Firmado en claro por GnuPG.
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQQ/RRSJT6FBYrzKCGTmwoUx/ZrYrwUCaxwg1QAKCRDmwoUx/ZrY
+r9BmAP0fFZqev5kUYXUEqD/v5WlybH0SU/m0s9zLMZ6rT7qaLQD/d4rB5S/x7n5b
+haNXfD4H2zq2c2twbMHfB1jmeKZzeQI=
+=g9KB
+-----END PGP SIGNATURE-----

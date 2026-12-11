@@ -1,0 +1,33 @@
+name: Propuesta / Feature request
+description: Una idea para mejorar RustMail. / An idea to improve RustMail.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mira antes la [hoja de ruta](https://github.com/vaxjc/rustmail/blob/main/docs/hoja-de-ruta.md): puede que ya esté prevista.
+        Please check the [roadmap](https://github.com/vaxjc/rustmail/blob/main/docs/hoja-de-ruta.md) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema / Problem
+      description: ¿Qué necesitas hacer y no puedes? / What do you need to do that you can't today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta / Proposal
+      description: Cómo te imaginas la solución. / How you'd like it to work.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas / Alternatives considered
+  - type: checkboxes
+    id: selfhosted
+    attributes:
+      label: Contexto / Context
+      options:
+        - label: Encaja con un servidor autoalojado con dominio propio (no un servicio alojado). / Fits a self-hosted, own-domain server (not a hosted service).

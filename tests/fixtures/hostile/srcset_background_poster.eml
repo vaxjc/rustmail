@@ -1,0 +1,18 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: srcset, background y poster
+Message-ID: <srcset_background_poster@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body background="https://evil.example/body.png">
+<img srcset="https://evil.example/s1.png 1x, https://evil.example/s2.png 2x" src="https://evil.example/legit.png" width="200">
+<picture><source srcset="https://evil.example/s3.png"><img src="cid:x@y"></picture>
+<table background="https://evil.example/bg.png"><tr><td background="//evil.example/td.png">celda</td></tr></table>
+<video poster="https://evil.example/p.png" src="https://evil.example/v.mp4"></video>
+<audio src="https://evil.example/a.mp3"></audio>
+<img dynsrc="https://evil.example/d.avi" lowsrc="https://evil.example/low.png">
+<object data="https://evil.example/o.swf"></object>
+<embed src="https://evil.example/e.swf">
+</body></html>

@@ -1,0 +1,24 @@
+From: Reenvio <reenvio@fuera.example>
+To: ana@rustmail.test
+Subject: Fwd: Interior
+Message-ID: <nested_rfc822@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b3"
+
+--b3
+Content-Type: text/html; charset=utf-8
+
+<p>Te reenvío esto</p><img src="https://evil.example/outer.png">
+--b3
+Content-Type: message/rfc822
+Content-Disposition: attachment; filename="interior.eml"
+
+From: PayPal <service@paypal.com>
+To: ana@rustmail.test
+Subject: Interior
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<p onmouseover="alert(1)">Interior</p><img src="https://evil.example/inner.png" width="1" height="1"><script>alert(2)</script><a href="javascript:alert(3)">x</a>
+--b3--

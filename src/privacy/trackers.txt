@@ -1,0 +1,119 @@
+# Lista curada de rastreadores de correo de RustMail.
+#
+# Escrita a mano para este proyecto (no es copia de ninguna lista de terceros). Se distribuye con
+# la misma licencia que el resto de RustMail. Es deliberadamente corta: solo servicios cuyo fin
+# principal es saber si abres un correo o en qué enlace pulsas. Mejor pocos aciertos claros que
+# romper imágenes legítimas de boletines.
+#
+# Formato:
+#   [dominios]    Cualquier imagen servida desde este dominio (o un subdominio) es un rastreador.
+#   [rutas]       «dominio/ruta»: solo las rutas que empiezan así en ese dominio (y subdominios).
+#                 «/ruta»: un fragmento de ruta que delata un píxel de apertura en cualquier dominio.
+#   [parametros]  Parámetros de enlace que solo sirven para seguir al lector. «prefijo*» admite
+#                 cualquier parámetro que empiece así.
+#
+# Las líneas que empiezan por «#» son comentarios. Se ignoran mayúsculas y espacios.
+
+[dominios]
+# Extensiones de «aviso de lectura» para correo personal.
+mailtrack.io
+getnotify.com
+bananatag.com
+t.yesware.com
+track.mixmax.com
+r.superhuman.com
+t.sidekickopen.com
+# Píxeles de medición publicitaria que a veces se incrustan en boletines.
+pixel.wp.com
+bat.bing.com
+analytics.twitter.com
+ct.pinterest.com
+px.ads.linkedin.com
+# Redes de anuncios y analítica web: sus píxeles y etiquetas aparecen a menudo en boletines.
+doubleclick.net
+google-analytics.com
+googletagmanager.com
+googleadservices.com
+googlesyndication.com
+app-measurement.com
+
+[rutas]
+# Píxeles de apertura de plataformas de envío masivo (el dominio también sirve imágenes normales).
+list-manage.com/track/open
+mandrillapp.com/track/open
+sendgrid.net/wf/open
+sendgrid.net/mpss/o
+mjt.lu/oo/
+rs6.net/on.jsp
+exct.net/open.aspx
+hubspotemail.net/e2t/to/
+hubspot.com/__ptq.gif
+facebook.com/tr
+sparkpostmail.com/q/
+mailgun.org/o/
+customeriomail.com/e/o/
+# Píxeles de conversión y audiencias servidos desde el dominio principal del buscador
+# (ese dominio también sirve imágenes legítimas, así que solo se bloquean estas rutas).
+google.com/pagead/
+google.com/ads/
+# Fragmentos de ruta genéricos de píxeles de apertura.
+/track/open
+/tracking/open
+/trk/open
+/wf/open
+/open.php
+/open.aspx
+/email/open
+/mail/open
+/e/o/
+/pixel.gif
+/pixel.png
+/open.gif
+/beacon.gif
+/tracker.gif
+/1x1.gif
+/spacer-track
+
+[parametros]
+# Campañas (estándar de facto para medir de dónde viene una visita).
+utm_*
+# Identificadores de clic de redes sociales y plataformas de anuncios.
+fbclid
+gclid
+dclid
+gbraid
+wbraid
+msclkid
+twclid
+ttclid
+yclid
+igshid
+li_fat_id
+epik
+# Boletines y automatización de marketing.
+mc_eid
+mc_cid
+_hsenc
+_hsmi
+__hstc
+__hssc
+__hsfp
+hsctatracking
+mkt_tok
+oly_anon_id
+oly_enc_id
+vero_id
+vero_conv
+ml_subscriber
+ml_subscriber_hash
+rb_clickid
+s_cid
+wickedid
+_kx
+trk_contact
+trk_msg
+trk_module
+trk_sid
+_bta_tid
+_bta_c
+sc_cid

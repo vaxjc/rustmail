@@ -1,0 +1,216 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { api, type CalEvent } from "../api";
+import { AppShell } from "../shell/AppShell";
+import { useHotkeys } from "../lib/hotkeys";
+import { useRealtime } from "../lib/realtime";
+import { useToast } from "../lib/toast";
+import { IconButton } from "../lib/ui";
+import { MOBILE } from "../lib/useMedia";
+import { addDays, addMonths, DEFAULT_EVENT_COLOR, monthMatrix, rangeTitle, startOfDay, startOfWeek, toUnix } from "./dates";
+import { draftFromEvent, EventDialog, EventPopover, type EventDraft } from "./EventDialog";
+import { MiniMonth } from "./MiniMonth";
+import { MonthGrid } from "./MonthGrid";
+import { TimeGrid } from "./TimeGrid";
+import { TaskDialog } from "../tasks/TasksPanel";
+import { isTaskEvent, taskIdOf, TASK_COLOR, useCalendarTasks, useShowTasks } from "../tasks/calendarTasks";
+
+type View = "day" | "week" | "month";
+
+export function CalendarApp() {
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const view: View = (["day", "week", "month"] as const).find((v) => v === params.get("view")) ?? (window.matchMedia(MOBILE).matches ? "day" : "week");
+  const [anchor, setAnchor] = useState(() => {
+    const d = params.get("date");
+    const parsed = d ? new Date(`${d}T00:00:00`) : new Date();
+    return isNaN(parsed.getTime()) ? new Date() : parsed;
+  });
+  const [events, setEvents] = useState<CalEvent[]>([]);
+  const [dialog, setDialog] = useState<EventDraft | null>(null);
+  const [popover, setPopover] = useState<{ ev: CalEvent; rect: DOMRect } | null>(null);
+
+  const setView = (v: View) => {
+    const p = new URLSearchParams(params);
+    p.set("view", v);
+    setParams(p, { replace: true });
+  };
+
+  const days = useMemo(() => {
+    if (view === "day") return [startOfDay(anchor)];
+    if (view === "week") return Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(anchor), i));
+    return monthMatrix(anchor);
+  }, [view, anchor]);
+
+  const range = useMemo(() => {
+    const from = days[0];
+    const to = addDays(days[days.length - 1], 1);
+    return { from: toUnix(from), to: toUnix(to) };
+  }, [days]);
+
+  const load = useCallback(() => {
+    api
+      .events(range.from, range.to)
+      .then((r) => setEvents(r.events))
+      .catch((e) => toast(e instanceof Error ? e.message : "No se pudo cargar el calendario"));
+  }, [range, toast]);
+
+  useEffect(load, [load]);
+  useRealtime("calendar_changed", load);
+  // Tareas con fecha: se muestran junto a los eventos (se pueden ocultar en «Mis calendarios»).
+  const [showTasks, setShowTasks] = useShowTasks();
+  const taskEvents = useCalendarTasks(range.from, range.to, showTasks);
+  const shown = useMemo(() => (taskEvents.length ? [...events, ...taskEvents] : events), [events, taskEvents]);
+  const [taskOpen, setTaskOpen] = useState<string | null>(null);
+  const openEvent = (ev: CalEvent, rect: DOMRect) => (isTaskEvent(ev) ? setTaskOpen(taskIdOf(ev)) : setPopover({ ev, rect }));
+  useEffect(() => {
+    document.title = "Calendario · RustMail";
+  }, []);
+
+  const step = (dir: 1 | -1) =>
+    setAnchor((a) => (view === "month" ? addMonths(a, dir) : addDays(a, dir * (view === "week" ? 7 : 1))));
+
+  const openCreate = (start: Date, end: Date, allDay = false) =>
+    setDialog({ title: "", description: "", location: "", start, end: allDay ? start : end, allDay, color: DEFAULT_EVENT_COLOR, attendees: [], withMeet: false, hasMeet: false });
+
+  const createDefault = () => {
+    const now = new Date();
+    const base = view === "day" || view === "week" ? anchor : now;
+    const s = new Date(base.getFullYear(), base.getMonth(), base.getDate(), now.getHours() + 1, 0);
+    openCreate(s, new Date(s.getTime() + 3600000));
+  };
+
+  useHotkeys({
+    t: () => setAnchor(new Date()),
+    j: () => step(1),
+    n: () => step(1),
+    k: () => step(-1),
+    p: () => step(-1),
+    d: () => setView("day"),
+    w: () => setView("week"),
+    m: () => setView("month"),
+    c: createDefault,
+  });
+
+  const sidebar = (
+    <>
+      <button type="button" className="compose-btn" onClick={createDefault}>
+        <Plus size={22} /> <span className="label-text">Crear</span>
+      </button>
+      <div className="label-text-block">
+        <MiniMonth
+          selected={anchor}
+          highlightWeek={view === "week"}
+          onPick={(d) => {
+            setAnchor(d);
+            if (view === "month") setView("day");
+          }}
+        />
+      </div>
+      <div className="label-text-block cal-sources">
+        <div className="cal-sources-title">Mis calendarios</div>
+        <label className="cal-source">
+          <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} style={{ accentColor: TASK_COLOR }} />
+          Tareas
+        </label>
+      </div>
+    </>
+  );
+
+  const header = (
+    <div className="cal-header">
+      <button type="button" className="btn outline today-btn" onClick={() => setAnchor(new Date())}>
+        Hoy
+      </button>
+      <IconButton label="Anterior" onClick={() => step(-1)}>
+        <ChevronLeft size={20} />
+      </IconButton>
+      <IconButton label="Siguiente" onClick={() => step(1)}>
+        <ChevronRight size={20} />
+      </IconButton>
+      <h1 className="cal-title">
+        <span className="t-long">{rangeTitle(view, anchor)}</span>
+        <span className="t-short">{anchor.toLocaleDateString("es", { month: "short" }).replace(".", "")}
+          {anchor.getFullYear() !== new Date().getFullYear() && ` ${anchor.getFullYear()}`}</span>
+      </h1>
+      <select className="view-select" aria-label="Vista" value={view} onChange={(e) => setView(e.target.value as View)}>
+        <option value="day">Día</option>
+        <option value="week">Semana</option>
+        <option value="month">Mes</option>
+      </select>
+      <div className="segmented" role="tablist" aria-label="Vista">
+        {(
+          [
+            ["day", "Día"],
+            ["week", "Semana"],
+            ["month", "Mes"],
+          ] as const
+        ).map(([v, name]) => (
+          <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <AppShell app="calendar" sidebar={sidebar} headerCenter={header}>
+      <button type="button" className="fab" aria-label="Crear evento" onClick={createDefault}>
+        <Plus size={24} />
+      </button>
+      <div className="cal-pane">
+        {view === "month" ? (
+          <MonthGrid
+            anchor={anchor}
+            events={shown}
+            onCreate={openCreate}
+            onOpen={openEvent}
+            onDayClick={(d) => {
+              setAnchor(d);
+              setView("day");
+            }}
+          />
+        ) : (
+          <TimeGrid
+            days={days}
+            events={shown}
+            onCreate={openCreate}
+            onOpen={openEvent}
+            onDayClick={(d) => {
+              setAnchor(d);
+              setView("day");
+            }}
+          />
+        )}
+      </div>
+      {taskOpen && <TaskDialog id={taskOpen} onClose={() => setTaskOpen(null)} />}
+      {popover && (
+        <EventPopover
+          ev={popover.ev}
+          anchor={popover.rect}
+          onClose={() => setPopover(null)}
+          onEdit={() => {
+            setDialog(draftFromEvent(popover.ev));
+            setPopover(null);
+          }}
+          onDeleted={() => {
+            setPopover(null);
+            load();
+          }}
+        />
+      )}
+      {dialog && (
+        <EventDialog
+          initial={dialog}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            load();
+          }}
+        />
+      )}
+    </AppShell>
+  );
+}

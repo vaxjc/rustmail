@@ -1,0 +1,51 @@
+/* Administración → Cifrado y MTA-STS en la ficha del dominio (MailTls.tsx). */
+
+.mtls-starttls { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; margin: 4px 0 16px; border: 1px solid var(--border); }
+.mtls-starttls > svg { flex: none; margin-top: 2px; }
+.mtls-starttls p { margin: 0; }
+.mtls-starttls.on { background: var(--brand-softer); border-color: var(--brand-soft); }
+.mtls-starttls.on > svg { color: var(--brand); }
+.mtls-starttls.off { background: #fef3c7; color: #78350f; border-color: #fcd34d; }
+.mtls-starttls code { font-size: 0.92em; background: rgba(20, 20, 40, 0.06); border-radius: 4px; padding: 1px 4px; }
+
+.mtls-banner { margin-top: 14px; }
+.mtls-banner p { margin: 0; }
+.mtls-banner p + p { margin-top: 4px; }
+.mtls-error { font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.mtls-fieldset { border: none; margin: 4px 0 6px; padding: 0; min-width: 0; }
+.mtls-fieldset legend { font-size: 13px; font-weight: 600; color: var(--text-2); margin-bottom: 8px; padding: 0; }
+.mtls-status { margin-top: 16px; }
+
+.mtls-records { display: grid; gap: 10px; margin: 10px 0 14px; }
+.mtls-record { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.mtls-record-label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 6px; }
+.mtls-record-body { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px 12px; align-items: center; min-width: 0; }
+.mtls-record-body .adm-code { min-width: 0; }
+/* El valor (largo) ocupa su propia fila bajo el nombre. */
+.mtls-record-body .adm-code + .adm-code { grid-column: 2; }
+.mtls-break { overflow-wrap: anywhere; word-break: break-all; }
+
+.mtls-disabled { cursor: not-allowed; opacity: 0.85; }
+.mtls-disabled strong { color: var(--text-2); }
+.mtls-blocked { font-size: 13px; color: #92400e; }
+.mtls-maxage { max-width: 360px; }
+.mtls-h-icon { vertical-align: -3px; margin-right: 4px; color: var(--brand); }
+
+.mtls-policy { margin: 0 0 14px; }
+.mtls-policy summary { cursor: pointer; font-size: 13px; color: var(--brand-strong); padding: 4px 0; }
+.mtls-policy pre { margin: 6px 0 0; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; font-size: 12.5px; overflow-x: auto; }
+
+.mtls-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.mtls-step { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; min-width: 0; }
+.mtls-step > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+.mtls-fail { display: inline-flex; align-items: center; gap: 4px; margin: 0 10px 2px 0; font-size: 13px; white-space: nowrap; }
+.mtls-fail code { font-size: 12px; }
+
+@media (max-width: 720px) {
+  .mtls-record-body { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .mtls-record-body .adm-kind { justify-self: start; }
+  .mtls-record-body .adm-code + .adm-code { grid-column: auto; }
+  .mtls-maxage { max-width: none; }
+}

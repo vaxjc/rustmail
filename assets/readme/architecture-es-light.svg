@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="RustMail architecture">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#E8572A"/></marker></defs>
+<rect width="1200" height="600" rx="20" fill="#FFFFFF"/>
+<rect x="30" y="40" width="250" height="170" rx="14" fill="#F7F8FA" stroke="#D9DCE3"/>
+<text x="48" y="70" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#14161B">Clientes</text>
+<text x="48" y="96" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#5B6070">Navegador · PWA</text>
+<text x="48" y="120" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#5B6070">rustmail-cli</text>
+<text x="48" y="144" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#5B6070">Agentes IA (MCP)</text>
+<rect x="30" y="250" width="250" height="90" rx="14" fill="#F7F8FA" stroke="#D9DCE3"/>
+<text x="48" y="280" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#14161B">Otros servidores</text>
+<text x="48" y="306" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#5B6070">SMTP :25 / :465</text>
+<rect x="30" y="380" width="250" height="110" rx="14" fill="#F7F8FA" stroke="#D9DCE3"/>
+<text x="48" y="410" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#14161B">IA opcional</text>
+<text x="48" y="436" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#5B6070">Claude · OpenAI</text><text x="48" y="460" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#5B6070">OpenRouter · Ollama</text>
+<rect x="340" y="40" width="520" height="520" rx="18" fill="#FFF4EE" stroke="#F2B89F" stroke-width="1.5"/>
+<g transform="translate(360 58) scale(.5)"><defs>
+    <linearGradient id="rm-g" x1="10" y1="4" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8A4C"/>
+      <stop offset=".55" stop-color="#E8572A"/>
+      <stop offset="1" stop-color="#B8321A"/>
+    </linearGradient>
+    <linearGradient id="rm-s" x1="32" y1="4" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 5.5 55.2 18.9v26.2L32 58.5 8.8 45.1V18.9Z" fill="url(#rm-g)" stroke="url(#rm-g)" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M32 5.5 55.2 18.9v8L32 13.5 8.8 26.9v-8Z" fill="url(#rm-s)"/>
+  <rect x="17" y="22" width="30" height="21" rx="3.5" fill="#fff"/>
+  <path d="m19.5 25.2 12.5 9.3 12.5-9.3" fill="none" stroke="#C93E1E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="400" y="82" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="800" fill="#14161B">Un solo binario en Rust</text>
+<rect x="360" y="110" width="480" height="34" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/><text x="376" y="132" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#14161B">HTTP · API REST · WebSocket</text>
+<rect x="360" y="154" width="480" height="34" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/><text x="376" y="176" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#14161B">SMTP entrante · STARTTLS · MTA-STS · DANE</text>
+<rect x="360" y="198" width="480" height="34" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/><text x="376" y="220" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="13" fill="#14161B">Envío directo con DKIM · SES · ZeptoMail · relé SMTP</text>
+<rect x="360" y="254" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="380" cy="277" r="5" fill="#E8572A"/><text x="396" y="282" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Correo</text>
+<rect x="606" y="254" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="626" cy="277" r="5" fill="#E8572A"/><text x="642" y="282" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Calendario</text>
+<rect x="360" y="312" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="380" cy="335" r="5" fill="#E8572A"/><text x="396" y="340" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Reuniones</text>
+<rect x="606" y="312" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="626" cy="335" r="5" fill="#E8572A"/><text x="642" y="340" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Tareas</text>
+<rect x="360" y="370" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="380" cy="393" r="5" fill="#E8572A"/><text x="396" y="398" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Drive</text>
+<rect x="606" y="370" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="626" cy="393" r="5" fill="#E8572A"/><text x="642" y="398" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Documentos</text>
+<rect x="360" y="428" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="380" cy="451" r="5" fill="#E8572A"/><text x="396" y="456" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Hojas</text>
+<rect x="606" y="428" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="626" cy="451" r="5" fill="#E8572A"/><text x="642" y="456" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Presentaciones</text>
+<rect x="360" y="486" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="380" cy="509" r="5" fill="#E8572A"/><text x="396" y="514" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Bóveda PGP</text>
+<rect x="606" y="486" width="234" height="46" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<circle cx="626" cy="509" r="5" fill="#E8572A"/><text x="642" y="514" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#14161B">Asistente IA</text>
+<rect x="920" y="40" width="250" height="520" rx="14" fill="#F7F8FA" stroke="#D9DCE3"/>
+<text x="938" y="70" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#14161B">Almacenamiento</text>
+<rect x="938" y="100" width="214" height="86" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<text x="952" y="130" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#14161B">SQLite (+ SQLCipher</text>
+<text x="952" y="150" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#5B6070">opcional)</text>
+<rect x="938" y="210" width="214" height="86" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<text x="952" y="240" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#14161B">Archivos: disco · S3 ·</text>
+<text x="952" y="260" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#5B6070">R2 · MinIO</text>
+<rect x="938" y="320" width="214" height="86" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<text x="952" y="350" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#14161B">Cifrado en reposo</text>
+<text x="952" y="370" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#5B6070">XChaCha20-Poly1305</text>
+<rect x="938" y="430" width="214" height="86" rx="10" fill="#FFFFFF" stroke="#D9DCE3"/>
+<text x="952" y="460" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#14161B">Litestream · backups</text>
+<text x="952" y="480" font-family="'JetBrains Mono','SF Mono',Menlo,Consolas,monospace" font-size="12.5" fill="#5B6070">.obk</text>
+<path d="M280 125 L338 125" stroke="#E8572A" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M280 295 L338 155" stroke="#E8572A" stroke-width="2" fill="none" marker-end="url(#a)"/>
+<path d="M280 435 L338 435" stroke="#E8572A" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M860 300 L918 300" stroke="#E8572A" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a)"/>
+</svg>

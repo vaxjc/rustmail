@@ -1,0 +1,77 @@
+name: Error / Bug report
+description: Algo no funciona como debería. / Something isn't working as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. **No incluyas contraseñas, claves de API, claves maestras ni correos reales.**
+        Si es un problema de seguridad, usa el [aviso privado](https://github.com/vaxjc/rustmail/security/advisories/new).
+
+        Thanks for reporting. **Do not include passwords, API keys, master keys or real emails.**
+        For security issues, use a [private advisory](https://github.com/vaxjc/rustmail/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasa / What happened
+      description: Describe el error y qué esperabas. / Describe the bug and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Cómo reproducirlo / Steps to reproduce
+      placeholder: |
+        1. Ir a … / Go to …
+        2. Pulsar … / Click …
+        3. Ver el error / See error
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión / Version
+      description: "`rustmail --version`, la imagen Docker o el commit. / Binary, Docker image or commit."
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Instalación / Install method
+      options:
+        - Instalador / Installer (deploy/install.sh)
+        - Docker Compose
+        - systemd
+        - Desarrollo / Development (scripts/dev.sh)
+        - Otra / Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área / Area
+      multiple: true
+      options:
+        - Correo / Mail
+        - Calendario / Calendar
+        - Reuniones / Meet
+        - Tareas / Tasks
+        - Drive
+        - Documentos / Docs
+        - Hojas de cálculo / Sheets
+        - Presentaciones / Slides
+        - Bóveda (PGP) / Vault
+        - IA / AI
+        - Administración / Admin
+        - API / CLI / MCP
+        - Instalación / Deployment
+  - type: textarea
+    id: logs
+    attributes:
+      label: Registro / Logs
+      description: Líneas relevantes del registro (sin datos personales). / Relevant log lines (redacted).
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Navegador y sistema / Browser & OS

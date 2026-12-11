@@ -1,0 +1,170 @@
+/* Asistente RustMail: botón de la barra superior, panel lateral (hoja en móvil), mensajes y tarjetas de acción. */
+
+.ast-topbtn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; margin-right: 4px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text);
+  font-weight: 500; white-space: nowrap;
+}
+.ast-topbtn svg { color: var(--brand); flex: none; }
+.ast-topbtn:hover { background: var(--hover); }
+.ast-topbtn.on { background: var(--brand-soft); border-color: transparent; color: var(--brand-strong); }
+@media (max-width: 760px) {
+  .ast-topbtn { width: 40px; height: 40px; padding: 0; justify-content: center; border: none; background: transparent; margin-right: 0; }
+  .ast-topbtn-label { display: none; }
+}
+
+.ast-panel {
+  position: fixed; top: var(--topbar-h); right: 0; bottom: 0; z-index: 75;
+  width: min(420px, 100vw); display: flex; flex-direction: column; min-width: 0;
+  background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-3);
+  animation: ast-in 0.16s ease-out;
+}
+@keyframes ast-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ast-panel.mobile {
+  top: 0; left: 0; width: 100%; z-index: 135; border-left: none;
+  padding-bottom: env(safe-area-inset-bottom); animation: ast-up 0.18s ease-out;
+}
+@keyframes ast-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ast-backdrop { position: fixed; inset: 0; z-index: 134; background: rgba(15, 16, 30, 0.4); }
+
+.ast-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border); flex: none;
+}
+.ast-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; min-width: 0; }
+.ast-title svg { color: var(--brand); flex: none; }
+.ast-head-actions { display: flex; gap: 2px; flex: none; }
+
+.ast-body {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px;
+  display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain;
+}
+
+.ast-welcome { text-align: center; padding: 16px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ast-welcome-icon {
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--brand-soft), #d9f3ef); color: var(--brand);
+}
+.ast-welcome-title { font-size: 17px; font-weight: 600; margin: 6px 0 0; }
+.ast-welcome p { margin: 0; max-width: 320px; }
+.ast-starters { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 12px; }
+.ast-starter {
+  text-align: left; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); line-height: 1.35; overflow-wrap: anywhere;
+}
+.ast-starter:hover:not(:disabled) { background: var(--brand-softer); border-color: var(--brand-soft); }
+
+.ast-msg { max-width: 100%; overflow-wrap: anywhere; min-width: 0; }
+.ast-msg.user {
+  align-self: flex-end; max-width: 85%; background: var(--brand-soft); color: var(--text);
+  padding: 8px 12px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap;
+}
+.ast-msg.assistant { align-self: stretch; }
+
+.ast-md p { margin: 0 0 8px; }
+.ast-md p:last-child, .ast-md ul:last-child, .ast-md ol:last-child { margin-bottom: 0; }
+.ast-md ul, .ast-md ol { margin: 0 0 8px; padding-left: 20px; }
+.ast-md li { margin: 2px 0; }
+.ast-md .ast-md-h { font-weight: 600; margin-top: 4px; }
+.ast-md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+.ast-md pre { background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; max-width: 100%; margin: 0 0 8px; }
+.ast-md pre code { background: none; padding: 0; }
+.ast-md a { overflow-wrap: anywhere; }
+
+.ast-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ast-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border);
+}
+.ast-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ast-chip.running { color: var(--brand-strong); background: var(--brand-softer); border-color: var(--brand-soft); }
+.ast-chip.ok svg { color: var(--ok); }
+.ast-chip.error { color: var(--danger); }
+.ast-spin { animation: ast-spin 0.9s linear infinite; flex: none; }
+@keyframes ast-spin { to { transform: rotate(360deg); } }
+
+.ast-typing { display: inline-flex; gap: 4px; padding: 6px 2px; }
+.ast-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); animation: ast-dot 1.1s infinite ease-in-out; }
+.ast-typing i:nth-child(2) { animation-delay: 0.15s; }
+.ast-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ast-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+.ast-notice {
+  font-size: 12.5px; color: var(--text-2); background: var(--surface-2); border-radius: 8px; padding: 6px 10px;
+  display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere;
+}
+.ast-notice.error { color: var(--danger); background: #fdecec; }
+.ast-unavailable {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 10px;
+  background: #fff7e6; border: 1px solid #fde3a7; color: #7a4b00; overflow-wrap: anywhere;
+}
+.ast-unavailable svg { flex: none; margin-top: 2px; }
+
+.ast-card {
+  border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface);
+  box-shadow: var(--shadow-1); min-width: 0; overflow-wrap: anywhere;
+}
+.ast-card.pending { border-color: #f5c3ad; }
+.ast-card.danger.pending { border-color: #f5b5b5; }
+.ast-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.ast-card-title { font-weight: 600; }
+.ast-card-status { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.ast-card-status.pending { background: var(--brand-soft); color: var(--brand-strong); }
+.ast-card-status.done { background: #e6f6ef; color: var(--ok); }
+.ast-card-status.failed { background: #fdecec; color: var(--danger); }
+.ast-card-fields { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.ast-card-field { display: grid; grid-template-columns: minmax(64px, 30%) 1fr; gap: 8px; font-size: 13px; }
+.ast-card-field dt { color: var(--text-2); }
+.ast-card-field dd { margin: 0; min-width: 0; }
+.ast-card-body {
+  margin-top: 8px; padding: 8px 10px; background: var(--surface-2); border-radius: 8px; font-size: 13px;
+  white-space: pre-wrap; max-height: 180px; overflow-y: auto;
+}
+.ast-card-notes { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-2); }
+.ast-card-result { margin-top: 8px; font-size: 12.5px; color: var(--danger); }
+.ast-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ast-card-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.btn.danger-solid { background: var(--danger); color: #fff; }
+.btn.danger-solid:hover:not(:disabled) { background: #b91c1c; }
+
+.ast-compose { flex: none; border-top: 1px solid var(--border); padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 6px; }
+.ast-context {
+  display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--brand-strong);
+  background: var(--brand-softer); border-radius: 8px; padding: 4px 4px 4px 10px; min-width: 0;
+}
+.ast-context.off { color: var(--text-3); background: var(--surface-2); }
+.ast-context svg { flex: none; }
+.ast-context-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ast-context-btn { border: none; background: transparent; color: inherit; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; flex: none; }
+.ast-context-btn:hover { background: rgba(var(--brand-rgb), 0.1); }
+.ast-inputrow {
+  display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--border); border-radius: 14px;
+  padding: 6px 6px 6px 12px; background: var(--surface);
+}
+.ast-inputrow:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-softer); }
+.ast-inputrow textarea {
+  flex: 1; min-width: 0; border: none; outline: none; resize: none; background: transparent;
+  max-height: 140px; min-height: 24px; padding: 4px 0; field-sizing: content; line-height: 1.4;
+}
+.ast-send {
+  width: 34px; height: 34px; border-radius: 50%; border: none; flex: none; display: grid; place-items: center;
+  background: var(--brand); color: #fff;
+}
+.ast-send:disabled { opacity: 0.4; cursor: default; }
+.ast-send.stop { background: var(--text); }
+.ast-hint { text-align: center; font-size: 11px; }
+
+.ast-history { gap: 4px; padding: 8px; }
+.ast-empty { text-align: center; margin-top: 24px; }
+.ast-hist-row { display: flex; align-items: center; gap: 2px; border-radius: 10px; min-width: 0; }
+.ast-hist-row:hover, .ast-hist-row.on { background: var(--hover); }
+.ast-hist-open {
+  flex: 1; min-width: 0; text-align: left; border: none; background: transparent; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px; border-radius: 10px;
+}
+.ast-hist-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; min-width: 0; }
+.ast-hist-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ast-hist-badge { background: var(--brand-soft); color: var(--brand-strong); border-radius: 999px; padding: 0 8px; font-size: 11px; }
+.ast-hist-edit { flex: 1; display: flex; align-items: center; gap: 4px; padding: 4px 6px; min-width: 0; }
+.ast-hist-edit input { flex: 1; min-width: 0; height: 32px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; }
+.ast-hist-edit .ast-hist-title { flex: 1; }

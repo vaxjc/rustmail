@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 80" width="360" height="80" role="img" aria-label="RustMail">
+  <g transform="translate(4 8)">  <defs>
+    <linearGradient id="rm-g" x1="10" y1="4" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8A4C"/>
+      <stop offset=".55" stop-color="#E8572A"/>
+      <stop offset="1" stop-color="#B8321A"/>
+    </linearGradient>
+    <linearGradient id="rm-s" x1="32" y1="4" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 5.5 55.2 18.9v26.2L32 58.5 8.8 45.1V18.9Z" fill="url(#rm-g)" stroke="url(#rm-g)" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M32 5.5 55.2 18.9v8L32 13.5 8.8 26.9v-8Z" fill="url(#rm-s)"/>
+  <rect x="17" y="22" width="30" height="21" rx="3.5" fill="#fff"/>
+  <path d="m19.5 25.2 12.5 9.3 12.5-9.3" fill="none" stroke="#C93E1E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="84" y="51" font-family="Inter, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="750" letter-spacing="-1.2" fill="#F5F6F8">Rust<tspan fill="#E8572A">Mail</tspan></text>
+  <text x="86" y="70" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" letter-spacing="2.4" fill="#A4A9B6">SELF-HOSTED · RUSTMAIL.CO</text>
+</svg>

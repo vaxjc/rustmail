@@ -1,0 +1,121 @@
+# RustMail — despliegue con Docker Compose.
+#
+#   cd deploy
+#   cp .env.example .env        # y edítalo (o usa ./install.sh, que lo hace por ti)
+#   docker compose up -d --build
+#
+# Perfiles opcionales:
+#   --profile turn     servidor TURN (coturn) para reuniones detrás de redes corporativas
+#   --profile tunnel   Cloudflare Tunnel (servidor sin IP pública). En ese modo Caddy no hace falta:
+#                      docker compose --profile tunnel up -d --build rustmail cloudflared
+#
+# Guía completa: docs/DEPLOY.md
+
+name: rustmail
+
+services:
+  rustmail:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: rustmail:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fijados aquí para que coincidan con la imagen y el volumen; el resto viene de .env.
+      RUSTMAIL_HTTP_ADDR: 0.0.0.0:8080
+      RUSTMAIL_SMTP_ADDR: 0.0.0.0:2525
+      RUSTMAIL_DATABASE_URL: sqlite:///data/rustmail.db?mode=rwc
+      RUSTMAIL_BLOB_DIR: /data/blobs
+      RUSTMAIL_WEB_DIR: /app/web/dist
+      # Clave maestra del cifrado en reposo: se genera en el primer arranque en el volumen
+      # rustmail-keys. Cópiala fuera del servidor: sin ella no se pueden leer los datos.
+      # (RUSTMAIL_MASTER_KEY en .env, si la defines, tiene prioridad sobre el archivo.)
+      RUSTMAIL_MASTER_KEY_FILE: /keys/rustmail-master.key
+      # Caddy y cloudflared llegan desde la red privada de Docker: se cree su X-Forwarded-For para
+      # conocer la IP real del cliente (límites de intentos, sesiones). Sin esto RustMail solo confía
+      # en 127.0.0.1. Puedes acotarlo a la red de Compose (p. ej. 172.18.0.0/16).
+      RUSTMAIL_TRUSTED_PROXIES: ${RUSTMAIL_TRUSTED_PROXIES:-private}
+    volumes:
+      - rustmail-data:/data
+      - rustmail-keys:/keys # ¡no lo borres!: sin la clave maestra los datos son ilegibles
+    ports:
+      # Correo entrante por SMTP directo: el puerto 25 del servidor llega al 2525 del contenedor.
+      # Si recibes por Cloudflare Email Routing puedes comentar esta línea.
+      - "25:2525"
+      # Servidor de envío dedicado (RUSTMAIL_ROLE=relay): envío autenticado en 587 (STARTTLS) y 465 (TLS).
+      # Con RUSTMAIL_SUBMISSION_BIND=127.0.0.1 (por defecto) no se exponen a Internet.
+      - "${RUSTMAIL_SUBMISSION_BIND:-127.0.0.1}:587:5587"
+      - "${RUSTMAIL_SUBMISSION_BIND:-127.0.0.1}:465:5465"
+    # La web (8080) NO se publica: solo Caddy (o cloudflared) la alcanza por la red interna.
+    expose:
+      - "8080"
+    # Apagado ordenado: RustMail termina los trabajos en curso al recibir SIGINT.
+    stop_signal: SIGINT
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - rustmail
+    environment:
+      RUSTMAIL_DOMAIN: ${RUSTMAIL_DOMAIN:?Define RUSTMAIL_DOMAIN en deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificados: no lo borres o se volverán a pedir
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Servidor TURN opcional. Usa la red del host porque necesita un rango amplio de puertos UDP.
+  coturn:
+    image: coturn/coturn:latest
+    profiles: ["turn"]
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+    # Las credenciales y el dominio vienen de .env para no editar el archivo de configuración.
+    # TURN_EXTERNAL_IP solo se pasa si está definida (hace falta detrás de NAT, p. ej. AWS EC2).
+    environment:
+      TURN_DOMAIN: ${TURN_DOMAIN:-turn.invalid}
+      TURN_USER: ${TURN_USER:-rustmail}
+      TURN_PASSWORD: ${TURN_PASSWORD:-}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        [ -n "$$TURN_PASSWORD" ] || { echo "Falta TURN_PASSWORD en deploy/.env" >&2; exit 1; };
+        exec turnserver -c /etc/coturn/turnserver.conf
+        --realm="$$TURN_DOMAIN" --user="$$TURN_USER:$$TURN_PASSWORD"
+        $${TURN_EXTERNAL_IP:+--external-ip=$$TURN_EXTERNAL_IP}
+
+  # Cloudflare Tunnel opcional (servidor sin IP pública o sin abrir puertos 80/443).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      - rustmail
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+volumes:
+  rustmail-data:
+  rustmail-keys:
+  caddy-data:
+  caddy-config:

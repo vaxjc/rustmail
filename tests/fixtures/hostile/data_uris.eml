@@ -1,0 +1,19 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: URI data:
+Message-ID: <data_uris@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">html</a>
+<a href="  DATA:text/html,<script>alert(1)</script>">html2</a>
+<img src="data:text/html,<script>alert(1)</script>">
+<iframe src="data:text/html,<script>alert(1)</script>"></iframe>
+<object data="data:text/html;base64,PHNjcmlwdD4="></object>
+<embed src="data:image/svg+xml;base64,PHN2Zz4=">
+<div style="background:url(data:text/html,<script>alert(1)</script>)">x</div>
+<div style="background:url( data:application/javascript,alert(1) )">y</div>
+<div style="background:url(data:image/png;base64,iVBORw0KGgo=)">ok</div>
+</body></html>

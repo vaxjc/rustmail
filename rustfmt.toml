@@ -1,0 +1,3 @@
+# Estilo del proyecto: líneas largas, como el código existente. Formatea con `cargo fmt --all`.
+max_width = 140
+use_small_heuristics = "Max"

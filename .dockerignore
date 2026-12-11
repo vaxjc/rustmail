@@ -1,0 +1,36 @@
+# Artefactos de compilación y dependencias locales (se generan dentro de la imagen)
+target/
+web/node_modules/
+web/dist/
+web/tsconfig.tsbuildinfo
+**/node_modules/
+
+# Datos locales: nunca deben entrar en la imagen
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Control de versiones, editores y SO
+.git/
+.gitignore
+.claude/
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# Kit de despliegue y secretos
+deploy/
+.env
+*.env
+
+# Documentación y pruebas no se necesitan para compilar
+docs/
+tests/
+scripts/
+*.md
+# Claves: nunca dentro de la imagen
+*.key
+rustmail-master.key
+orbita-master.key

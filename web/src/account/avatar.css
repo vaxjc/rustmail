@@ -1,0 +1,45 @@
+/* Foto de perfil: diálogo de recorte (AvatarEditor) y la foto del perfil en Configuración. */
+.avatar-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.avatar-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  padding: 24px 16px; border: 2px dashed var(--border); border-radius: var(--radius-lg); background: var(--brand-softer);
+}
+.avatar-drop.over { border-color: var(--brand); background: var(--brand-soft); }
+.avatar-drop p { margin: 0; }
+
+.avatar-editor { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.avatar-stage {
+  position: relative; border-radius: 12px; overflow: hidden; background: var(--surface-2);
+  touch-action: none; user-select: none; max-width: 100%;
+}
+.avatar-stage canvas { display: block; cursor: grab; touch-action: none; }
+.avatar-stage canvas:active { cursor: grabbing; }
+.avatar-stage canvas:focus-visible { outline: none; }
+.avatar-stage:has(canvas:focus-visible) { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand); }
+/* Fuera del círculo, velado: así se verá el avatar. */
+.avatar-mask {
+  position: absolute; inset: 0; pointer-events: none; border-radius: 12px;
+  background: radial-gradient(circle closest-side, transparent 99%, rgba(15, 16, 30, 0.45) 100%);
+  box-shadow: inset 0 0 0 1px rgba(var(--brand-rgb), 0.25);
+}
+.avatar-zoom { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 300px; }
+.avatar-zoom input[type="range"] { flex: 1; accent-color: var(--brand); min-height: 32px; }
+.avatar-preview-row { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 300px; }
+.avatar-preview-row p { margin: 0 0 4px; }
+.avatar-preview {
+  width: 64px; height: 64px; border-radius: 50%; flex: none; background: var(--surface-2);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px rgba(var(--brand-rgb), 0.35);
+}
+.dialog-foot .avatar-remove { margin-right: auto; }
+
+/* Perfil en Configuración de la cuenta y fila de administración. */
+.avatar-edit-btn { position: relative; border: none; background: none; padding: 0; border-radius: 50%; cursor: pointer; flex: none; }
+.avatar-edit-btn .avatar-edit-badge {
+  position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--brand); color: #fff; box-shadow: 0 0 0 2px var(--surface);
+}
+.avatar-edit-btn:hover .avatar { box-shadow: 0 0 0 2px rgba(var(--brand-rgb), 0.45); }
+.avatar-edit-btn:focus-visible { outline: none; }
+.avatar-edit-btn:focus-visible .avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand); }
+.adm-profile-photo-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0 -12px; }

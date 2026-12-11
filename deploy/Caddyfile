@@ -1,0 +1,17 @@
+# Caddy: HTTPS automático (Let's Encrypt / ZeroSSL) delante de RustMail.
+# El dominio sale de RUSTMAIL_DOMAIN en deploy/.env. Caddy reenvía WebSockets (/api/ws y las
+# reuniones) sin configuración extra y conserva la cabecera Host, que RustMail comprueba
+# (RUSTMAIL_TRUSTED_HOSTS, por defecto el nombre de RUSTMAIL_BASE_URL) y usa para su protección
+# CSRF (Origin debe coincidir con Host). Añade X-Forwarded-For, que RustMail cree porque
+# docker-compose.yml fija RUSTMAIL_TRUSTED_PROXIES=private.
+
+{$RUSTMAIL_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy rustmail:8080
+}

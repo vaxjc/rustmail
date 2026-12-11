@@ -1,0 +1,23 @@
+# Email Worker de RustMail. Despliegue:
+#   npx wrangler login
+#   npx wrangler deploy
+#   npx wrangler secret put RUSTMAIL_INBOUND_SECRET   # pega el secreto de RustMail (Envío y recepción)
+# Guía: deploy/cloudflare/README.md
+
+name = "rustmail-email"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+# El Worker no necesita una URL pública propia.
+workers_dev = false
+
+[observability]
+enabled = true
+
+[vars]
+# Cambia el dominio por el de tu servidor RustMail.
+RUSTMAIL_INBOUND_URL = "https://correo.empresa.com/api/inbound"
+# Opcional: tamaño máximo en bytes (por defecto 25 MiB, el límite de Email Routing).
+# RUSTMAIL_MAX_BYTES = "26214400"
+
+# El secreto NO va aquí: usa `wrangler secret put RUSTMAIL_INBOUND_SECRET`.

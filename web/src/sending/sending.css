@@ -1,0 +1,81 @@
+/* Envío de correo: método, comprobaciones, cola directa, DKIM y credenciales (prefijo snd-). */
+.snd-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.snd-chooser { min-width: 0; }
+.snd-methods { border: 0; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.snd-method { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; min-width: 0; }
+.snd-method:hover { background: var(--brand-softer); }
+.snd-method.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); background: var(--brand-softer); }
+.snd-method input { margin-top: 3px; accent-color: var(--brand); flex: none; }
+.snd-method-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.snd-method-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; }
+.snd-method-name .adm-chip { height: 20px; font-size: 11px; padding: 0 8px; }
+.snd-pro, .snd-con { font-size: 13px; color: var(--text-2); }
+.snd-pro::before { content: "+ "; color: var(--ok); font-weight: 700; }
+.snd-con::before { content: "− "; color: var(--danger); font-weight: 700; }
+
+.snd-creds { min-width: 0; }
+.snd-grid { min-width: 0; }
+.snd-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; justify-content: flex-end; }
+.snd-actions .snd-test-to { flex: 1 1 220px; margin-bottom: 0; min-width: 0; }
+.snd-actions .btn { flex: none; }
+.snd-test { display: flex; align-items: center; gap: 6px; color: var(--ok); font-size: 14px; margin: 10px 0 0; }
+.snd-left { justify-content: flex-start; }
+.snd-sub { font-size: 14px; margin: 18px 0 8px; }
+
+.snd-ready { margin-top: 16px; }
+.snd-checks, .snd-records, .snd-queue, .snd-keys { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.snd-check { border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.snd-check.ok { border-left-color: var(--ok); }
+.snd-check.warn { border-left-color: var(--amber); }
+.snd-check.fail { border-left-color: var(--danger); }
+.snd-check.unknown { border-left-color: var(--border); }
+.snd-check-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.snd-check p { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.snd-check .snd-fix { color: var(--text-2); }
+.snd-check .snd-fix::before { content: "Cómo arreglarlo: "; font-weight: 600; color: var(--text); }
+
+.snd-records > li, .snd-keys > li, .snd-queue > li { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.snd-records .adm-hint, .snd-keys .adm-hint { margin: 6px 0 0; }
+.snd-rec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; min-width: 0; }
+.snd-host { overflow-wrap: anywhere; min-width: 0; }
+.snd-kind { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--text-2); }
+
+.snd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 8px 0 16px; }
+.snd-stats > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
+.snd-num { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.snd-dl { margin-bottom: 12px; }
+
+.snd-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 8px; }
+.snd-tabs button { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 999px; height: 34px; padding: 0 14px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.snd-tabs button.on { background: var(--brand-soft); color: var(--brand-strong); border-color: var(--brand-soft); font-weight: 600; }
+.snd-count { background: var(--brand); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; line-height: 18px; }
+.snd-q-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.snd-q-route { overflow-wrap: anywhere; min-width: 0; }
+.snd-q-rcpts { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.snd-q-meta { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.snd-q-err { margin: 6px 0 0; font-size: 13px; color: var(--danger); overflow-wrap: anywhere; }
+.snd-q-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+.snd-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 12px; }
+.snd-check-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-size: 14px; }
+.snd-check-row input { accent-color: var(--brand); width: 18px; height: 18px; }
+.snd-inline { display: flex; align-items: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.snd-inline .field { flex: 1 1 220px; margin-bottom: 0; min-width: 0; }
+
+.snd-spin { animation: snd-spin 1s linear infinite; }
+@keyframes snd-spin { to { transform: rotate(360deg); } }
+
+/* Paso «Envío de correo» del asistente */
+.snd-step .snd-methods { grid-template-columns: minmax(0, 1fr); }
+.snd-step .adm-card { padding: 14px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+
+@media (max-width: 900px) {
+  .snd-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .snd-methods { grid-template-columns: minmax(0, 1fr); }
+  .snd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .snd-grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .snd-actions .btn { flex: 1 1 auto; }
+}

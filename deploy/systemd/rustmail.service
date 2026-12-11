@@ -1,0 +1,77 @@
+# RustMail como servicio systemd (sin Docker). Instrucciones: docs/DEPLOY.md, «Sin Docker».
+#
+# Estructura esperada:
+#   /opt/rustmail/bin/rustmail        binario (cargo build --release)
+#   /opt/rustmail/web/dist/           interfaz web (npm run build)
+#   /etc/rustmail/rustmail.env          variables RUSTMAIL_* (permisos 640, root:rustmail)
+#   /var/lib/rustmail/                datos: base de datos y adjuntos (lo crea systemd)
+#   /var/lib/rustmail-keys/           clave maestra del cifrado en reposo (se genera en el primer
+#                                   arranque; CÓPIALA fuera del servidor: sin ella no hay datos)
+#
+#   sudo cp deploy/systemd/rustmail.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now rustmail
+
+[Unit]
+Description=RustMail: correo, calendario y reuniones
+Documentation=file:/opt/rustmail/docs/DEPLOY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rustmail
+Group=rustmail
+WorkingDirectory=/opt/rustmail
+# Valores por defecto para esta instalación. Lo que pongas en rustmail.env tiene prioridad
+# (systemd aplica EnvironmentFile= por encima de Environment=).
+Environment=RUSTMAIL_DATABASE_URL=sqlite:///var/lib/rustmail/rustmail.db?mode=rwc
+Environment=RUSTMAIL_BLOB_DIR=/var/lib/rustmail/blobs
+Environment=RUSTMAIL_WEB_DIR=/opt/rustmail/web/dist
+Environment=RUSTMAIL_MASTER_KEY_FILE=/var/lib/rustmail-keys/rustmail-master.key
+Environment=RUST_LOG=info
+# Caddy/nginx en esta misma máquina: el valor por defecto de RUSTMAIL_TRUSTED_PROXIES (127.0.0.1 y ::1)
+# ya es correcto. Si el proxy está en otra máquina, pon su IP en rustmail.env (ver docs/configuracion.md).
+EnvironmentFile=/etc/rustmail/rustmail.env
+ExecStart=/opt/rustmail/bin/rustmail serve
+
+# Apagado ordenado: RustMail termina los trabajos en curso al recibir SIGINT.
+KillSignal=SIGINT
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+# /var/lib/rustmail, propiedad de User=, creado automáticamente.
+StateDirectory=rustmail rustmail-keys
+StateDirectoryMode=0750
+
+# Permite escuchar en el puerto 25 directamente (RUSTMAIL_SMTP_ADDR=0.0.0.0:25) sin ser root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Endurecimiento
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rustmail /var/lib/rustmail-keys
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+UMask=0027
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

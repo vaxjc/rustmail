@@ -1,0 +1,98 @@
+[package]
+name = "rustmail"
+version = "0.1.0"
+edition = "2024"
+description = "Suite autoalojada de correo, calendario, reuniones, tareas y documentos"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/vaxjc/rustmail"
+homepage = "https://rustmail.co"
+readme = "README.md"
+default-run = "rustmail"
+
+[lib]
+name = "rustmail"
+path = "src/lib.rs"
+
+# Servidor (SMTP, API, web y tareas de mantenimiento).
+[[bin]]
+name = "rustmail"
+path = "src/main.rs"
+
+# Cliente de línea de comandos de la API HTTP (antes `orbita`).
+[[bin]]
+name = "rustmail-cli"
+path = "src/bin/rustmail-cli/main.rs"
+
+[dependencies]
+ammonia = "4.2.6"
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+async-trait = "0.1.92"
+base64 = "0.22.1"
+axum = { version = "0.8.9", features = ["ws", "macros", "multipart"] }
+axum-extra = { version = "0.12.6", features = ["cookie"] }
+chrono = { version = "0.4.46", features = ["serde"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+futures-util = "0.3.34"
+hex = "0.4.3"
+hmac = "0.12"
+lettre = { version = "0.11.26", default-features = false, features = ["tokio1", "tokio1-rustls", "ring", "rustls-native-certs", "smtp-transport", "builder"] }
+# `generate`: claves DKIM RSA/Ed25519 para el envío directo (ver src/direct/dkim.rs).
+mail-auth = { version = "0.7", features = ["generate"] }
+mail-parser = "0.11.9"
+psl = "2.1.276"
+rand = "0.10.5"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "multipart", "stream", "rustls-no-provider"] }
+rpassword = "7.5.5"
+qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha1 = "0.10"
+sha2 = "0.10"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "chrono"] }
+thiserror = "2.0.21"
+time = "0.3"
+tokio = { version = "1.54.1", features = ["full"] }
+tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["fs", "trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+ulid = "3.0.0"
+# Llaves de acceso (WebAuthn). El estado de cada ceremonia se guarda en la BD (nunca en el cliente).
+webauthn-rs = { version = "0.6.3", features = ["danger-allow-state-serialisation", "conditional-ui"] }
+# Cifrado del correo entrante (ver src/mail_tls/): STARTTLS, certificados ACME, MTA-STS, TLS-RPT y DANE.
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+instant-acme = { version = "0.8.6", default-features = false, features = ["ring", "hyper-rustls"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem", "crypto"] }
+x509-parser = "0.18"
+flate2 = "1"
+# Cifrado en reposo (ver src/crypto/): XChaCha20-Poly1305 con STREAM por segmentos y borrado de claves en memoria.
+chacha20poly1305 = { version = "0.10", features = ["stream"] }
+zeroize = "1"
+# Solo con la característica `sqlcipher`: BD cifrada entera (SQLCipher con OpenSSL compilado dentro).
+libsqlite3-sys = { version = "0.40", optional = true, default-features = false, features = ["bundled-sqlcipher-vendored-openssl"] }
+# Raíces del sistema para validar el certificado del MX de destino con MTA-STS «enforce» (src/direct/client.rs).
+rustls-native-certs = "0.8"
+# Documentos, hojas y presentaciones en tiempo real (ver src/office/): CRDT Yjs en Rust (MIT).
+yrs = "0.26"
+# Bóveda y PGP (ver src/vault/): cifrar al llegar con la clave pública OpenPGP del usuario y validar
+# claves (rPGP, MIT/Apache-2.0). rPGP usa los generadores de `rand` 0.8.
+pgp = { version = "0.22", default-features = false }
+rand08 = { package = "rand", version = "0.8" }
+# Fotos de perfil (ver src/avatars.rs): decodificar y volver a codificar en el servidor para quitar
+# metadatos (EXIF, GPS). Solo PNG, JPEG y WebP; sin rayon ni otros formatos.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+
+[features]
+default = []
+# BD cifrada con SQLCipher (clave derivada de la clave maestra). Añade OpenSSL compilado (perl, make y cc
+# en la máquina de compilación). Ver docs/seguridad.md, «Cifrado en reposo».
+sqlcipher = ["dep:libsqlite3-sys"]
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "cookies"] }
+tempfile = "3.27.0"
+# Autenticador de software para las pruebas de llaves de acceso (tests/security.rs).
+p256 = { version = "0.13", features = ["ecdsa"] }
+tokio-tungstenite = "0.30.0"

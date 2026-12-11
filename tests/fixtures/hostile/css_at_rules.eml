@@ -1,0 +1,16 @@
+From: Boletin <boletin@tienda.example>
+To: ana@rustmail.test
+Subject: Reglas @ de CSS
+Message-ID: <css_at_rules@fuera.example>
+Date: Thu, 10 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><head>
+<style>@import url(https://evil.example/i.css); @import 'https://evil.example/j.css'; body{background:url(https://evil.example/s.png)} @font-face{font-family:x;src:url(https://evil.example/f.woff)}</style>
+<link rel="stylesheet" href="https://evil.example/l.css">
+</head><body>
+<p style="@import 'https://evil.example/x.css'; color:blue">texto</p>
+<p style="font-family:x; src:url(https://evil.example/f2.woff)">fuente</p>
+<p style="behavior:url(https://evil.example/b.htc); -moz-binding:url(https://evil.example/b.xml#x)">ie</p>
+</body></html>
