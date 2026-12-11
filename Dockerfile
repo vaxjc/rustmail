@@ -22,7 +22,7 @@ RUN npm run build
 ############################
 # 2) Binario Rust en modo release
 ############################
-FROM rust:1.94-bookworm AS build
+FROM rust:1.100-bookworm AS build
 WORKDIR /src
 
 # Caché de dependencias: compilamos un proyecto ficticio con los mismos Cargo.toml/Cargo.lock.
