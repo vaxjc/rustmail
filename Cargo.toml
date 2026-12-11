@@ -28,7 +28,7 @@ ammonia = "4.2.6"
 anyhow = "1.0.105"
 argon2 = "0.6.0"
 async-trait = "0.1.92"
-base64 = "0.22.1"
+base64 = "0.23.1"
 axum = { version = "0.8.9", features = ["ws", "macros", "multipart"] }
 axum-extra = { version = "0.12.6", features = ["cookie"] }
 chrono = { version = "0.4.46", features = ["serde"] }
