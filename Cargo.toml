@@ -94,5 +94,5 @@ sqlcipher = ["dep:libsqlite3-sys"]
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "cookies"] }
 tempfile = "3.27.0"
 # Autenticador de software para las pruebas de llaves de acceso (tests/security.rs).
-p256 = { version = "0.13", features = ["ecdsa"] }
+p256 = { version = "0.14", features = ["ecdsa"] }
 tokio-tungstenite = "0.30.0"

@@ -4419,7 +4419,7 @@ dependencies = [
  "libsqlite3-sys",
  "mail-auth",
  "mail-parser",
- "p256 0.13.2",
+ "p256 0.14.0",
  "pgp",
  "psl",
  "qrcode",
