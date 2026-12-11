@@ -75,7 +75,7 @@ libsqlite3-sys = { version = "0.40", optional = true, default-features = false, 
 # Raíces del sistema para validar el certificado del MX de destino con MTA-STS «enforce» (src/direct/client.rs).
 rustls-native-certs = "0.8"
 # Documentos, hojas y presentaciones en tiempo real (ver src/office/): CRDT Yjs en Rust (MIT).
-yrs = "0.26"
+yrs = "0.28"
 # Bóveda y PGP (ver src/vault/): cifrar al llegar con la clave pública OpenPGP del usuario y validar
 # claves (rPGP, MIT/Apache-2.0). rPGP usa los generadores de `rand` 0.8.
 pgp = { version = "0.22", default-features = false }
