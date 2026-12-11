@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://rustmail.co">
+<a href="https://github.com/vaxjc/rustmail">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-en-dark.svg">
     <img alt="RustMail — Your mail. Your server. Your domain." src="assets/readme/hero-en-light.svg" width="100%">
@@ -20,14 +20,14 @@
 **An open-source, self-hosted workspace — mail, calendar, meetings, drive and office editors — in one Rust binary.**<br>
 Install it on your own server, point your own domain at it, and own every byte.
 
-[**Website**](https://rustmail.co) · [**Install**](#-install-in-5-minutes) · [**Docs**](docs/README.md) · [**API**](docs/api-http.md) · [**Security**](docs/security.md) · [**Español**](README.es.md)
+[**Install**](#-install-in-5-minutes) · [**Docs**](docs/README.md) · [**API**](docs/api-http.md) · [**Security**](docs/security.md) · [**Español**](README.es.md)
 
 </div>
 
 <br>
 
 > [!NOTE]
-> **RustMail is software, not a mail provider.** There are no `@rustmail.co` mailboxes. You run it on your server, with your domain (`you@yourcompany.com`), and your data never leaves your infrastructure. The web interface is in **nine languages** — English, Spanish, German, French, Portuguese, Italian, Dutch, Polish and Chinese — and each user picks their own.
+> **RustMail is software, not a mail provider.** There are no RustMail-hosted mailboxes. You run it on your server, with your domain (`you@yourcompany.com`), and your data never leaves your infrastructure. The web interface is in **nine languages** — English, Spanish, German, French, Portuguese, Italian, Dutch, Polish and Chinese — and each user picks their own.
 
 <br>
 
@@ -241,7 +241,7 @@ RustMail is free software under the [GNU Affero General Public License v3.0 or l
     <img alt="RustMail" src="assets/brand/wordmark-light.svg" width="220">
   </picture>
   <br>
-  <sub>Built in Rust. Owned by you. · <a href="https://rustmail.co">rustmail.co</a></sub>
+  <sub>Built in Rust. Owned by you.</sub>
   <br><br>
   <sub>RustMail is an independent project and is not affiliated with or endorsed by the Rust Foundation.</sub>
 </div>

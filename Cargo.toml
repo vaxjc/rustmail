@@ -5,7 +5,7 @@ edition = "2024"
 description = "Suite autoalojada de correo, calendario, reuniones, tareas y documentos"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/vaxjc/rustmail"
-homepage = "https://rustmail.co"
+homepage = "https://github.com/vaxjc/rustmail"
 readme = "README.md"
 default-run = "rustmail"
 

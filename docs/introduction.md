@@ -7,7 +7,7 @@ order: 1
 
 # Introduction
 
-RustMail is a self-hosted suite for mail, calendar, video calls, tasks and documents for teams: you install it on a server you control, with your own domain, and your organization gets `@yourdomain` addresses, a shared calendar, meeting rooms with a waiting room, Drive and document editors, all in the same web app. It isn't a hosted service: there are no `@rustmail.co` accounts, and every installation is independent. This page explains who it's for, summarizes what it can do, describes at a high level how it's built and clarifies the license. To get it running, continue with [Installation](installation.md).
+RustMail is a self-hosted suite for mail, calendar, video calls, tasks and documents for teams: you install it on a server you control, with your own domain, and your organization gets `@yourdomain` addresses, a shared calendar, meeting rooms with a waiting room, Drive and document editors, all in the same web app. It isn't a hosted service: there are no RustMail-hosted accounts, and every installation is independent. This page explains who it's for, summarizes what it can do, describes at a high level how it's built and clarifies the license. To get it running, continue with [Installation](installation.md).
 
 ## What RustMail is
 

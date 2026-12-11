@@ -3,7 +3,7 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] — Unreleased
+## [0.1.0] — 2026-12-11
 
 First public release of **RustMail**: a self-hosted suite with Mail, Calendar, Meet, Tasks, Drive,
 Documents, Spreadsheets, Presentations and Vault (PGP), which each organization installs on its own
@@ -54,8 +54,8 @@ server with its own domain.
 - The AI features answer in the language of the email or the request instead of always in Spanish.
 - New spreadsheets and templates use the interface language's number, currency and date formats.
 
-- **New name: RustMail** (formerly "Órbita"; internally the `mailcore` crate). Website
-  <https://rustmail.co>, code at <https://github.com/vaxjc/rustmail>.
+- **New name: RustMail** (formerly "Órbita"; internally the `mailcore` crate). Code at
+  <https://github.com/vaxjc/rustmail>.
   - Binaries: server `rustmail` (formerly `mailcore`) and CLI `rustmail-cli` (formerly `orbita`).
   - Environment variables `RUSTMAIL_*` (formerly `ORBITA_*` and `MAILCORE_*`).
   - Default master key file `rustmail-master.key` (formerly `orbita-master.key`).

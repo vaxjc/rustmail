@@ -21,7 +21,7 @@ to reproduce, the impact and a minimal proof of concept. Don't include real pers
 ## Scope
 
 RustMail is software that each organization installs on its own server; **there is no hosted
-service** at rustmail.co. In scope: the code in this repository (server, CLI, web app, installer
+service**. In scope: the code in this repository (server, CLI, web app, installer
 and the configurations in `deploy/`). Out of scope: specific third-party installations (contact their
 administrator), issues that require administrator access to the server, and dependency bugs already
 fixed in a released version (upgrade).

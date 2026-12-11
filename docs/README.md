@@ -1,6 +1,6 @@
 # RustMail documentation
 
-RustMail is a self-hosted, open-source (AGPL-3.0-or-later) suite for mail, calendar, meetings, tasks, Drive, documents, spreadsheets, presentations and a PGP vault that you install on your own server with your own domain. Source code: <https://github.com/vaxjc/rustmail> · Website: <https://rustmail.co>. This documentation is for the people who use it, run it and develop it. If you're new, start with the [Introduction](introduction.md) and [Installation](installation.md).
+RustMail is a self-hosted, open-source (AGPL-3.0-or-later) suite for mail, calendar, meetings, tasks, Drive, documents, spreadsheets, presentations and a PGP vault that you install on your own server with your own domain. Source code: <https://github.com/vaxjc/rustmail>. This documentation is for the people who use it, run it and develop it. If you're new, start with the [Introduction](introduction.md) and [Installation](installation.md).
 
 ## Get started
 
