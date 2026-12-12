@@ -34,6 +34,10 @@ pub const RECOVERY_CODES: usize = 10;
 pub const THROTTLE_WINDOW: i64 = 15 * 60;
 pub const MAX_ACCOUNT_FAILURES: i64 = 10;
 pub const MAX_IP_FAILURES: i64 = 50;
+/// Password recovery requests: per IP and per account, in a one-hour window.
+pub const RESET_WINDOW: i64 = 60 * 60;
+pub const RESET_MAX_PER_IP: i64 = 10;
+pub const RESET_MAX_PER_ACCOUNT: i64 = 3;
 pub const POLICY_KEY: &str = "security_policy";
 pub const DEFAULT_GRACE_DAYS: i64 = 7;
 /// An unconfirmed TOTP enrollment expires after 15 minutes.
@@ -574,9 +578,23 @@ pub async fn seen_browser(db: &Db, user_id: &str, client: &ClientInfo) -> anyhow
 }
 
 // ---------- Attempt limits ----------
+//
+// Sliding window in PostgreSQL (`auth_failures`, one row per failure): it survives restarts and
+// is shared by every process using the same database. A key is blocked while it has at least
+// `limit` failures in the last `window` seconds; it unblocks by itself as the oldest ones age out,
+// or when an admin unblocks it (Admin → Sign-in).
 
-fn limit_for(key: &str) -> i64 {
-    if key.starts_with("ip:") { MAX_IP_FAILURES } else { MAX_ACCOUNT_FAILURES }
+/// (limit, window in seconds) of a key by its prefix.
+pub fn limit_for(key: &str) -> (i64, i64) {
+    if key.starts_with("ip:") {
+        (MAX_IP_FAILURES, THROTTLE_WINDOW)
+    } else if key.starts_with("reset-ip:") {
+        (RESET_MAX_PER_IP, RESET_WINDOW)
+    } else if key.starts_with("reset-acct:") {
+        (RESET_MAX_PER_ACCOUNT, RESET_WINDOW)
+    } else {
+        (MAX_ACCOUNT_FAILURES, THROTTLE_WINDOW)
+    }
 }
 
 pub fn account_key(email: &str) -> String {
@@ -587,40 +605,102 @@ pub fn ip_key(ip: Option<&str>) -> Option<String> {
     ip.map(|i| format!("ip:{i}"))
 }
 
-/// Has any of the keys exceeded its limit in the current window?
+/// Has any of the keys reached its limit in its window?
 pub async fn throttled(db: &Db, keys: &[String]) -> anyhow::Result<bool> {
     let now = util::now();
     for k in keys {
-        let row: Option<(i64, i64)> =
-            sqlx::query_as("SELECT failures, window_start FROM auth_throttle WHERE key = $1").bind(k).fetch_optional(db).await?;
-        if let Some((n, start)) = row {
-            if now - start < THROTTLE_WINDOW && n >= limit_for(k) {
-                return Ok(true);
-            }
+        let (limit, window) = limit_for(k);
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM auth_failures WHERE key = $1 AND at > $2")
+            .bind(k)
+            .bind(now - window)
+            .fetch_one(db)
+            .await?;
+        if n >= limit {
+            return Ok(true);
         }
     }
     Ok(false)
 }
 
+/// Longest window of any key: older rows no longer count for anything.
+const MAX_WINDOW: i64 = if RESET_WINDOW > THROTTLE_WINDOW { RESET_WINDOW } else { THROTTLE_WINDOW };
+
 pub async fn record_failure(db: &Db, keys: &[String]) -> anyhow::Result<()> {
     let now = util::now();
-    sqlx::query("DELETE FROM auth_throttle WHERE window_start <= $1").bind(now - THROTTLE_WINDOW).execute(db).await?;
+    sqlx::query("DELETE FROM auth_failures WHERE at <= $1").bind(now - MAX_WINDOW).execute(db).await?;
     for k in keys {
-        sqlx::query(
-            "INSERT INTO auth_throttle (key, failures, window_start) VALUES ($1, 1, $2)
-             ON CONFLICT(key) DO UPDATE SET failures = auth_throttle.failures + 1",
-        )
-        .bind(k)
-        .bind(now)
-        .execute(db)
-        .await?;
+        sqlx::query("INSERT INTO auth_failures (key, at) VALUES ($1, $2)").bind(k).bind(now).execute(db).await?;
     }
     Ok(())
 }
 
 pub async fn clear_failures(db: &Db, key: &str) -> anyhow::Result<()> {
-    sqlx::query("DELETE FROM auth_throttle WHERE key = $1").bind(key).execute(db).await?;
+    sqlx::query("DELETE FROM auth_failures WHERE key = $1").bind(key).execute(db).await?;
     Ok(())
+}
+
+/// An IP or account with recent sign-in failures (Admin → Sign-in).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct FailureEntry {
+    /// `ip` or `account`.
+    pub kind: String,
+    pub value: String,
+    pub failures: i64,
+    pub limit: i64,
+    pub blocked: bool,
+    pub first_at: i64,
+    pub last_at: i64,
+    /// While blocked: when it will be able to try again if nothing changes.
+    pub blocked_until: Option<i64>,
+}
+
+/// IPs and accounts with sign-in failures in the current window, blocked first.
+pub async fn failure_entries(db: &Db) -> anyhow::Result<Vec<FailureEntry>> {
+    let now = util::now();
+    let rows: Vec<(String, Vec<i64>)> = sqlx::query_as(
+        "SELECT key, array_agg(at ORDER BY at) FROM auth_failures
+         WHERE at > $1 AND (key LIKE 'ip:%' OR key LIKE 'acct:%') GROUP BY key",
+    )
+    .bind(now - THROTTLE_WINDOW)
+    .fetch_all(db)
+    .await?;
+    let mut out: Vec<FailureEntry> = rows
+        .into_iter()
+        .filter_map(|(key, times)| {
+            let (kind, value) = match key.split_once(':')? {
+                ("ip", v) => ("ip", v),
+                ("acct", v) => ("account", v),
+                _ => return None,
+            };
+            let (limit, window) = limit_for(&key);
+            let n = times.len() as i64;
+            let blocked = n >= limit;
+            // It unblocks when only `limit - 1` failures remain in the window.
+            let blocked_until = blocked.then(|| times[(n - limit) as usize] + window);
+            Some(FailureEntry {
+                kind: kind.into(),
+                value: value.into(),
+                failures: n,
+                limit,
+                blocked,
+                first_at: *times.first()?,
+                last_at: *times.last()?,
+                blocked_until,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.blocked.cmp(&a.blocked).then(b.failures.cmp(&a.failures)).then(b.last_at.cmp(&a.last_at)));
+    Ok(out)
+}
+
+/// Clears the failures of an IP (`kind = "ip"`) or an account (`"account"`). Returns how many were cleared.
+pub async fn unblock(db: &Db, kind: &str, value: &str) -> anyhow::Result<u64> {
+    let key = match kind {
+        "ip" => format!("ip:{}", value.trim()),
+        "account" => account_key(value),
+        _ => anyhow::bail!("unknown kind"),
+    };
+    Ok(sqlx::query("DELETE FROM auth_failures WHERE key = $1").bind(key).execute(db).await?.rows_affected())
 }
 
 // ---------- Security events ----------

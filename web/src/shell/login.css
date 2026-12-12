@@ -243,3 +243,9 @@
   .lg-actions { padding-top: 32px; }
   .lg-footer { width: 100%; padding: 12px 24px 16px; }
 }
+
+/* "Forgot your password?" (looks like a link, is a button: it opens a step of this page). */
+.lg-link { background: none; border: 0; padding: 0; font: inherit; color: var(--brand); cursor: pointer; text-decoration: none; }
+.lg-link:hover { text-decoration: underline; }
+.lg-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
+.lg-passkey + .lg-passkey { margin-top: 8px; }

@@ -12,6 +12,8 @@
   "nav.encryption": "Verschlüsselung im Ruhezustand",
   "nav.privacy": "Datenschutz",
   "nav.vault": "Tresor und PGP",
+  "nav.signin": "Anmeldung",
+  "nav.audit": "Audit-Protokoll",
   "forbidden.title": "Keine Berechtigung",
   "forbidden.heading": "Sie haben keine Berechtigung, diese Seite zu sehen",
   "forbidden.text": "Die RustMail-Administration steht nur Administratorkonten zur Verfügung. Wenn Sie eine Änderung benötigen, wenden Sie sich an die Person, die den Server verwaltet.",

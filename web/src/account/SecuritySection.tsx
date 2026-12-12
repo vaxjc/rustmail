@@ -8,6 +8,7 @@ import { createPasskey, passkeyError, passkeysSupported } from "../lib/webauthn"
 import { downloadCodes, secApi, shortDate, type Passkey, type SecurityEvent, type SecurityOverview, type SessionInfo } from "../lib/securityApi";
 import { ConfirmDialog, ErrorBox, Loading, StatusChip, errMsg, useApi } from "../admin/common";
 import "./security.css";
+import { RecoveryEmailRow } from "./RecoveryEmail";
 import { formatDateTime } from "../lib/i18n";
 import { t as tr, useT } from "./security.i18n";
 
@@ -160,6 +161,7 @@ export function SecuritySection() {
                 </button>
               </div>
             </li>
+            <RecoveryEmailRow email={data.recovery_email ?? null} onChanged={reload} />
           </ul>
           <EventsList events={data.events} />
         </>
@@ -273,6 +275,8 @@ const EVENT_KINDS = new Set([
   "login_failed", "mfa_failed", "passkey_failed", "totp_enabled", "totp_disabled", "mfa_disabled", "mfa_reset_by_admin",
   "passkey_added", "passkey_removed", "recovery_regenerated", "recovery_code_used", "device_trusted", "trusted_devices_revoked",
   "session_revoked", "password_changed", "policy_require_mfa_on", "policy_require_mfa_off", "policy_send_limits",
+  "login:sso", "login:sso+trusted", "recovery_email_set", "recovery_email_removed", "password_reset_requested",
+  "password_reset_by_email", "password_reset_no_recovery_email",
 ]);
 type SecKey = Parameters<typeof tr>[0];
 /** Text for a security event (the raw type if it's one we don't know). */
@@ -638,7 +642,7 @@ function RenameDialog({ pk, onClose, onSaved }: { pk: Passkey; onClose: () => vo
 
 // ---------- Open sessions ----------
 
-const METHODS = new Set(["password", "password+trusted", "totp", "recovery", "password+passkey", "passkey", "setup"]);
+const METHODS = new Set(["password", "password+trusted", "totp", "recovery", "password+passkey", "passkey", "setup", "sso", "sso+trusted"]);
 const methodText = (m: string) => (METHODS.has(m) ? tr(`method.${m}` as SecKey) : null);
 
 export function SessionsSection() {

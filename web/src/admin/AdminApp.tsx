@@ -24,9 +24,12 @@ import { useT, type AdminKey } from "./i18n";
 import { SendingPage, useServerRole } from "../sending/SendingAdmin";
 import { Server } from "lucide-react";
 import { VaultAdminPage } from "../vault/AdminVault";
+import { LogIn, ScrollText } from "lucide-react";
+import { SignInAdminPage } from "./SignInAdmin";
+import { AuditLogPage } from "./AuditLog";
 
 // Dedicated sending server (RUSTMAIL_ROLE=relay): minimal admin.
-const RELAY_NAV = ["/admin/sending", "/admin/users", "/admin/tls", "/admin/encryption"];
+const RELAY_NAV = ["/admin/sending", "/admin/users", "/admin/tls", "/admin/encryption", "/admin/audit"];
 
 const NAV: { to: string; end: boolean; name: AdminKey; icon: JSX.Element }[] = [
   { to: "/admin", end: true, name: "nav.overview", icon: <LayoutDashboard size={18} /> },
@@ -40,6 +43,8 @@ const NAV: { to: string; end: boolean; name: AdminKey; icon: JSX.Element }[] = [
   { to: "/admin/ai", end: false, name: "nav.ai", icon: <AiIcon size={18} /> },
   { to: "/admin/storage", end: false, name: "nav.storage", icon: <HardDrive size={18} /> },
   { to: "/admin/encryption", end: false, name: "nav.encryption", icon: <KeyRound size={18} /> },
+  { to: "/admin/sign-in", end: false, name: "nav.signin", icon: <LogIn size={18} /> },
+  { to: "/admin/audit", end: false, name: "nav.audit", icon: <ScrollText size={18} /> },
   { to: "/admin/privacy", end: false, name: "nav.privacy", icon: <EyeOff size={18} /> },
   { to: "/admin/vault", end: false, name: "nav.vault", icon: <Lock size={18} /> },
 ];
@@ -81,6 +86,8 @@ export function AdminApp() {
             <Route path="ai" element={<AiSettingsPage />} />
             <Route path="storage" element={<DriveAdminPage />} />
             <Route path="encryption" element={<EncryptionPage />} />
+            <Route path="sign-in" element={<SignInAdminPage />} />
+            <Route path="audit" element={<AuditLogPage />} />
             <Route path="privacy" element={<PrivacyAdminPage />} />
             <Route path="vault" element={<VaultAdminPage />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />

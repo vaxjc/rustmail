@@ -10,7 +10,18 @@
 //!   carry `SAMEORIGIN`. The mail viewer uses `srcdoc`, which is not a framed load.
 //! - `Permissions-Policy`: camera, microphone and screen sharing for the same origin only (Meet).
 //! - `Referrer-Policy: strict-origin-when-cross-origin` (the API already uses `same-origin`).
-//! - `Strict-Transport-Security` only if RustMail is served over HTTPS (secure cookies).
+//! - `Strict-Transport-Security` only if RustMail is served over HTTPS (secure cookies); then the app's
+//!   CSP also carries `upgrade-insecure-requests`.
+//! - `Cross-Origin-Opener-Policy: same-origin` for the app's pages: another site that opens RustMail
+//!   in a window can't keep a handle on it. Pages of the app opened from the app (Drive previews,
+//!   documents in a new tab) are same-origin and keep working; single sign-on is a top-level redirect.
+//! - `X-Permitted-Cross-Domain-Policies: none` and `Origin-Agent-Cluster: ?1`.
+//!
+//! What the app needs and the policy allows: Meet's WebSocket signalling and media
+//! (`connect-src 'self'` covers `wss:` to the same host; STUN/TURN aren't subject to CSP; camera,
+//! microphone and screen sharing by `Permissions-Policy`), Drive previews in same-origin frames, the
+//! document, spreadsheet and presentation editors (same-origin scripts and WebSocket, `blob:` images
+//! and workers) and the Vault (WebCrypto and PBKDF2 in JavaScript, no WebAssembly).
 
 use axum::{
     extract::{Request, State},
@@ -31,6 +42,7 @@ pub const DEFAULT_HSTS_MAX_AGE: u64 = 31_536_000;
 #[derive(Debug, Clone)]
 pub struct HeaderPolicy {
     hsts: Option<HeaderValue>,
+    app_csp: HeaderValue,
 }
 
 impl HeaderPolicy {
@@ -38,7 +50,12 @@ impl HeaderPolicy {
     pub fn new(secure: bool, max_age: u64) -> Self {
         let hsts =
             (secure && max_age > 0).then(|| HeaderValue::from_str(&format!("max-age={max_age}; includeSubDomains")).expect("valid header"));
-        Self { hsts }
+        let app_csp = if secure {
+            HeaderValue::from_str(&format!("{APP_CSP}; upgrade-insecure-requests")).expect("valid header")
+        } else {
+            HeaderValue::from_static(APP_CSP)
+        };
+        Self { hsts, app_csp }
     }
 
     /// With `RUSTMAIL_HSTS_MAX_AGE` (seconds; one year by default).
@@ -58,9 +75,15 @@ pub async fn security_headers(State(p): State<Arc<HeaderPolicy>>, req: Request, 
     h.entry(header::X_CONTENT_TYPE_OPTIONS).or_insert(HeaderValue::from_static("nosniff"));
     h.entry(header::REFERRER_POLICY).or_insert(HeaderValue::from_static("strict-origin-when-cross-origin"));
     h.entry("permissions-policy").or_insert(HeaderValue::from_static(PERMISSIONS_POLICY));
+    h.entry("x-permitted-cross-domain-policies").or_insert(HeaderValue::from_static("none"));
+    h.entry("origin-agent-cluster").or_insert(HeaderValue::from_static("?1"));
+    let html = h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|c| c.starts_with("text/html"));
+    if !api && html {
+        h.entry("cross-origin-opener-policy").or_insert(HeaderValue::from_static("same-origin"));
+    }
     let csp = h
         .entry(header::CONTENT_SECURITY_POLICY)
-        .or_insert(HeaderValue::from_static(if api { API_CSP } else { APP_CSP }))
+        .or_insert(if api { HeaderValue::from_static(API_CSP) } else { p.app_csp.clone() })
         .to_str()
         .unwrap_or("")
         .to_string();
@@ -91,6 +114,8 @@ mod tests {
         assert!(HeaderPolicy::new(false, 100).hsts.is_none());
         assert!(HeaderPolicy::new(true, 0).hsts.is_none());
         assert_eq!(HeaderPolicy::new(true, 600).hsts.unwrap(), "max-age=600; includeSubDomains");
+        assert!(HeaderPolicy::new(true, 600).app_csp.to_str().unwrap().ends_with("; upgrade-insecure-requests"));
+        assert_eq!(HeaderPolicy::new(false, 600).app_csp, APP_CSP);
     }
 
     #[test]

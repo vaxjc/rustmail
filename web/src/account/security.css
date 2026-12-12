@@ -109,3 +109,6 @@
 /* Admin → Users: policy */
 .sec-inline-icon { vertical-align: -3px; color: var(--brand); margin-right: 4px; }
 .sec-grace { max-width: 220px; margin-top: 12px; }
+
+/* Recovery email: long addresses wrap on narrow screens. */
+.sec-break { overflow-wrap: anywhere; }

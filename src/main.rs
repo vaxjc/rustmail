@@ -19,6 +19,8 @@ const USAGE: &str = "Usage:
   rustmail serve                 Starts SMTP + workers
   rustmail add-user <email> <name> <password>   Creates a user with their mailbox
   rustmail add-mailbox <email>   Registers a mailbox (and its domain)
+  rustmail promote <email>       Makes an existing user an administrator
+  rustmail demote <email>        Removes the administrator role (never the last active one)
   rustmail inbox <email>         Lists a mailbox's threads
   rustmail seed-demo             Loads sample users and data (demo@rustmail.local / demo1234)
   rustmail keys init [--out FILE] | status | rotate --new-key-file FILE | rotate --data
@@ -70,6 +72,8 @@ async fn main() -> anyhow::Result<()> {
             println!("User {} ({}) created", u.email, u.name);
             Ok(())
         }
+        ["promote", email] => set_admin(&pool, email, true).await,
+        ["demote", email] => set_admin(&pool, email, false).await,
         _ => {
             eprintln!("{USAGE}");
             std::process::exit(2);
@@ -183,6 +187,42 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     let _ = stop_tx.send(true);
     while tasks.join_next().await.is_some() {}
     Ok(())
+}
+
+/// `rustmail promote` / `demote`: the role without the web app (recorded in the audit log).
+async fn set_admin(pool: &db::Db, email: &str, admin: bool) -> anyhow::Result<()> {
+    let email = rustmail::util::normalize_address(email);
+    match users::set_admin(pool, &email, admin).await? {
+        users::AdminChange::Changed => {
+            let actor = std::env::var("SUDO_USER").or_else(|_| std::env::var("USER")).unwrap_or_default();
+            rustmail::audit::record(
+                pool,
+                &rustmail::audit::NewEntry {
+                    actor_email: if actor.is_empty() { "server command line".into() } else { format!("server command line ({actor})") },
+                    via: "cli".into(),
+                    action: if admin { "cli:promote" } else { "cli:demote" }.into(),
+                    target: Some(email.clone()),
+                    details: Some(serde_json::json!({"is_admin": admin})),
+                    ..Default::default()
+                },
+            )
+            .await?;
+            println!("{email} {}", if admin { "is now an administrator" } else { "is no longer an administrator" });
+            Ok(())
+        }
+        users::AdminChange::Unchanged => {
+            println!("{email} {}", if admin { "was already an administrator" } else { "wasn't an administrator" });
+            Ok(())
+        }
+        users::AdminChange::NotFound => {
+            eprintln!("There's no user {email}. Create it with `rustmail add-user` or from Admin → Users.");
+            std::process::exit(1);
+        }
+        users::AdminChange::LastAdmin => {
+            eprintln!("{email} is the only active administrator: promote someone else first.");
+            std::process::exit(1);
+        }
+    }
 }
 
 async fn inbox(pool: &db::Db, email: &str) -> anyhow::Result<()> {

@@ -144,9 +144,11 @@ pub fn check(method: &str, path: &str, scope: Scope) -> Result<(), Denied> {
     // Vault and PGP: the key (wrappers, encrypted private key, recovery, WKD and Autocrypt publishing
     // options) and enabling or disabling the Vault; a stolen API key must not be able to touch them.
     // (The handlers check it too, as defense in depth.)
+    // Single sign-on (the provider and its secret), the recovery email and the audit log's retention:
+    // whoever controls them can take over accounts or erase the trail; web session only.
     // Profile photo (`/account/avatar`): NOT web-only; changing or removing your own requires `write` scope
     // (like the name in PATCH /account) and someone else's (`/admin/users/{id}/avatar`), `admin` scope.
-    const WEB_ONLY: [&str; 19] = [
+    const WEB_ONLY: [&str; 22] = [
         "/account/api-keys",
         "/account/password",
         "/account/sessions",
@@ -166,6 +168,9 @@ pub fn check(method: &str, path: &str, scope: Scope) -> Result<(), Denied> {
         "/vault/key",
         "/vault/enable",
         "/vault/disable",
+        "/admin/sso",
+        "/account/recovery-email",
+        "/admin/audit/settings",
     ];
     // Read-only exceptions inside a web-only route: sending limits aren't secret (each
     // user sees their own at /mail/send-limits) and an admin automation can use reading them.
@@ -242,6 +247,13 @@ mod tests {
         assert_eq!(check("GET", "/admin/security/send-limits", Admin), Ok(()));
         assert_eq!(check("PUT", "/admin/security/send-limits", Admin), Err(Denied::WebOnly));
         assert_eq!(check("GET", "/admin/security", Admin), Err(Denied::WebOnly));
+        assert_eq!(check("PUT", "/admin/sso", Admin), Err(Denied::WebOnly));
+        assert_eq!(check("GET", "/admin/sso", Admin), Err(Denied::WebOnly));
+        assert_eq!(check("PUT", "/account/recovery-email", Admin), Err(Denied::WebOnly));
+        assert_eq!(check("PUT", "/admin/audit/settings", Admin), Err(Denied::WebOnly));
+        assert_eq!(check("POST", "/admin/security/failures/unblock", Admin), Err(Denied::WebOnly));
+        assert_eq!(check("GET", "/admin/audit", Admin), Ok(()));
+        assert_eq!(check("GET", "/admin/audit/export", Admin), Ok(()));
         // Profile photos: your own with `write`; someone else's with `admin`; viewing them, with `read`.
         assert_eq!(check("PUT", "/account/avatar", Write), Ok(()));
         assert_eq!(check("DELETE", "/account/avatar", Read), Err(Denied::Scope));

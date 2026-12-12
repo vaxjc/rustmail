@@ -8,8 +8,9 @@
 //! - `security_events.ip`: sign-ins and security changes.
 //!
 //! With 0 days they're not written (NULL is stored). In all cases a periodic task deletes
-//! IPs older than the retention period. Failed attempt counters (`auth_throttle`) use the IP
-//! only during their 15-minute window and are deleted when they expire (see `crate::security`).
+//! IPs older than the retention period. Failed attempt records (`auth_failures`) use the IP
+//! only during their window (15 minutes, one hour for recovery requests) and are deleted when they
+//! expire (see `crate::security`). The audit log follows the same IP retention (see `crate::audit`).
 
 use crate::{db::Db, settings, util};
 use serde::Serialize;
@@ -47,6 +48,7 @@ pub struct Cleaned {
     pub sessions: u64,
     pub security_events: u64,
     pub jobs: u64,
+    pub audit_log: u64,
 }
 
 /// Deletes IPs older than the configured period (with 0 days, all of them).
@@ -85,12 +87,21 @@ pub async fn cleanup_older_than(db: &Db, cutoff: i64) -> anyhow::Result<Cleaned>
     .execute(db)
     .await?
     .rows_affected();
-    Ok(Cleaned { messages, sessions, security_events, jobs })
+    let audit_log = sqlx::query("UPDATE audit_log SET ip = NULL WHERE ip IS NOT NULL AND created_at <= $1")
+        .bind(cutoff)
+        .execute(db)
+        .await?
+        .rows_affected();
+    Ok(Cleaned { messages, sessions, security_events, jobs, audit_log })
 }
 
 /// Periodic task (hourly) started from `main`.
 pub async fn run_cleaner(db: Db, mut stop: watch::Receiver<bool>) {
     loop {
+        // Audit log entries older than its retention period (Admin → Audit log).
+        if let Err(e) = crate::audit::purge(&db).await {
+            tracing::warn!(error = %e, "could not purge old audit log entries");
+        }
         match cleanup(&db).await {
             Ok(c) if c != Cleaned::default() => {
                 tracing::info!(messages = c.messages, sessions = c.sessions, events = c.security_events, jobs = c.jobs, "old IPs deleted");

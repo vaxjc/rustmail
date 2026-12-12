@@ -104,21 +104,33 @@ pub struct LoginReply {
     pub body: Value,
 }
 
+/// Puts the session cookie first among the `Set-Cookie` headers.
+fn session_first(mut resp: axum::response::Response, session: Option<Cookie<'static>>) -> axum::response::Response {
+    if let Some(c) = session {
+        let headers = resp.headers_mut();
+        let rest: Vec<_> = headers.get_all(header::SET_COOKIE).iter().cloned().collect();
+        headers.remove(header::SET_COOKIE);
+        if let Ok(v) = header::HeaderValue::from_str(&c.encoded().to_string()) {
+            headers.append(header::SET_COOKIE, v);
+        }
+        for v in rest {
+            headers.append(header::SET_COOKIE, v);
+        }
+    }
+    resp
+}
+
+impl LoginReply {
+    /// The same cookies with a redirect instead of JSON (single sign-on comes back through the browser).
+    pub fn redirect(self, to: &str) -> axum::response::Response {
+        use axum::response::IntoResponse;
+        session_first((self.jar, axum::response::Redirect::to(to)).into_response(), self.session)
+    }
+}
+
 impl axum::response::IntoResponse for LoginReply {
     fn into_response(self) -> axum::response::Response {
-        let mut resp = (self.jar, Json(self.body)).into_response();
-        if let Some(c) = self.session {
-            let headers = resp.headers_mut();
-            let rest: Vec<_> = headers.get_all(header::SET_COOKIE).iter().cloned().collect();
-            headers.remove(header::SET_COOKIE);
-            if let Ok(v) = header::HeaderValue::from_str(&c.encoded().to_string()) {
-                headers.append(header::SET_COOKIE, v);
-            }
-            for v in rest {
-                headers.append(header::SET_COOKIE, v);
-            }
-        }
-        resp
+        session_first((self.jar, Json(self.body)).into_response(), self.session)
     }
 }
 
@@ -166,16 +178,11 @@ pub(super) async fn complete_login(
 /// Step 1 (password) already passed. Without a second factor or from a trusted device → session;
 /// otherwise, a pending sign-in and the list of available methods.
 pub(super) async fn after_password(st: &AppState, jar: CookieJar, client: &ClientInfo, user: User) -> ApiResult<LoginReply> {
-    let s = sec::status(&st.db, &user.id).await?;
-    if !s.enabled() {
-        return complete_login(st, jar, client, &user, "password", false).await;
-    }
-    if let Some(t) = jar.get(TRUST_COOKIE) {
-        if sec::is_trusted(&st.db, &user.id, t.value()).await? {
-            return complete_login(st, jar, client, &user, "password+trusted", false).await;
-        }
-    }
-    let token = sec::pending_create(&st.db, &user.id).await?;
+    after_first_factor(st, jar, client, user, "password").await
+}
+
+/// Second-step methods the account has.
+fn mfa_methods(s: &sec::MfaStatus) -> Vec<&'static str> {
     let mut methods = vec![];
     if s.totp {
         methods.push("totp");
@@ -186,8 +193,38 @@ pub(super) async fn after_password(st: &AppState, jar: CookieJar, client: &Clien
     if s.recovery_remaining > 0 {
         methods.push("recovery");
     }
+    methods
+}
+
+/// The first step (`first`: "password" or "sso") already passed: the account's two-step
+/// verification applies the same whichever it was.
+pub(super) async fn after_first_factor(
+    st: &AppState,
+    jar: CookieJar,
+    client: &ClientInfo,
+    user: User,
+    first: &str,
+) -> ApiResult<LoginReply> {
+    let s = sec::status(&st.db, &user.id).await?;
+    if !s.enabled() {
+        return complete_login(st, jar, client, &user, first, false).await;
+    }
+    if let Some(t) = jar.get(TRUST_COOKIE)
+        && sec::is_trusted(&st.db, &user.id, t.value()).await?
+    {
+        return complete_login(st, jar, client, &user, &format!("{first}+trusted"), false).await;
+    }
+    let token = sec::pending_create(&st.db, &user.id).await?;
+    let methods = mfa_methods(&s);
     let jar = jar.add(auth_cookie(st, PENDING_COOKIE, token, time::Duration::seconds(sec::PENDING_SECS), true));
     Ok(LoginReply { session: None, jar, body: json!({"mfa_required": true, "methods": methods, "expires_in": sec::PENDING_SECS}) })
+}
+
+/// The pending sign-in of this browser (after single sign-on, the web app learns the methods here).
+pub async fn pending_info(State(st): State<AppState>, jar: CookieJar) -> ApiResult<Json<Value>> {
+    let (_, user, _) = pending(&st, &jar).await?;
+    let s = sec::status(&st.db, &user.id).await?;
+    Ok(Json(json!({"mfa_required": true, "methods": mfa_methods(&s), "email": user.email})))
 }
 
 /// Pending sign-in from the cookie → (token, user, WebAuthn state).
@@ -410,6 +447,7 @@ pub async fn overview(State(st): State<AppState>, CurrentUser(u): CurrentUser) -
         "enrolment": sec::enrolment(&st.db, &u.id).await?,
         "passkeys_supported": sec::webauthn(&st.cfg.base_url).is_ok(),
         "events": sec::events(&st.db, &u.id, 15).await?,
+        "recovery_email": crate::password_reset::recovery_email(&st.db, &u.id).await?,
     })))
 }
 
@@ -682,4 +720,32 @@ pub async fn admin_reset(
     sec::record_event(&st.db, &id, Some(&me.id), "mfa_reset_by_admin", &client).await?;
     tracing::info!(admin = %me.email, user = %user.email, "two-step verification reset");
     Ok(ok())
+}
+
+// ---------- Admin → Sign-in: attempt limits ----------
+
+/// IPs and accounts with recent failed sign-ins (blocked or not) and the limits.
+pub async fn admin_failures(State(st): State<AppState>, _a: AdminUser) -> ApiResult<Json<Value>> {
+    Ok(Json(json!({
+        "entries": sec::failure_entries(&st.db).await?,
+        "window_secs": sec::THROTTLE_WINDOW,
+        "max_ip_failures": sec::MAX_IP_FAILURES,
+        "max_account_failures": sec::MAX_ACCOUNT_FAILURES,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct UnblockBody {
+    kind: String,
+    value: String,
+}
+
+/// Clears the failures of an IP or an account so it can sign in again right away.
+pub async fn admin_unblock(State(st): State<AppState>, AdminUser(me): AdminUser, Json(b): Json<UnblockBody>) -> ApiResult<Json<Value>> {
+    if !matches!(b.kind.as_str(), "ip" | "account") || b.value.trim().is_empty() || b.value.len() > 320 {
+        return Err(bad("Choose an IP or an account to unblock"));
+    }
+    let cleared = sec::unblock(&st.db, &b.kind, &b.value).await?;
+    tracing::info!(admin = %me.email, kind = %b.kind, value = %b.value, "sign-in unblocked");
+    Ok(Json(json!({"ok": true, "cleared": cleared})))
 }

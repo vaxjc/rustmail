@@ -1,0 +1,10 @@
+/* Admin → Sign-in and Admin → Audit log. */
+.adm-break { overflow-wrap: anywhere; }
+.adm-audit-sub { display: block; margin-top: 2px; }
+.adm-audit td { vertical-align: top; }
+.adm-audit-more { margin: 12px 0 16px; justify-content: center; }
+.adm-audit-retention { margin-top: 16px; }
+.adm-audit-retention .field { max-width: 360px; }
+@media (max-width: 720px) {
+  .adm-audit-sub { margin-top: 0; text-align: right; }
+}

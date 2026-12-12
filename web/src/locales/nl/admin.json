@@ -12,6 +12,8 @@
   "nav.encryption": "Versleuteling in rust",
   "nav.privacy": "Privacy",
   "nav.vault": "Kluis en PGP",
+  "nav.signin": "Aanmelden",
+  "nav.audit": "Auditlogboek",
   "forbidden.title": "Geen toestemming",
   "forbidden.heading": "Je hebt geen toestemming om deze pagina te bekijken",
   "forbidden.text": "Het beheer van RustMail is alleen beschikbaar voor beheerdersaccounts. Als je een wijziging nodig hebt, vraag dan degene die de server beheert.",

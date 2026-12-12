@@ -86,6 +86,13 @@ const en = {
   "event.policy_require_mfa_on": "Policy: required verification turned on",
   "event.policy_require_mfa_off": "Policy: required verification turned off",
   "event.policy_send_limits": "Policy: sending limits changed",
+  "event.login:sso": "Signed in with single sign-on",
+  "event.login:sso+trusted": "Signed in with single sign-on (trusted device)",
+  "event.recovery_email_set": "Recovery email changed",
+  "event.recovery_email_removed": "Recovery email removed",
+  "event.password_reset_requested": "Password reset link sent",
+  "event.password_reset_by_email": "Password reset with the emailed link",
+  "event.password_reset_no_recovery_email": "Password reset requested (no recovery email)",
 
   // TOTP dialog
   "totp.codeInvalid": "Enter the 6-digit code shown in the app.",
@@ -156,6 +163,8 @@ const en = {
   "method.password+passkey": "password and passkey",
   "method.passkey": "passkey",
   "method.setup": "setup",
+  "method.sso": "single sign-on",
+  "method.sso+trusted": "single sign-on · trusted device",
 
   // Avatar editor
   "avatar.title": "Profile photo",
@@ -262,6 +271,13 @@ const es: Translations<typeof en> = {
   "event.policy_require_mfa_on": "Política: verificación obligatoria activada",
   "event.policy_require_mfa_off": "Política: verificación obligatoria desactivada",
   "event.policy_send_limits": "Política: límites de envío cambiados",
+  "event.login:sso": "Inicio de sesión único",
+  "event.login:sso+trusted": "Inicio de sesión único (dispositivo de confianza)",
+  "event.recovery_email_set": "Correo de recuperación cambiado",
+  "event.recovery_email_removed": "Correo de recuperación quitado",
+  "event.password_reset_requested": "Enlace para restablecer la contraseña enviado",
+  "event.password_reset_by_email": "Contraseña restablecida con el enlace del correo",
+  "event.password_reset_no_recovery_email": "Restablecimiento pedido (sin correo de recuperación)",
 
   "totp.codeInvalid": "Escribe el código de 6 cifras que muestra la app.",
   "totp.title": "Configurar la app de autenticación",
@@ -327,6 +343,8 @@ const es: Translations<typeof en> = {
   "method.password+passkey": "contraseña y llave de acceso",
   "method.passkey": "llave de acceso",
   "method.setup": "instalación",
+  "method.sso": "inicio de sesión único",
+  "method.sso+trusted": "inicio de sesión único · dispositivo de confianza",
 
   "avatar.title": "Foto de perfil",
   "avatar.prepareFailed": "No se pudo preparar la imagen",
