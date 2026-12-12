@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { CalendarCheck, CalendarX2, ChevronLeft, ChevronRight, Clock, Globe, MapPin, Video } from "lucide-react";
 import { api, ApiError, type PublicBookingPage } from "../api";
+import { useT as useMoreT } from "../calendar/more.i18n";
 import { Avatar, IconButton, Spinner } from "../lib/ui";
 import { formatDate, formatTime } from "../lib/i18n";
 import { Notice, PublicLayout, localZone, whenText } from "./PublicLayout";
@@ -15,6 +16,7 @@ const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
 export function BookPage() {
   const { slug = "" } = useParams();
   const tr = useT();
+  const trm = useMoreT();
   const [page, setPage] = useState<PublicBookingPage | null>(null);
   const [missing, setMissing] = useState(false);
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
@@ -108,7 +110,9 @@ export function BookPage() {
         <aside className="bk-info">
           <div className="bk-owner">
             <Avatar name={page.owner.name} src={page.owner.avatar_url} size={44} />
-            <span className="muted">{page.owner.name}</span>
+            <span className="muted">
+              {page.team?.length ? trm("book.team", { names: [page.owner.name, ...page.team].join(", ") }) : page.owner.name}
+            </span>
           </div>
           <h1>{page.title}</h1>
           <ul className="bk-facts">

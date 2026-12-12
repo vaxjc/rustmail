@@ -107,6 +107,20 @@ export type CalEvent = {
   sequence?: number;
   /** Set when someone booked it from a booking page. */
   booking_id?: string | null;
+  /** I can change it (mine, or a calendar shared with me to edit). */
+  can_edit?: boolean;
+  /** From a calendar shared as free/busy only: no details. */
+  busy_only?: boolean;
+  calendar_id?: string | null;
+  /** IANA zone it's written in. */
+  timezone?: string;
+  /** iCalendar RRULE of its series. */
+  rrule?: string | null;
+  exdates?: number[];
+  /** For an occurrence of a series: the series and its start in the series. */
+  series_id?: string | null;
+  recurrence_id?: number | null;
+  reminders?: { minutes: number; method: "notify" | "email" }[];
 };
 
 /** Ranges of each weekday in minutes from midnight: `{ mon: [[540, 1020]] }`. */
@@ -129,8 +143,11 @@ export type BookingPage = {
   with_meet: boolean;
   color: string | null;
   active: boolean;
+  /** One person, round robin among the hosts, or all of them together. */
+  mode?: "single" | "round_robin" | "collective";
+  hosts?: { email: string; name: string }[];
 };
-export type BookingPageInput = Partial<Omit<BookingPage, "id" | "url">>;
+export type BookingPageInput = Partial<Omit<BookingPage, "id" | "url" | "hosts">> & { hosts?: string[] };
 export type Booking = {
   id: string;
   page_id: string;
@@ -152,6 +169,8 @@ export type PublicBookingPage = {
   with_meet: boolean;
   max_days_ahead: number;
   owner: { name: string; avatar_url: string | null };
+  mode?: "single" | "round_robin" | "collective";
+  team?: string[];
 };
 export type Invitation = {
   event_id: string;
@@ -176,6 +195,11 @@ export type EventInput = {
   color?: string | null;
   attendees?: string[];
   with_meet?: boolean;
+  calendar_id?: string | null;
+  timezone?: string;
+  /** "" stops repeating. */
+  rrule?: string;
+  reminders?: { minutes: number; method: "notify" | "email" }[];
 };
 
 export type Room = {

@@ -193,7 +193,14 @@ pub async fn deliver_due(ing: &Ingestor, queue: &Queue, events: &Events, now: i6
                 tracing::warn!(error = %e, event = d.event_id, "couldn't send a reminder email");
             }
         } else {
-            events.publish(BusEvent::Reminder { user_id: user.id.clone(), event_id: ev.id.clone(), title, start_at: d.start });
+            events.publish(BusEvent::Reminder {
+                user_id: user.id.clone(),
+                event_id: ev.id.clone(),
+                title,
+                start_at: d.start,
+                occurrence: d.occurrence,
+                minutes: d.minutes,
+            });
         }
         n += 1;
     }
@@ -247,7 +254,7 @@ pub async fn recent(db: &Db, user_id: &str, now: i64) -> anyhow::Result<Vec<serd
         .into_iter()
         .filter(|(_, occ, _, _, dur, _)| occ + dur > now)
         .map(|(event_id, occurrence, minutes, sent_at, _, title)| {
-            serde_json::json!({"event_id": event_id, "start_at": occurrence, "minutes": minutes, "sent_at": sent_at, "title": title})
+            serde_json::json!({"event_id": event_id, "start_at": occurrence, "occurrence": occurrence, "minutes": minutes, "sent_at": sent_at, "title": title})
         })
         .collect())
 }

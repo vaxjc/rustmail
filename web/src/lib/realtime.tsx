@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { wsUrl } from "../api";
 
-type Kind = "mail_changed" | "calendar_changed" | "tasks_changed";
-type Listener = () => void;
+type Kind = "mail_changed" | "calendar_changed" | "tasks_changed" | "calendar_reminder";
+/** Messages that carry data reach the listener with it (the others with `undefined`). */
+type Listener = (payload?: unknown) => void;
 
 const RealtimeCtx = createContext<{ subscribe: (k: Kind, l: Listener) => () => void } | null>(null);
 
@@ -17,7 +18,7 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
     let timer: number | undefined;
     let closed = false;
 
-    const emit = (k: Kind) => listeners.current.get(k)?.forEach((l) => l());
+    const emit = (k: Kind, payload?: unknown) => listeners.current.get(k)?.forEach((l) => l(payload));
     const connect = () => {
       ws = new WebSocket(wsUrl("/api/ws"));
       ws.onopen = () => {
@@ -33,6 +34,7 @@ export function RealtimeProvider({ children, enabled }: { children: ReactNode; e
         try {
           const msg = JSON.parse(String(e.data)) as { type?: string };
           if (msg.type === "mail_changed" || msg.type === "calendar_changed" || msg.type === "tasks_changed") emit(msg.type);
+          else if (msg.type === "calendar_reminder") emit(msg.type, msg);
         } catch {
           /* ignore */
         }
@@ -69,6 +71,6 @@ export function useRealtime(kind: Kind, listener: Listener) {
   ref.current = listener;
   useEffect(() => {
     if (!ctx) return;
-    return ctx.subscribe(kind, () => ref.current());
+    return ctx.subscribe(kind, (p) => ref.current(p));
   }, [ctx, kind]);
 }

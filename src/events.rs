@@ -11,7 +11,7 @@ pub enum Event {
     /// This user's tasks changed.
     TasksChanged { user_id: String },
     /// A reminder in the app for this user: an event (or occurrence) starts soon.
-    Reminder { user_id: String, event_id: String, title: String, start_at: i64 },
+    Reminder { user_id: String, event_id: String, title: String, start_at: i64, occurrence: i64, minutes: i32 },
 }
 
 #[derive(Clone)]

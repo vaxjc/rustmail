@@ -27,8 +27,9 @@ pub async fn socket(State(st): State<AppState>, CurrentUser(u): CurrentUser, ws:
                         Ok(Event::MailChanged { mailbox_id }) if mailbox_id == u.mailbox_id => r#"{"type":"mail_changed"}"#.to_string(),
                         Ok(Event::CalendarChanged { emails }) if emails.iter().any(|e| e.eq_ignore_ascii_case(&u.email)) => r#"{"type":"calendar_changed"}"#.to_string(),
                         Ok(Event::TasksChanged { user_id }) if user_id == u.id => r#"{"type":"tasks_changed"}"#.to_string(),
-                        Ok(Event::Reminder { user_id, event_id, title, start_at }) if user_id == u.id => {
-                            serde_json::json!({"type": "calendar_reminder", "event_id": event_id, "title": title, "start_at": start_at}).to_string()
+                        Ok(Event::Reminder { user_id, event_id, title, start_at, occurrence, minutes }) if user_id == u.id => {
+                            serde_json::json!({"type": "calendar_reminder", "event_id": event_id, "title": title, "start_at": start_at, "occurrence": occurrence, "minutes": minutes})
+                                .to_string()
                         }
                         // We fell behind: better to fetch everything again.
                         Err(RecvError::Lagged(_)) => r#"{"type":"mail_changed"}"#.to_string(),

@@ -145,7 +145,7 @@ export function TimeGrid({
           >
             {allDay(d).map((e) => (
               <button
-                key={e.id}
+                key={`${e.id}:${e.start_at}`}
                 type="button"
                 className="ev-pill"
                 style={{ background: e.color ?? DEFAULT_EVENT_COLOR }}
@@ -177,7 +177,7 @@ export function TimeGrid({
                 const short = p.height < 36;
                 return (
                   <button
-                    key={p.ev.id}
+                    key={`${p.ev.id}:${p.ev.start_at}`}
                     type="button"
                     className={`ev${short ? " short" : ""}`}
                     style={{

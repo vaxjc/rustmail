@@ -117,9 +117,14 @@ This way, a leaked key cannot create more keys, change its owner's password, sig
 | | `GET`/`POST /api/mail/blocked`, `DELETE /api/mail/blocked/{id}` | Blocked senders. | `read` / `write` |
 | | `GET`/`PUT /api/mail/vacation` | Auto-reply. | `read` / `write` |
 | | `/api/mail/forwarding*` | Automatic forwarding and confirmed addresses. | web only |
-| Calendar | `GET /api/calendar/events?from=&to=` | Your own events and those you are invited to (maximum range 400 days; `from` and `to` are required). | `read` |
-| | `POST /api/calendar/events` | `{title, start_at, end_at, all_day?, description?, location?, color?, attendees?, with_meet?}`. | `write` |
-| | `PATCH`/`DELETE /api/calendar/events/{id}` | Organizer only. | `write` |
+| Calendar | `GET /api/calendar/events?from=&to=` | Your own events, those in calendars shared with you and those you are invited to (maximum range 400 days; `from` and `to` are required). Repeating events come as one entry per occurrence, with `series_id` and `recurrence_id`. | `read` |
+| | `POST /api/calendar/events` | `{title, start_at, end_at, all_day?, description?, location?, color?, attendees?, with_meet?, calendar_id?, timezone?, rrule?, reminders?}`. | `write` |
+| | `PATCH`/`DELETE /api/calendar/events/{id}?scope=&occurrence=` | The organizer, or someone the calendar is shared with to edit. For a repeating event, `scope` is `this`, `following` or `all` and `occurrence` is the occurrence's `recurrence_id`. | `write` |
+| | `PUT /api/calendar/events/{id}/reminders`, `GET`/`PUT /api/calendar/settings`, `GET /api/calendar/reminders/recent` | Your own reminders and default reminders. | `read` / `write` |
+| | `GET`/`POST /api/calendar/calendars`, `PATCH`/`DELETE …/{id}`, `PUT …/{id}/shares`, `POST …/{id}/refresh` | Your calendars, sharing, and subscriptions. | `read` / `write` |
+| | `POST /api/calendar/subscriptions`, `POST /api/calendar/import` | Subscribe to an `https://`/`webcal://` address; import iCalendar text (`{ics, calendar_id?}`). | `write` |
+| | `POST`/`DELETE /api/calendar/feed`, `GET /ical/{token}.ics` | Your private iCal address (the address itself needs no session). | `write` / — |
+| | `POST /api/admin/calendar/resources`, `PATCH`/`DELETE …/{id}` | Rooms and equipment. | `admin` |
 | Meetings | `GET /api/meet/rooms` | Rooms across the whole organization (up to 500). | `read` |
 | | `POST /api/meet/rooms` | `{name, lobby_enabled?}` (waiting room enabled by default). | `write` |
 | | `GET /api/meet/rooms/{code}` | Public data of a room (no authentication required). | — |

@@ -44,10 +44,9 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 
 | Missing | Current situation |
 | --- | --- |
-| Recurring events, reminders, shared or resource calendars | Don't exist. |
-| Per-event time zones | Dates are stored in UTC and shown in the browser's time. |
-| CalDAV / ICS subscription | Doesn't exist. |
-| Team booking pages | A booking page belongs to one person: no round-robin or shared pages. |
+| CalDAV | Other apps read the calendar through the private iCal address and subscriptions are read-only; nothing can change events from outside the web app, the API, the CLI or MCP. |
+| Reminders for outside guests | Only people in the organization get RustMail reminders; outside guests rely on their own calendar. |
+| Push notifications | In-app reminders reach open tabs (and system notifications from an open tab); there are no push notifications to a closed browser or a phone. |
 
 ## Meet
 
@@ -100,7 +99,7 @@ Available (see [Security → Vault and PGP](security.md#vault-and-pgp)). Pending
 | Metrics and health | No `/metrics` or monitoring dashboard; the container uses `/api/setup` as its health check. |
 | S3 for mail | Original messages and attachments are always stored on local disk; only Drive can use S3-compatible storage (AWS S3, Cloudflare R2, MinIO). |
 | Multiple servers | A single process; no high availability or secondary MX. |
-| Importing from another provider | No mailbox import (mbox, IMAP) or calendar import. |
+| Importing from another provider | No mailbox import (mbox, IMAP). Calendars import from `.ics` files or subscriptions. |
 
 ## Interface
 

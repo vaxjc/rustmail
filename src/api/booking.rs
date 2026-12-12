@@ -60,7 +60,8 @@ pub async fn page(State(st): State<AppState>, Path(slug): Path<String>) -> ApiRe
         (name, crate::avatars::url_for(&st.db, &p.user_id).await.ok().flatten())
     };
     // A team page shows who's in the team (names only).
-    let team: Vec<&str> = if p.mode == "single" { vec![] } else { p.hosts.iter().map(|h| h.name.as_str()).collect() };
+    let team: Vec<&str> =
+        if p.mode == "single" { vec![] } else { p.hosts.iter().map(|h| h.name.as_str()).filter(|n| !n.trim().is_empty()).collect() };
     Ok(Json(json!({
         "page": {
             "slug": p.slug, "title": p.title, "description": p.description, "duration_min": p.duration_min,
