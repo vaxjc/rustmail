@@ -7,6 +7,7 @@ import { formatBytes, fullDate } from "../lib/format";
 import { useToast } from "../lib/toast";
 import { ConfirmDialog, ErrorBox, Loading, PageHead, RefreshButton, StatusChip, errMsg, useApi, usePageTitle } from "./common";
 import { t as tr, useT } from "./settings.i18n";
+import { useT as useOpsT } from "./ops.i18n";
 
 type BlobJob = {
   state: "pending" | "running" | "done";
@@ -24,7 +25,7 @@ type BlobJob = {
   finished_at: number | null;
   percent: number;
 };
-type Schedule = { enabled: boolean; interval_hours: number; retention: number; include_blobs: boolean };
+type Schedule = { enabled: boolean; interval_hours: number; retention: number; include_blobs: boolean; destination: "s3" | "local" };
 type EncryptionStatus =
   | { enabled: false }
   | {
@@ -43,7 +44,9 @@ type EncryptionStatus =
         schedule: Schedule;
         last: { at: number; ok: boolean; error?: string; detail?: { size: number } } | null;
         s3_configured: boolean;
-        items: { key: string; size: number; created_at: number }[];
+        /** RUSTMAIL_BACKUP_DIR, if the server has one. */
+        local_dir: string | null;
+        items: { location: "s3" | "local" | string; key: string; size: number; created_at: number }[];
       };
     };
 
@@ -249,8 +252,11 @@ function BlobsCard({ job, onChanged }: { job: BlobJob; onChanged: () => void }) 
 
 function BackupsCard({ b, onChanged }: { b: Enabled["backups"]; onChanged: () => void }) {
   const t = useT();
+  const to = useOpsT();
   const toast = useToast();
-  const [s, setS] = useState<Schedule>(b.schedule);
+  const [s, setS] = useState<Schedule>({ ...b.schedule, destination: b.schedule.destination ?? "s3" });
+  // The chosen destination is usable: the S3/R2 bucket exists or the server has RUSTMAIL_BACKUP_DIR.
+  const ready = s.destination === "local" ? b.local_dir !== null : b.s3_configured;
   const [busy, setBusy] = useState<null | "save" | "run">(null);
   const [err, setErr] = useState<string | null>(null);
   const save = async (e: FormEvent) => {
@@ -288,15 +294,31 @@ function BackupsCard({ b, onChanged }: { b: Enabled["backups"]; onChanged: () =>
         <StatusChip tone={b.schedule.enabled ? "ok" : "muted"}>{b.schedule.enabled ? t("enc.backups.scheduled") : t("enc.backups.notScheduled")}</StatusChip>
       </div>
       <p className="adm-hint">{t.rich("enc.backups.hint", { code: (c) => <code>{c}</code> })}</p>
-      {!b.s3_configured && (
-        <div className="adm-banner info">
-          <AlertTriangle size={18} />
-          <span>{t("enc.backups.needS3")}</span>
-        </div>
-      )}
       <form onSubmit={save} noValidate>
+        <label className="field">
+          <span>{to("bak.destination")}</span>
+          <select value={s.destination} onChange={(e) => setS({ ...s, destination: e.target.value === "local" ? "local" : "s3" })}>
+            <option value="s3">{to("bak.dest.s3")}</option>
+            <option value="local">{to("bak.dest.local")}</option>
+          </select>
+        </label>
+        {s.destination === "s3" && !b.s3_configured && (
+          <div className="adm-banner info">
+            <AlertTriangle size={18} />
+            <span>{t("enc.backups.needS3")}</span>
+          </div>
+        )}
+        {s.destination === "local" &&
+          (b.local_dir ? (
+            <p className="adm-hint">{to.rich("bak.localDir", { dir: b.local_dir, code: (c) => <code className="adm-break">{c}</code> })}</p>
+          ) : (
+            <div className="adm-banner info">
+              <AlertTriangle size={18} />
+              <span>{to.rich("bak.needLocal", { code: (c) => <code>{c}</code> })}</span>
+            </div>
+          ))}
         <label className="adm-check">
-          <input type="checkbox" checked={s.enabled} disabled={!b.s3_configured} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
+          <input type="checkbox" checked={s.enabled} disabled={!ready} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
           <span className="adm-check-text">
             <strong>{t("enc.backups.auto")}</strong>
           </span>
@@ -317,7 +339,7 @@ function BackupsCard({ b, onChanged }: { b: Enabled["backups"]; onChanged: () =>
         </label>
         {err && <p className="form-error">{err}</p>}
         <div className="adm-form-actions">
-          <button type="button" className="btn text" disabled={!b.s3_configured || busy !== null} onClick={() => void run()}>
+          <button type="button" className="btn text" disabled={!ready || s.destination !== b.schedule.destination || busy !== null} onClick={() => void run()}>
             {t("enc.backups.runNow")}
           </button>
           <button type="submit" className="btn primary" disabled={busy !== null}>
@@ -346,11 +368,11 @@ function BackupsCard({ b, onChanged }: { b: Enabled["backups"]; onChanged: () =>
             </thead>
             <tbody>
               {b.items.map((i) => (
-                <tr key={i.key}>
+                <tr key={`${i.location}:${i.key}`}>
                   <td>{when(i.created_at)}</td>
                   <td>{formatBytes(i.size)}</td>
                   <td>
-                    <code>{i.key}</code>
+                    <span className="muted small">{i.location === "local" ? to("bak.location.local") : to("bak.location.s3")}</span> <code className="adm-break">{i.key}</code>
                   </td>
                 </tr>
               ))}

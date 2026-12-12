@@ -348,6 +348,11 @@ async fn prepare(ing: &Ingestor, user: &User, req: &SendRequest) -> Result<Prepa
         }
     }
 
+    // Addresses that hard-bounced or complained before (see crate::bounces): refused with the reason.
+    if let Some((a, reason)) = crate::bounces::suppressed(&ing.db, &external).await?.into_iter().next() {
+        return Err(invalid(crate::bounces::refusal(&a, &reason)));
+    }
+
     Ok(Prepared { raw, from_addr, domain, parent_thread: parent.map(|p| p.0), local, external })
 }
 
@@ -389,19 +394,59 @@ pub fn build_transport(r: &settings::Relay) -> anyhow::Result<AsyncSmtpTransport
     Ok(builder.build())
 }
 
-/// External delivery via SMTP relay. Errors are retried with the queue's backoff.
-pub async fn deliver_remote(ing: &Ingestor, job: &OutboundJob) -> anyhow::Result<()> {
+/// Why a hand-off to the relay failed.
+#[derive(Debug)]
+pub enum RelayError {
+    /// The relay rejected the message for good (5xx): retrying won't help. Code and response text.
+    Permanent { code: Option<u16>, message: String },
+    /// Relay down, network, 4xx, no relay configured…: retried with backoff for up to 5 days.
+    Temporary(anyhow::Error),
+}
+
+impl std::fmt::Display for RelayError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RelayError::Permanent { message, .. } => write!(f, "rejected by the sending server: {message}"),
+            RelayError::Temporary(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl From<anyhow::Error> for RelayError {
+    fn from(e: anyhow::Error) -> Self {
+        RelayError::Temporary(e)
+    }
+}
+
+/// External delivery via SMTP relay (or, in direct mode, into the direct delivery queue). An empty
+/// `from` is the null sender (`<>`): bounces sent back to the original sender of a forwarded message.
+pub async fn deliver_remote(ing: &Ingestor, job: &OutboundJob) -> Result<(), RelayError> {
     // Direct delivery (no relay): to the queue per destination domain (see crate::direct_send).
     if crate::direct_send::send_mode(&ing.db).await? == crate::direct_send::SendMode::Direct {
-        return crate::direct_send::enqueue_outbound(&ing.db, ing.blobs.as_ref(), &job.blob_key, &job.from, &job.recipients).await;
+        if job.from.is_empty() {
+            let size = ing.blobs.get(&job.blob_key).await.map(|b| b.len()).unwrap_or(0);
+            crate::direct_send::enqueue_ext(&ing.db, &job.blob_key, size, "", &job.recipients, "local", true).await?;
+            return Ok(());
+        }
+        return Ok(crate::direct_send::enqueue_outbound(&ing.db, ing.blobs.as_ref(), &job.blob_key, &job.from, &job.recipients).await?);
     }
     let transport =
         relay_transport(ing).await?.ok_or_else(|| anyhow::anyhow!("no sending server configured (Admin → Sending and receiving)"))?;
     let raw = ing.blobs.get(&job.blob_key).await?;
     // If the domain has a RustMail DKIM key, it's also signed when using a relay that doesn't sign.
     let raw = crate::direct_send::dkim::sign(&ing.db, &raw).await.unwrap_or(None).unwrap_or(raw);
-    let envelope = Envelope::new(Some(job.from.parse()?), job.recipients.iter().map(|r| r.parse()).collect::<Result<Vec<_>, _>>()?)?;
-    transport.send_raw(&envelope, &raw).await?;
+    let from = if job.from.is_empty() { None } else { Some(job.from.parse().map_err(anyhow::Error::from)?) };
+    let rcpts = job.recipients.iter().map(|r| r.parse()).collect::<Result<Vec<_>, _>>().map_err(anyhow::Error::from)?;
+    let envelope = Envelope::new(from, rcpts).map_err(anyhow::Error::from)?;
+    match transport.send_raw(&envelope, &raw).await {
+        Ok(_) => {}
+        Err(e) if e.is_permanent() => {
+            let code = e.status().map(u16::from);
+            return Err(RelayError::Permanent { code, message: e.to_string() });
+        }
+        Err(e) => return Err(RelayError::Temporary(e.into())),
+    }
+    crate::metrics::count_sent("relay", job.recipients.len() as u64);
     tracing::info!(rcpts = job.recipients.len(), "external mail handed to the relay");
     Ok(())
 }

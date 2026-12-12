@@ -54,7 +54,24 @@ sudo -u rustmail env \
 - Drive blobs stored in S3/R2 are not copied: they stay in the bucket, already encrypted, and the manifest lists their keys. To protect them against deletion, enable versioning or object retention on the bucket.
 - `pg_dump` must have a major version **equal to or newer than** the PostgreSQL server. RustMail looks for it in `RUSTMAIL_PG_BIN_DIR`, then in `PATH`, then in `/usr/lib/postgresql/*/bin` and the Homebrew directories. The Docker image ships the PostgreSQL 19 client; with systemd, install the client package that matches your server (for example `postgresql-client-19`). The database password is passed to `pg_dump` through `PGPASSWORD`, never on the command line.
 
-**Scheduled backups** (**Admin → Encryption at rest → Encrypted backups**): every N hours (24 by default) RustMail takes a backup in the same format and uploads it under `backups/` to the S3/R2 storage configured in **Admin → Storage**, keeping the last N (7 by default); older ones are deleted from the bucket. **Back up now** starts one immediately. The result of the last run is shown on the same page.
+**Scheduled backups** (**Admin → Encryption at rest → Encrypted backups**): every N hours (24 by default) RustMail takes a backup in the same format and stores it at the chosen **destination**, keeping the last N (7 by default) and deleting older ones there. **Back up now** starts one immediately. The result of the last run is shown on the same page.
+
+| Destination | Where | Setup |
+| --- | --- | --- |
+| S3/R2 storage | Under `backups/` in the bucket configured in **Admin → Storage**. | Configure the bucket first. |
+| Local directory | Files named `rustmail-backup-YYYYMMDD-HHMMSS-xxxxxx.obk` in `RUSTMAIL_BACKUP_DIR`, written to a hidden temporary file and renamed when complete, with permissions `0600`. | Set `RUSTMAIL_BACKUP_DIR` on the server (the web app can't choose another path). |
+
+The local directory is meant to be a disk you copy elsewhere (another disk, an NFS or SMB mount, a folder `rsync` or `restic` picks up): a backup on the same disk as the data doesn't survive losing that disk. In Docker, mount a volume or host path and point the variable at it:
+
+```yaml
+# deploy/docker-compose.yml → services.rustmail
+    environment:
+      RUSTMAIL_BACKUP_DIR: /backups
+    volumes:
+      - /srv/rustmail-backups:/backups
+```
+
+Retention only ever deletes files with that exact name pattern that RustMail itself created, never anything else in the directory.
 
 ### Restoring an encrypted backup
 
@@ -133,4 +150,15 @@ RustMail supports PostgreSQL 16 and later (19 is recommended). Minor PostgreSQL 
 
 ## Disk space
 
-RustMail never deletes the files in `blobs/`, not even when messages are deleted forever or an account is removed, and it doesn't purge finished jobs from the queue. Watch the disk (`du -sh /var/lib/docker/volumes/rustmail_rustmail-data /var/lib/docker/volumes/rustmail_postgres-data`) and plan for growth. Cleanup is on the [Roadmap](roadmap.md).
+RustMail frees space on its own with a background **cleanup** that runs 10 minutes after starting and then every 6 hours (`RUSTMAIL_CLEANUP_INTERVAL_HOURS`). Each run deletes:
+
+| What | When |
+| --- | --- |
+| Finished jobs (done, cancelled or failed) and finished direct delivery rows | Older than 30 days (`RUSTMAIL_JOB_RETENTION_DAYS`). |
+| Expired sessions | Always. |
+| Attachments uploaded in Compose that no draft and no pending job uses (never sent, or discarded with their draft) | Uploaded more than 7 days ago (`RUSTMAIL_UPLOAD_RETENTION_DAYS`). |
+| Files in `blobs/raw`, `blobs/avatars` and `blobs/sigimg` nothing refers to anymore (messages deleted forever, deleted accounts, replaced photos, leftovers of interrupted writes) | Files older than 24 hours (`RUSTMAIL_BLOB_GRACE_HOURS`). |
+
+A file is only deleted if, at that moment, no column of any table whose name contains `blob` or ends in `_key` holds its key and no pending or failed job mentions it, so new features are covered as long as they follow that naming. Drive files (`blobs/drive`) have their own sweeper. Only one cleanup runs at a time, also across several processes.
+
+**Admin → Operations → Freeing space** shows the last runs (what each one deleted and how much space it freed) and has a **Free space now** button. `RUSTMAIL_CLEANUP=false` turns off the automatic runs (the button still works). Keep watching the disk (`du -sh /var/lib/docker/volumes/rustmail_rustmail-data /var/lib/docker/volumes/rustmail_postgres-data`): mail you keep still grows.

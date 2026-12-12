@@ -189,7 +189,7 @@ In **Sending and receiving → Test sending**, enter an address and press **Send
 
 ## Queue and retries
 
-This section describes the queue with a **relay**. With direct delivery, messages go to the [direct delivery queue](#direct-delivery-queue), with retries for up to 5 days and bounce notices.
+This section describes the queue with a **relay**. With direct delivery, messages go to the [direct delivery queue](#direct-delivery-queue), with the same 5-day window and notices.
 
 When you send to external addresses, RustMail stores your copy in **Sent** and queues the delivery:
 
@@ -197,14 +197,37 @@ When you send to external addresses, RustMail stores your copy in **Sent** and q
 | --- | --- |
 | Internal recipients | Delivered through the inbound queue, without going through the relay. |
 | External recipients | One outbound job per message, with all the external recipients. |
-| Temporary failure (relay down, no relay, network error, 4xx response) | Retried with exponential backoff: 2, 4, 8… seconds, up to 8 attempts (about 4 minutes in total). |
-| Attempts exhausted or permanent error | The job is marked **Failed**. |
+| Temporary failure (relay down, no relay, network error, 4xx response) | Retried after 5, 10, 20 and 40 minutes, 1, 2 and 3 hours, and then every 4 hours, for up to **5 days** from the first failure. Past that, the job is marked **Failed** and the sender gets a non-delivery notice. |
+| Permanent rejection (5xx response) | With several recipients, the job is split into one job per recipient so the rest are still delivered; a recipient the relay rejects is marked **Failed** at once and the sender gets a non-delivery notice saying why. |
 
-In **Admin → Queue** you'll see unfinished jobs (the 100 most recent, failed first) with their number of attempts, last error and next attempt. **Retry** puts a failed job back in the queue with its attempts reset to zero: use it after fixing the relay configuration. The **Overview** shows how many jobs are pending and how many have failed.
+The notice is a standard delivery status notification (`multipart/report`, RFC 3464) with the original headers attached, delivered to the sender's Inbox. Mail sent with an empty envelope sender (a bounce RustMail passes on) never produces a notice.
 
-Limitations worth knowing:
+In **Admin → Queue** you'll see unfinished jobs (the 100 most recent, failed first) with their number of attempts, last error and next attempt. **Retry** puts a failed job back in the queue with its attempts reset to zero and a new 5-day window: use it after fixing the relay configuration. The **Overview** shows how many jobs are pending and how many have failed.
 
-- If the relay **rejects** a recipient (for example, because it doesn't exist), the error is treated like a temporary failure and the sender **doesn't get a bounce notice** in their inbox: it's only recorded in the queue.
-- Bounces the provider generates after accepting the message arrive as regular mail at the sender's address (or at the provider's bounce subdomain), and RustMail doesn't process them.
+## Bounces, complaints and the suppression list
 
-See the [Roadmap](roadmap.md).
+A destination server can accept a message and **bounce** it later, and a mailbox provider can send a **complaint** when a recipient marks a message as spam (feedback loops, FBL). Both arrive as mail at the address that sent it (or at the [bounce address](#forwarding-and-auto-replies-srs-and-the-bounce-address) of auto-replies). RustMail reads them:
+
+- **Bounces**: delivery status notifications (`multipart/report; report-type=delivery-status`, RFC 3464). Only recipients with `Action: failed` count.
+- **Complaints**: ARF feedback reports (`multipart/report; report-type=feedback-report`, RFC 5965) of type `abuse` (or unspecified).
+
+Each report is recorded (**Admin → Operations → Latest bounces and complaints**) and the bounce still reaches the sender's Inbox as before. A report is **verified** when it refers to a message really sent from here to that address (its `Message-ID` is in the sender's **Sent** folder): anyone can write a fake bounce, so only verified reports change anything. A verified **hard bounce** (status `5.1.0`, `5.1.1`, `5.1.2`, `5.1.3`, `5.1.6` or `5.1.10`: the mailbox or the domain doesn't exist) or **complaint** adds the address to the organization's **suppression list**. Other failures (mailbox full, spam or policy blocks) don't suppress anything: they aren't the address's fault. The same report delivered twice counts once.
+
+Nobody in the organization can send to a suppressed address: the web app, the API, MCP and scheduled drafts get an error that explains why (*"… is on the organization's suppression list (a previous message to it bounced)…"*), and forwards and auto-replies skip it. Addresses of your own domains are never suppressed. An administrator sees the list in **Admin → Operations** and can **remove** an address when it works again (another bounce or complaint will add it back).
+
+With a sending provider, configure it to send bounces and complaints to your address (most do by default with their own bounce domain and a forwarding option or an FBL setting); RustMail processes whatever reaches its mailboxes.
+
+## Forwarding and auto-replies: SRS and the bounce address
+
+**Forwarding** (account-wide auto-forwarding and filters with **Forward to**) sends the original message intact, but the envelope sender (`MAIL FROM`) can't stay the original one: the destination would check the original sender's SPF against your server and fail. RustMail rewrites it with the **Sender Rewriting Scheme** (SRS) to an address of the forwarding user's domain that encodes the original one:
+
+```text
+SRS0=HHHH=TT=example.org=ana@your-domain.com
+```
+
+`HHHH` is a hash keyed with a secret of your installation and `TT` the day it was created. When the destination bounces the forwarded copy, the bounce comes back to that address: RustMail checks the hash and the age (21 days at most), and sends the bounce on to the original sender with an empty envelope sender, so it can never loop. It doesn't land in the forwarding user's mailbox. Forged or expired `SRS0=`/`SRS1=` addresses are refused at `RCPT TO`. Forwarding a message that was already forwarded with SRS produces an `SRS1=` address that goes back to the previous forwarder. Senders of your own domains aren't rewritten.
+
+**Auto-replies** use `rustmail-bounces@<the user's domain>` as their envelope sender. A bounce of an auto-reply arrives there: it is recorded as a report (and can suppress the address) but never reaches a mailbox. You don't need to create that mailbox.
+
+The header `From:` the recipient sees is unchanged in both cases. DMARC alignment still depends on DKIM: with direct delivery or a provider that signs, the original DKIM signature of a forwarded message usually survives, because the body and the signed headers aren't modified (RustMail only adds one trace header on top).
+

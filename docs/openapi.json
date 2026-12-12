@@ -128,6 +128,10 @@
     {
       "name": "MCP",
       "description": "Model Context Protocol server for AI assistants."
+    },
+    {
+      "name": "Operations",
+      "description": "Bounces and complaints, the suppression list, storage cleanup, and the health and metrics endpoints outside `/api`. See docs/sending-mail.md and docs/administration.md."
     }
   ],
   "paths": {
@@ -27789,7 +27793,7 @@
           "Encryption at rest"
         ],
         "summary": "Schedule backups",
-        "description": "Frequency (1–168 h), backups to keep (1–365) and whether to include blobs. Partial update: a field that isn't sent keeps its current value. Turning them on requires S3/R2 storage configured in Admin → Storage (`400` otherwise). Admins only.\n\nWeb session only: API keys not accepted.",
+        "description": "Frequency (1–168 h), backups to keep (1–365), whether to include blobs and the destination (`s3` or `local`). Partial update: a field that isn't sent keeps its current value. Turning them on requires the destination to be ready: S3/R2 storage configured in Admin → Storage, or `RUSTMAIL_BACKUP_DIR` set on the server for `local` (`400` otherwise). Admins only.\n\nWeb session only: API keys not accepted.",
         "operationId": "encryptionPutBackups",
         "x-rustmail-scope": "web-only",
         "security": [
@@ -27819,6 +27823,13 @@
                   },
                   "include_blobs": {
                     "type": "boolean"
+                  },
+                  "destination": {
+                    "type": "string",
+                    "enum": [
+                      "s3",
+                      "local"
+                    ]
                   }
                 }
               },
@@ -29560,6 +29571,418 @@
           }
         }
       }
+    },
+    "/api/admin/suppressions": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "List the suppression list",
+        "description": "Suppressed addresses, most recently reported first. `q` filters by address (substring, case-insensitive); `limit` 1–1000 (200). Admins only.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "adminSuppressions",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list and the total.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Suppression"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/suppressions/{id}": {
+      "delete": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Remove an address from the suppression list",
+        "description": "Mail to it is allowed again (another verified bounce or complaint adds it back).\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "adminDeleteSuppression",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "sup_01hx9k"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/admin/mail-reports": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Latest bounces and complaints",
+        "description": "Delivery reports and spam complaints received, newest first; `limit` 1–500 (50). Admins only.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "adminMailReports",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reports.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MailReport"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/storage/cleanup": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Storage cleanup status",
+        "description": "Settings (from the `RUSTMAIL_CLEANUP*` variables), the 10 latest runs and totals. Admins only.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "adminCleanupStatus",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "config": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "interval_hours": {
+                          "type": "integer"
+                        },
+                        "job_retention_days": {
+                          "type": "integer"
+                        },
+                        "upload_retention_days": {
+                          "type": "integer"
+                        },
+                        "blob_grace_hours": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CleanupRun"
+                      }
+                    },
+                    "total": {
+                      "type": "object",
+                      "properties": {
+                        "bytes_freed": {
+                          "type": "integer"
+                        },
+                        "blobs_deleted": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "config",
+                    "runs",
+                    "total"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Free space now",
+        "description": "Asks the background cleanup to run now; it runs on its own (`202`). If one is already running, nothing more happens.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "adminRunCleanup",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Requested.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Liveness",
+        "description": "`200 ok` while the process answers HTTP; never touches the database. Public, under any host name. Used by the Docker health check.",
+        "operationId": "healthz",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Alive.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Readiness",
+        "description": "`200 ready` if the database answers within 3 seconds, `503` otherwise. Public, under any host name.",
+        "operationId": "readyz",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database doesn't answer.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Prometheus metrics",
+        "description": "Text exposition format 0.0.4: queues, messages received and sent, delivery failures, sessions, suppressions, space freed and the database pool. Requires `Authorization: Bearer <RUSTMAIL_METRICS_TOKEN>` or an administrator's session (API keys aren't accepted). See docs/administration.md.",
+        "operationId": "metrics",
+        "security": [
+          {
+            "metricsToken": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metrics.",
+            "content": {
+              "text/plain; version=0.0.4": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# TYPE rustmail_jobs gauge\nrustmail_jobs{kind=\"outbound\",status=\"queued\"} 1\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -29580,6 +30003,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Inbound secret from Admin → Sending and receiving. Only for `/api/inbound`."
+      },
+      "metricsToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "`RUSTMAIL_METRICS_TOKEN`, only for `GET /metrics`."
       }
     },
     "schemas": {
@@ -37834,15 +38262,24 @@
             "minimum": 1,
             "maximum": 365,
             "default": 7,
-            "description": "Backups kept in the bucket."
+            "description": "Backups kept at the destination."
           },
           "include_blobs": {
             "type": "boolean",
             "default": true,
             "description": "Include the blobs (mail and files); without them only the database goes."
+          },
+          "destination": {
+            "type": "string",
+            "enum": [
+              "s3",
+              "local"
+            ],
+            "default": "s3",
+            "description": "`s3`: the S3/R2 bucket of Admin → Storage (`backups/` prefix). `local`: the server's `RUSTMAIL_BACKUP_DIR`."
           }
         },
-        "description": "Automatic encrypted backups to S3/R2 storage. Missing fields take their default value."
+        "description": "Automatic encrypted backups to S3/R2 storage or a local directory. Missing fields take their default value."
       },
       "EncryptionStatus": {
         "type": "object",
@@ -38239,6 +38676,161 @@
           "width": 600,
           "height": 150,
           "created_at": 1765288800
+        }
+      },
+      "Suppression": {
+        "type": "object",
+        "description": "An address nobody in the organization can send to until an administrator removes it.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "format": "email"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "bounce",
+              "complaint"
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Status code and diagnostic of the last report (`5.1.1 550 No such user`) or the feedback type."
+          },
+          "sender": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Our sender that got the last report."
+          },
+          "hits": {
+            "type": "integer",
+            "description": "Verified reports that suppressed it."
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "reason",
+          "detail",
+          "sender",
+          "hits",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "MailReport": {
+        "type": "object",
+        "description": "A bounce (DSN, RFC 3464) or spam complaint (ARF, RFC 5965) received.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bounce",
+              "complaint"
+            ]
+          },
+          "address": {
+            "type": "string"
+          },
+          "sender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Enhanced status code or feedback type."
+          },
+          "diagnostic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hard": {
+            "type": "boolean",
+            "description": "Permanent: suppresses the address if verified."
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "It refers to a message really sent from here to that address."
+          },
+          "received_at": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "address",
+          "sender",
+          "status",
+          "diagnostic",
+          "hard",
+          "verified",
+          "received_at"
+        ]
+      },
+      "CleanupRun": {
+        "type": "object",
+        "properties": {
+          "started_at": {
+            "type": "integer"
+          },
+          "blobs_deleted": {
+            "type": "integer"
+          },
+          "bytes_freed": {
+            "type": "integer"
+          },
+          "uploads_deleted": {
+            "type": "integer"
+          },
+          "jobs_deleted": {
+            "type": "integer"
+          },
+          "deliveries_deleted": {
+            "type": "integer"
+          },
+          "sessions_deleted": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       }
     },

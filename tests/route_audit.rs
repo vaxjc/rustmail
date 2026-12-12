@@ -31,6 +31,7 @@ const ROUTE_FILES: &[&str] = &[
     "src/api/direct_send.rs",
     "src/api/privacy.rs",
     "src/api/encryption.rs",
+    "src/api/ops.rs",
     "src/api/slides.rs",
     "src/office/http.rs",
     "src/vault/http.rs",

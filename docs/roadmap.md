@@ -16,8 +16,6 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 | Address book | There's no editable address book: autocomplete suggests people in the organization and people you write to, but contacts can't be saved, edited or imported. |
 | Spam filter | Only SPF, DKIM and DMARC with a visible warning, plus blocked senders. No DNSBL, greylisting or Bayesian filter; nothing else goes to Spam automatically. |
 | Inline images | The editor doesn't insert images into the body; images are sent as attachments. |
-| Forwarding with SRS | Auto-forwarding and filters with "Forward to" send the original message with its original sender, without rewriting it (SRS) or re-signing it. If the sender publishes DMARC `p=reject`, a strict destination may reject it. |
-| Sender of auto-replies and forwards | The envelope sender (`MAIL FROM`) of auto-replies and forwards is the user's address, not a bounce address: bounces of those messages land in their mailbox. |
 | Forwards in the conversation | A forward being written only appears in Drafts: it isn't linked to the conversation it comes from (replies are). |
 | Reading pane on narrow screens | Only works with the window at 1100 pixels wide or more; below that, the conversation takes the whole screen. |
 | Manual tabs and categories | A message can't be moved between Primary, Promotions and Notifications, and you can't add your own tabs. |
@@ -32,13 +30,9 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 | --- | --- |
 | Inbound encryption beyond one MX | STARTTLS, automatic Let's Encrypt certificate, MTA-STS, TLS-RPT and TLSA for DANE already exist ([Receiving](receiving-mail.md#inbound-encryption)). Missing: one certificate per domain (SNI) for different MX hosts, RustMail's own HTTPS on `mta-sts.<domain>` (today the proxy or Cloudflare provides it), publishing the TLSA record with DNS providers other than Cloudflare, and automatic, staged rotation of the DANE key. |
 | Direct delivery: shared IP and rotation | A single outbound IP per address family (no IP pools or per-destination rotation). A configurable source IP requires `network_mode: host` in Docker. |
-| Direct delivery: asynchronous bounces and complaints | Bounces that arrive **after** the message was accepted (a bounce email from the destination) reach the sender as normal mail; they aren't parsed and addresses aren't suppressed. There are no feedback loops (FBL) or suppression list. |
 | Direct delivery: outbound DANE and TLS-RPT | MTA-STS is enforced; DANE (TLSA) isn't checked and no TLS-RPT reports are sent for encryption failures when delivering. |
 | Direct delivery: checks | Spamhaus doesn't answer public resolvers: with one, the result is "not checked". The port 25 test only opens the connection and reads the greeting. |
 | Dedicated sending server | Only AUTH PLAIN/LOGIN with username and password (no client certificates or OAuth); limits apply per sender and domain, not per credential. |
-| Bounces and complaints (with a relay) | A rejection from the relay doesn't produce a notice to the sender, only an error in the queue; providers' bounce and complaint notifications aren't processed. (With direct delivery there are bounce and delay notices.) |
-| Long retries (with a relay) | Through a relay, a message is marked as failed after 8 attempts (about 4 minutes) and has to be retried by hand. Direct delivery retries for 5 days. |
-| SPF check for Resend | The DNS check doesn't know Resend's `include`. |
 
 ## Calendar
 
@@ -96,12 +90,12 @@ Available (see [Security → Vault and PGP](security.md#vault-and-pgp)). Pending
 
 | Missing | Current situation |
 | --- | --- |
-| Freeing space | Files in `blobs/` are never deleted (neither when deleting forever nor when deleting an account); neither are files uploaded as attachments that are never sent or discarded with their draft; finished jobs and expired sessions aren't purged. |
 | Cloudflare Email Service | Automatic sending setup uses Cloudflare's Email Service API, which is in beta and may change. Two of the permissions preselected by the token-creation link (Email Routing rules and Email Sending) use unverified identifiers: if they don't appear checked, add them by hand. |
-| Automatic backups | Scheduled encrypted backups only upload to S3/R2 (not to disk or SFTP) and don't include blobs that are already in S3/R2 (they stay in the bucket); restoring is CLI-only, with the server stopped (see [Backups and upgrades](backups-and-upgrades.md#encrypted-rustmail-backups)). |
-| Metrics and health | No `/metrics` or monitoring dashboard; the container uses `/api/setup` as its health check. |
+| Automatic backups | Scheduled encrypted backups go to S3/R2 or to a local directory (`RUSTMAIL_BACKUP_DIR`), not to SFTP or other remote targets directly, and don't include blobs that are already in S3/R2 (they stay in the bucket); restoring is CLI-only, with the server stopped (see [Backups and upgrades](backups-and-upgrades.md#encrypted-rustmail-backups)). |
 | S3 for mail | Original messages and attachments are always stored on local disk; only Drive can use S3-compatible storage (AWS S3, Cloudflare R2, MinIO). |
 | Multiple servers | A single process; no high availability or secondary MX. |
+| Monitoring dashboard | `/healthz`, `/readyz` and Prometheus `/metrics` exist ([Administration](administration.md#health-checks-and-metrics)), but there's no built-in dashboard or alerting; metrics counters are per process. |
+| Suppression list per sender | The suppression list is shared by the whole installation; bounces and complaints that a sending provider reports only through its own API or webhooks (not by mail) aren't processed. |
 | Importing from another provider | No mailbox import (mbox, IMAP) or calendar import. |
 
 ## Interface
@@ -128,4 +122,4 @@ AI features are already available (see [AI](ai.md)). What they don't do yet, or 
 
 ## Contributing
 
-If you want to work on any of these, start with [Development](development.md) and [Architecture](architecture.md). The most valuable ones today: SRS for forwarding, `.ics` invitations with RSVP, cleaning up `blobs/` and unused uploads, and longer sending retries.
+If you want to work on any of these, start with [Development](development.md) and [Architecture](architecture.md). The most valuable ones today: `.ics` invitations with RSVP, an address book, IMAP and per-mailbox quotas.

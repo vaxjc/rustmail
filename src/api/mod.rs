@@ -22,6 +22,7 @@ mod mailbox;
 mod mcp;
 mod meet;
 mod meet_transcripts;
+mod ops;
 mod privacy;
 mod protected;
 pub(crate) mod security;
@@ -666,6 +667,8 @@ pub fn router(state: AppState) -> Router {
         // Presentations: outlines (MCP), images and AI (see slides.rs).
         .merge(slides::routes())
         .merge(crate::sheets::http::routes())
+        // Operations (see ops.rs): suppression list, bounce and complaint reports, storage cleanup.
+        .merge(ops::routes())
         // Profile photos (see avatars.rs and crate::avatars): your own, someone else's (admin) and viewing them.
         .route("/account/avatar", put(avatars::put_own).delete(avatars::delete_own).layer(DefaultBodyLimit::max(avatars::BODY_LIMIT)))
         .route(
@@ -686,6 +689,9 @@ pub fn router(state: AppState) -> Router {
     let spa = ServeDir::new(&web).fallback(ServeFile::new(web.join("index.html")));
     let well_known = mail_tls::well_known().with_state(state.clone());
     let wkd_state = state.clone();
+    // Health and metrics at the root: /healthz, /readyz and /metrics (see ops.rs).
+    crate::metrics::mark_start();
+    let ops_root = ops::root_routes().with_state(state.clone());
     // Security headers and security.txt for the whole server (see privacy.rs).
     let (privacy_cfg, privacy_db) = (state.cfg.clone(), state.db.clone());
     let mcp = Router::new().route("/mcp", post(mcp::handle).get(mcp::not_allowed).delete(mcp::not_allowed)).with_state(state);
@@ -693,6 +699,7 @@ pub fn router(state: AppState) -> Router {
         Router::new()
             .nest("/api", api)
             .merge(mcp)
+            .merge(ops_root)
             .merge(well_known)
             .merge(crate::vault::wkd::routes().with_state(wkd_state))
             .fallback_service(spa),

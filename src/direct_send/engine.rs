@@ -286,6 +286,13 @@ impl Engine {
                 }
             }
             let delivered = rcpts.iter().filter(|r| r.status == "sent" && pending.contains(&r.address)).count() as i64;
+            crate::metrics::count_sent("direct", delivered as u64);
+            let failed_now = rcpts.iter().filter(|r| r.status == "failed" && pending.contains(&r.address)).count();
+            if failed_now > 0 {
+                crate::metrics::count_failure("direct", true);
+            } else if delivered == 0 {
+                crate::metrics::count_failure("direct", false);
+            }
             if delivered > 0 && !row.is_dsn {
                 limits::record(&self.db, &row.env_from, &row.sender_domain, &row.rcpt_domain, delivered).await?;
             }

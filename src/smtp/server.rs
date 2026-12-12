@@ -482,6 +482,7 @@ impl SmtpServer {
         };
         let queued = QueuedInbound { job: &job, tls: InboundTls { tls: tls.cloned() } };
         self.queue.enqueue(INBOUND_JOB, &queued).await?;
+        crate::metrics::count_received("smtp");
         info!(trace_id, size, tls = tls.map(|t| t.version.as_str()).unwrap_or("no"), rcpts = job.recipients.len(), "message accepted");
         Ok(DataOutcome::Queued(trace_id))
     }

@@ -99,9 +99,9 @@ VOLUME ["/data", "/keys"]
 EXPOSE 8080 2525 5587 5465
 USER rustmail
 
-# /api/setup is public and cheap (it only checks whether any user exists).
+# /healthz: liveness, answered without touching the database (/readyz also checks the database).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS -o /dev/null http://127.0.0.1:8080/api/setup || exit 1
+  CMD curl -fsS -o /dev/null http://127.0.0.1:8080/healthz || exit 1
 
 # The server shuts down gracefully (finishing in-flight work) when it receives SIGINT.
 STOPSIGNAL SIGINT

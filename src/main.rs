@@ -85,6 +85,7 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     let events = Events::default();
     let mut ingestor = Ingestor::new(pool.clone(), blobs.clone(), auth, events.clone());
     ingestor.relay_url = cfg.relay_url.clone();
+    ingestor.hostname = cfg.hostname.clone();
     if cfg.relay_url.is_none() {
         tracing::info!("no RUSTMAIL_RELAY_URL: the outgoing server is configured in Admin → Sending and receiving");
     }
@@ -101,7 +102,7 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     }
     // Encryption at rest: old secrets and blobs (resumable) and rewrapping after rotating the data key.
     tasks.spawn(rustmail::crypto::migrate::run_maintenance(keyring.clone(), cfg.blob_dir.clone(), stop_rx.clone()));
-    // Scheduled encrypted backups to S3/R2 storage (if enabled).
+    // Scheduled encrypted backups to S3/R2 storage or to RUSTMAIL_BACKUP_DIR (if enabled).
     let work_dir = cfg.blob_dir.parent().map(std::path::Path::to_path_buf).unwrap_or_else(|| ".".into());
     tasks.spawn(rustmail::crypto::backup::run_scheduler(
         pool.clone(),
@@ -121,6 +122,14 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     tasks.spawn(rustmail::drive::Drive::new(pool.clone(), blobs.clone()).run_sweeper(stop_rx.clone()));
     // Mail: expires protected messages and copies past their date (leaving the tombstone) and deletes orphaned ciphertexts.
     tasks.spawn(rustmail::protected::run_sweeper(ingestor.clone(), stop_rx.clone()));
+    // Freeing space: unreferenced blobs, unused uploads, finished jobs and expired sessions (see cleanup.rs).
+    tasks.spawn(rustmail::cleanup::run_scheduler(
+        pool.clone(),
+        blobs.clone(),
+        cfg.blob_dir.clone(),
+        rustmail::cleanup::CleanupConfig::from_env(),
+        stop_rx.clone(),
+    ));
     // Privacy: deletes IPs older than the "IP retention" period (every hour).
     tasks.spawn(rustmail::privacy::retention::run_cleaner(pool.clone(), stop_rx.clone()));
     let listener = TcpListener::bind(cfg.smtp_addr).await?;

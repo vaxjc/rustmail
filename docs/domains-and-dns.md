@@ -87,7 +87,8 @@ RustMail recognizes the provider from the sending server's name and suggests its
 | Brevo (`*.brevo.com`) | `include:spf.brevo.com` |
 | SendGrid (`*.sendgrid.net`) | `include:sendgrid.net` |
 | Zoho Mail (`smtp.zoho.com`) | `include:zohomail.com` (other regions: whatever the Zoho panel says) |
-| Others (Resend, Zoho ZeptoMail…) | RustMail doesn't know it: add the one your provider gives you. |
+| Resend (`smtp.resend.com`) | `include:amazonses.com` (Resend sends through Amazon SES; the check also reminds you of the `send.<domain>` bounce subdomain, with its MX and `v=spf1 include:amazonses.com ~all`, from the Resend dashboard) |
+| Others (Zoho ZeptoMail…) | RustMail doesn't know it: add the one your provider gives you. |
 
 Golden rules of SPF:
 

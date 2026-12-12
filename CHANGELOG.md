@@ -22,6 +22,28 @@ follows [Semantic Versioning](https://semver.org/).
   turns, words per minute, questions and interruptions. Action items become Tasks, the summary
   can be emailed from Mail, and it downloads as Markdown or text.
 - New AI feature switch `meetings` and a monthly minutes limit per person.
+- **SRS for forwarding**: auto-forwarding and filters with "Forward to" rewrite the envelope sender
+  with SRS0/SRS1 at the user's domain, so SPF passes at the destination; bounces of forwarded mail
+  are checked (hash and age) and sent on to the original sender with an empty sender instead of
+  landing in the forwarding user's mailbox. Auto-replies use `rustmail-bounces@<domain>` as their
+  envelope sender.
+- **Bounces, complaints and a suppression list**: delivery status notifications (RFC 3464) and ARF
+  spam complaints (RFC 5965) are parsed; verified hard bounces and complaints add the address to the
+  organization's suppression list, which sending checks first (web app, API, MCP, drafts, forwards
+  and auto-replies). **Admin → Operations** shows the list and the latest reports and can remove
+  addresses.
+- **Relay retries for up to 5 days** (5 min up to every 4 h), and a non-delivery notice to the sender
+  when the relay rejects a recipient (the rest of the recipients are still delivered) or the 5 days
+  run out.
+- **Storage cleanup**: a periodic task deletes unreferenced files in `blobs/` after a grace period,
+  attachments uploaded but never sent, finished jobs and expired sessions; **Admin → Operations →
+  Free space now** runs it on demand. Tunable with `RUSTMAIL_CLEANUP*`, `RUSTMAIL_JOB_RETENTION_DAYS`,
+  `RUSTMAIL_UPLOAD_RETENTION_DAYS` and `RUSTMAIL_BLOB_GRACE_HOURS`.
+- **`/healthz`, `/readyz` and Prometheus `/metrics`** (with `RUSTMAIL_METRICS_TOKEN` or an
+  administrator's session). The Docker image's health check now uses `/healthz`.
+- **Scheduled encrypted backups to a local directory** (`RUSTMAIL_BACKUP_DIR`), as an alternative
+  to S3/R2.
+- The DNS check knows Resend's SPF include (`include:amazonses.com`).
 
 ## [0.1.0] — 2026-12-11
 

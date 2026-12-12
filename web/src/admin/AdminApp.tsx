@@ -22,7 +22,8 @@ import { KeyRound } from "lucide-react";
 import { usePageTitle } from "./common";
 import { useT, type AdminKey } from "./i18n";
 import { SendingPage, useServerRole } from "../sending/SendingAdmin";
-import { Server } from "lucide-react";
+import { Server, Activity } from "lucide-react";
+import { OperationsPage } from "./Operations";
 import { VaultAdminPage } from "../vault/AdminVault";
 
 // Dedicated sending server (RUSTMAIL_ROLE=relay): minimal admin.
@@ -37,6 +38,7 @@ const NAV: { to: string; end: boolean; name: AdminKey; icon: JSX.Element }[] = [
   { to: "/admin/sending", end: false, name: "nav.sending", icon: <Server size={18} /> },
   { to: "/admin/tls", end: false, name: "nav.tls", icon: <ShieldCheck size={18} /> },
   { to: "/admin/queue", end: false, name: "nav.queue", icon: <ListOrdered size={18} /> },
+  { to: "/admin/operations", end: false, name: "nav.operations", icon: <Activity size={18} /> },
   { to: "/admin/ai", end: false, name: "nav.ai", icon: <AiIcon size={18} /> },
   { to: "/admin/storage", end: false, name: "nav.storage", icon: <HardDrive size={18} /> },
   { to: "/admin/encryption", end: false, name: "nav.encryption", icon: <KeyRound size={18} /> },
@@ -78,6 +80,7 @@ export function AdminApp() {
             <Route path="email" element={<EmailSettingsPage />} />
             <Route path="tls" element={<MailTlsPage />} />
             <Route path="queue" element={<QueuePage />} />
+            <Route path="operations" element={<OperationsPage />} />
             <Route path="ai" element={<AiSettingsPage />} />
             <Route path="storage" element={<DriveAdminPage />} />
             <Route path="encryption" element={<EncryptionPage />} />

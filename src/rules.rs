@@ -465,7 +465,7 @@ pub async fn deliver(
         for target in targets {
             match forward_allowed(&ing.db, &user, &target).await {
                 Ok(true) => {
-                    if let Err(e) = forward_copy(ing, &user, raw, &head, &target).await {
+                    if let Err(e) = forward_copy(ing, &user, raw, &head, &target, &job.envelope_from).await {
                         warn!(error = %e, user = user.email, "could not forward");
                     }
                 }
@@ -532,6 +532,11 @@ pub async fn dispatch_raw(ing: &Ingestor, envelope_from: &str, raw: &[u8], rcpts
             }
         }
     }
+    // Forwards and auto-replies never go to suppressed addresses (they bounced or complained before).
+    for (a, reason) in crate::bounces::suppressed(&ing.db, &external).await? {
+        warn!(rcpt = a, reason, "recipient on the suppression list: skipped");
+        external.retain(|x| *x != a);
+    }
     if local.is_empty() && external.is_empty() {
         return Ok(());
     }
@@ -555,8 +560,10 @@ pub async fn dispatch_raw(ing: &Ingestor, envelope_from: &str, raw: &[u8], rcpts
     Ok(())
 }
 
-/// Forwards the original MIME (intact) with a trace header that breaks loops.
-async fn forward_copy(ing: &Ingestor, user: &User, raw: &[u8], head: &HeadInfo, target: &str) -> anyhow::Result<()> {
+/// Forwards the original MIME (intact) with a trace header that breaks loops. The envelope sender is
+/// the original one rewritten with SRS at the user's domain (see crate::srs): the destination checks SPF
+/// against our domain, and a bounce goes back to the original sender, not to the user's mailbox.
+async fn forward_copy(ing: &Ingestor, user: &User, raw: &[u8], head: &HeadInfo, target: &str, envelope_from: &str) -> anyhow::Result<()> {
     if head.forwarded_for.len() >= MAX_FORWARD_HOPS || head.forwarded_for.iter().any(|h| h.contains(target)) {
         warn!(user = user.email, target, "forwarding skipped: the message already went through here (possible loop)");
         return Ok(());
@@ -565,7 +572,9 @@ async fn forward_copy(ing: &Ingestor, user: &User, raw: &[u8], head: &HeadInfo, 
     let mut out =
         format!("{FORWARD_HEADER}: {} {}\r\n", util::header_safe(&user.email.to_lowercase()), util::header_safe(target)).into_bytes();
     out.extend_from_slice(raw);
-    dispatch_raw(ing, &user.email, &out, &[target.to_string()]).await?;
+    let our_domain = util::domain_of(&user.email).unwrap_or_else(|| "localhost".into());
+    let sender = crate::srs::forward_sender(&ing.db, envelope_from, &our_domain).await?;
+    dispatch_raw(ing, &sender, &out, &[target.to_string()]).await?;
     info!(user = user.email, target, "message forwarded");
     Ok(())
 }
@@ -727,7 +736,9 @@ async fn vacation_reply(
         p.message_id.as_deref(),
         &[("Auto-Submitted", "auto-replied"), ("X-Auto-Response-Suppress", "All")],
     )?;
-    dispatch_raw(ing, &user.email, &raw, std::slice::from_ref(&reply_to)).await?;
+    // Envelope sender: the domain's bounce address, so a bounce is recorded instead of landing in the mailbox.
+    let bounce = crate::srs::bounce_address(&util::domain_of(&user.email).unwrap_or_else(|| "localhost".into()));
+    dispatch_raw(ing, &bounce, &raw, std::slice::from_ref(&reply_to)).await?;
 
     // Copy in Sent, within the same conversation.
     if let Some(parsed) = crate::ingest::parse_mail(&raw) {

@@ -56,6 +56,9 @@ pub fn spf_include_for(relay_host: &str) -> Option<&'static str> {
         ("brevo.com", "include:spf.brevo.com"),
         ("sendinblue.com", "include:spf.brevo.com"),
         ("sendgrid.net", "include:sendgrid.net"),
+        // Resend sends through Amazon SES: the same include (its dashboard also asks for it on the
+        // `send.` bounce subdomain, together with an MX record).
+        ("resend.com", "include:amazonses.com"),
         // Zoho Mail (US data center; for other regions the Zoho dashboard shows yours).
         ("smtp.zoho.com", "include:zohomail.com"),
     ]
@@ -134,6 +137,11 @@ pub fn evaluate(domain: &str, hostname: &str, mode: InboundMode, relay_host: Opt
         "There's more than one SPF record: there must be only one. Merge them into a single record.".to_string()
     } else if relay_host.is_some() && relay_host.and_then(spf_include_for).is_none() {
         "Also add the include your sending provider tells you.".to_string()
+    } else if relay_host.is_some_and(|h| h.to_ascii_lowercase().ends_with("resend.com")) {
+        format!(
+            "Authorize your sending provider to send mail with this domain. Resend also needs \"v=spf1 include:amazonses.com ~all\" \
+             and the MX record from its dashboard on send.{domain}."
+        )
     } else {
         "Authorize your sending provider to send mail with this domain.".to_string()
     };
@@ -435,6 +443,19 @@ mod tests {
 
     fn by<'a>(r: &'a [DnsRecord], purpose: &str) -> &'a DnsRecord {
         r.iter().find(|x| x.purpose == purpose).unwrap()
+    }
+
+    #[test]
+    fn resend_include() {
+        assert_eq!(spf_include_for("smtp.resend.com"), Some("include:amazonses.com"));
+        let p = Published { mx: vec![], txt: vec!["v=spf1 include:amazonses.com ~all".into()], dmarc: vec![], host_ips: vec![] };
+        let r = evaluate("empresa.com", "mx.empresa.com", InboundMode::Smtp, Some("smtp.resend.com"), &p);
+        assert_eq!(by(&r, "spf").status, Status::Ok);
+        assert!(by(&r, "spf").note.as_deref().unwrap().contains("send.empresa.com"));
+        let missing = Published { txt: vec!["v=spf1 mx ~all".into()], ..p };
+        let r = evaluate("empresa.com", "mx.empresa.com", InboundMode::Smtp, Some("smtp.resend.com"), &missing);
+        assert_eq!(by(&r, "spf").status, Status::Mismatch);
+        assert!(by(&r, "spf").value.contains("include:amazonses.com"));
     }
 
     #[test]

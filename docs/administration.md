@@ -19,6 +19,7 @@ order: 1
 | **Aliases and lists** | Addresses that deliver mail to one or more users. | [Domains and DNS](domains-and-dns.md#aliases-and-lists) |
 | **Sending and receiving** | Sending server (SMTP relay) and test; receiving mode and Cloudflare secret; ICE servers for meetings; server details (read-only). | [Sending](sending-mail.md), [Receiving](receiving-mail.md), [Meetings](meetings.md#setting-up-turn) |
 | **Queue** | Outgoing mail and background jobs that haven't finished, with their error and a button to retry failed ones. | [Sending mail](sending-mail.md#queue-and-retries) |
+| **Operations** | The suppression list (search, remove an address), the latest bounces and complaints received, freeing space (last cleanup runs and **Free space now**) and the monitoring addresses. | [Bounces and suppression](sending-mail.md#bounces-complaints-and-the-suppression-list), [Disk space](backups-and-upgrades.md#disk-space), [Health checks](#health-checks-and-metrics) |
 
 ## Roles
 
@@ -100,3 +101,40 @@ Sessions last 30 days. After 10 failed sign-in attempts for the same address wit
 | [`rustmail-cli` CLI](cli.md) | Domains, DNS, users, aliases, relay and queue with an `admin`-scoped key. |
 | [API](api-http.md) | All of `/api/admin/*`. |
 | [MCP](mcp.md) | Query and create users, domains and aliases; view the queue. It doesn't delete anything or change the sending server. |
+
+## Health checks and metrics
+
+Three addresses outside `/api`, answered under any host name (`RUSTMAIL_TRUSTED_HOSTS` doesn't apply to them) and never cached:
+
+| Path | Answers | Use |
+| --- | --- | --- |
+| `GET /healthz` | `200 ok` while the process answers HTTP. Doesn't touch the database. | Liveness: the Docker `HEALTHCHECK` uses it. |
+| `GET /readyz` | `200 ready` if the database answers within 3 seconds; `503` otherwise. | Readiness: a load balancer or an orchestrator. |
+| `GET /metrics` | Prometheus text format. `401` without `Authorization: Bearer <RUSTMAIL_METRICS_TOKEN>` or an administrator's session. | Monitoring. |
+
+Metrics:
+
+| Metric | Type | Meaning |
+| --- | --- | --- |
+| `rustmail_uptime_seconds` | gauge | Seconds since the process started. |
+| `rustmail_jobs{kind,status}` | gauge | Jobs in the work queue. A growing `outbound`/`queued` means the relay is failing; `dead` ones need attention. |
+| `rustmail_direct_queue{status}` | gauge | Rows of the direct delivery queue. |
+| `rustmail_messages_received_total{via="smtp"\|"http"}` | counter | Messages accepted from the Internet (SMTP or the Cloudflare Worker). |
+| `rustmail_messages_sent_total{via="relay"\|"direct"}` | counter | Recipients handed to the relay or accepted by the destination server. |
+| `rustmail_delivery_failures_total{via,kind="temporary"\|"permanent"}` | counter | Failed delivery attempts. |
+| `rustmail_sessions_active` | gauge | Web sessions that haven't expired. |
+| `rustmail_suppressions` | gauge | Addresses on the suppression list. |
+| `rustmail_storage_freed_bytes` | gauge | Bytes freed by the cleanup runs kept. |
+| `rustmail_db_pool_connections{state}`, `rustmail_db_pool_max_connections` | gauge | Database connection pool. |
+
+Counters start at zero when the process starts (Prometheus handles the reset). Example scrape configuration:
+
+```yaml
+scrape_configs:
+  - job_name: rustmail
+    scheme: https
+    authorization:
+      credentials: "<RUSTMAIL_METRICS_TOKEN>"
+    static_configs:
+      - targets: ["mail.example.com"]
+```

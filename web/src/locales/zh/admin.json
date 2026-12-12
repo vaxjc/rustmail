@@ -7,6 +7,7 @@
   "nav.sending": "发送方式",
   "nav.tls": "加密",
   "nav.queue": "队列",
+  "nav.operations": "运维",
   "nav.ai": "AI",
   "nav.storage": "存储",
   "nav.encryption": "静态加密",
