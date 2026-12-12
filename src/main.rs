@@ -121,6 +121,9 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     tasks.spawn(rustmail::drive::Drive::new(pool.clone(), blobs.clone()).run_sweeper(stop_rx.clone()));
     // Mail: expires protected messages and copies past their date (leaving the tombstone) and deletes orphaned ciphertexts.
     tasks.spawn(rustmail::protected::run_sweeper(ingestor.clone(), stop_rx.clone()));
+    // Calendar: reminders (in the app and by email) and subscriptions to calendars elsewhere.
+    tasks.spawn(rustmail::reminders::run_worker(ingestor.clone(), queue.clone(), stop_rx.clone()));
+    tasks.spawn(rustmail::cal_sync::run_refresher(pool.clone(), ingestor.events.clone(), stop_rx.clone()));
     // Privacy: deletes IPs older than the "IP retention" period (every hour).
     tasks.spawn(rustmail::privacy::retention::run_cleaner(pool.clone(), stop_rx.clone()));
     let listener = TcpListener::bind(cfg.smtp_addr).await?;

@@ -590,7 +590,20 @@ pub fn router(state: AppState) -> Router {
         .route("/calendar/events", get(calendar::list).post(calendar::create))
         .route("/calendar/events/{id}", patch(calendar::update).delete(calendar::remove))
         .route("/calendar/events/{id}/rsvp", post(calendar::rsvp))
+        .route("/calendar/events/{id}/reminders", put(calendar::put_reminders))
         .route("/calendar/freebusy", get(calendar::freebusy))
+        // Calendar, part 2 (see crate::calendars, crate::cal_sync and crate::reminders).
+        .route("/calendar/calendars", get(calendar::calendars).post(calendar::create_calendar))
+        .route("/calendar/calendars/{id}", patch(calendar::update_calendar).delete(calendar::delete_calendar))
+        .route("/calendar/calendars/{id}/shares", put(calendar::put_shares))
+        .route("/calendar/calendars/{id}/refresh", post(calendar::refresh_calendar))
+        .route("/calendar/subscriptions", post(calendar::subscribe))
+        .route("/calendar/import", post(calendar::import).layer(DefaultBodyLimit::max(crate::cal_sync::MAX_ICS_BYTES * 2 + 64 * 1024)))
+        .route("/calendar/settings", get(calendar::settings).put(calendar::put_settings))
+        .route("/calendar/feed", post(calendar::rotate_feed).delete(calendar::delete_feed))
+        .route("/calendar/reminders/recent", get(calendar::recent_reminders))
+        .route("/admin/calendar/resources", post(calendar::create_resource))
+        .route("/admin/calendar/resources/{id}", patch(calendar::update_resource).delete(calendar::delete_resource))
         .route("/calendar/booking-pages", get(calendar::pages).post(calendar::create_page))
         .route("/calendar/booking-pages/{id}", patch(calendar::update_page).delete(calendar::delete_page))
         // Tasks (see tasks.rs): lists, tasks, move/reorder, complete and delete completed.
@@ -698,11 +711,14 @@ pub fn router(state: AppState) -> Router {
     let wkd_state = state.clone();
     // Security headers and security.txt for the whole server (see privacy.rs).
     let (privacy_cfg, privacy_db) = (state.cfg.clone(), state.db.clone());
+    // The private calendar feed, at the address other calendar apps subscribe to.
+    let ical = Router::new().route("/ical/{file}", get(calendar::ical_feed)).with_state(state.clone());
     let mcp = Router::new().route("/mcp", post(mcp::handle).get(mcp::not_allowed).delete(mcp::not_allowed)).with_state(state);
     privacy::wrap(
         Router::new()
             .nest("/api", api)
             .merge(mcp)
+            .merge(ical)
             .merge(well_known)
             .merge(crate::vault::wkd::routes().with_state(wkd_state))
             .fallback_service(spa),

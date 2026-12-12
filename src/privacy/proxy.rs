@@ -290,6 +290,30 @@ fn client(allow: &AllowList) -> reqwest::Client {
         .clone()
 }
 
+/// An HTTP client with the same protections for other features that fetch a URL a user gave
+/// (calendar subscriptions): its resolver refuses forbidden addresses and it never follows redirects
+/// by itself (check each hop with [`check_url`]).
+pub fn guarded_client(allow: &AllowList, user_agent: &str) -> reqwest::Client {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::builder()
+        .user_agent(user_agent)
+        .redirect(reqwest::redirect::Policy::none())
+        .referer(false)
+        .no_proxy()
+        .connect_timeout(Duration::from_secs(5))
+        .read_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(30))
+        .dns_resolver(Arc::new(GuardedResolver { allow: allow.clone() }))
+        .build()
+        .expect("guarded HTTP client")
+}
+
+/// Whether a request failed because its destination isn't allowed.
+pub fn forbidden_destination(e: &reqwest::Error) -> bool {
+    is_forbidden(e)
+}
+
 #[derive(Debug, Clone)]
 pub struct Fetched {
     pub content_type: String,

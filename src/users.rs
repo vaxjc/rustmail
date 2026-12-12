@@ -55,6 +55,8 @@ pub async fn create_user(db: &Db, email: &str, name: &str, password: &str) -> an
         .bind(is_admin)
         .execute(db)
         .await?;
+    // Their default calendar, where new events go.
+    crate::calendars::default_calendar(db, &id).await?;
     Ok(User { id, email, name: name.to_string(), is_admin, mailbox_id })
 }
 
