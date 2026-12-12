@@ -15,7 +15,7 @@ RustMail is installed on a Linux server you control. This page summarizes the re
 | --- | --- |
 | Domain | One you own and whose DNS you can edit, for example `example.com`. |
 | Server | Linux with persistent storage (VPS, a machine at home or in the office…). 1 vCPU and 1 GiB of RAM are enough: the installer downloads a prebuilt image. Only **building** the image yourself needs about 2 GiB (the installer adds temporary swap on smaller servers) and 5 GiB of free disk. The installer targets Ubuntu 22.04+ and Debian 12+. |
-| Database | PostgreSQL 16 or later (18 recommended) with ICU support and the `unaccent` extension. Docker Compose (options 1 and 2) runs it for you; for option 3 you install it yourself. See [Database requirements](configuration.md#database-requirements). |
+| Database | PostgreSQL 16 or later (19 recommended) with ICU support and the `unaccent` extension. Docker Compose (options 1 and 2) runs it for you; for option 3 you install it yourself. See [Database requirements](configuration.md#database-requirements). |
 | Ports | 80 and 443 (web and certificates). Inbound 25 if you receive by direct SMTP. 3478 and 49160-49200/udp if you host TURN. |
 | Sending to the Internet | Two options: **direct delivery** from your server (RustMail signs with DKIM and delivers to the destination servers; requires outbound port 25 open, reverse DNS (PTR) and warming up the IP, see [Direct delivery](sending-mail.md#direct-delivery-from-your-server)) or an account with an SMTP provider (Cloudflare Email Service, Amazon SES, Resend, Postmark, Mailgun, Brevo, SendGrid…), which is easier to start with. **Receiving** needs neither, and neither does mail between users of the same server. See [Do I need a sending provider?](sending-mail.md#do-i-need-a-sending-provider). |
 | HTTPS | Required in production: browsers only allow camera and microphone access on secure pages. The standard installation handles it with Caddy. |
@@ -137,7 +137,7 @@ What starts:
 
 | Service | Ports | Notes |
 | --- | --- | --- |
-| `postgres` | None (only reachable inside the Compose network) | PostgreSQL 18, initialised with UTF-8. Data in the `rustmail_postgres-data` volume. RustMail waits for its healthcheck before starting and builds `RUSTMAIL_DATABASE_URL` from `POSTGRES_PASSWORD`. |
+| `postgres` | None (only reachable inside the Compose network) | PostgreSQL 19, initialised with UTF-8. Data in the `rustmail_postgres-data` volume. RustMail waits for its healthcheck before starting and builds `RUSTMAIL_DATABASE_URL` from `POSTGRES_PASSWORD`. |
 | `rustmail` | Host port 25 → container port 2525 (SMTP). The web app (8080) is **not** published. | Blobs (original messages, attachments, Drive files) in the `rustmail_rustmail-data` volume (`/data`); master key in `rustmail_rustmail-keys` (`/keys`). Runs as an unprivileged user (UID 10001). |
 | `caddy` | 80, 443 and 443/udp | Obtains and renews the certificate for `RUSTMAIL_DOMAIN` and forwards everything to RustMail, WebSockets included. Certificates in the `rustmail_caddy-data` volume: don't delete it. |
 | `coturn` | Host network (3478, 49160-49200/udp) | Only with the `turn` profile: `docker compose --profile turn up -d`. |
@@ -164,11 +164,11 @@ In this mode you can comment out the `"25:2525"` line in `deploy/docker-compose.
 
 ## Option 3: binary with systemd (without Docker)
 
-You need Rust 1.94+ and Node.js 20+ to build.
+You need Rust 1.100+ and Node.js 24+ to build.
 
 ### PostgreSQL
 
-Install PostgreSQL 16 or later (18 recommended) on the same machine or one reachable from it. On Debian and Ubuntu, the distribution packages (`postgresql`) or the PostgreSQL project's apt repository (`postgresql-18`) include ICU and the `unaccent` extension. Then create the role and the database once:
+Install PostgreSQL 16 or later (19 recommended) on the same machine or one reachable from it. On Debian and Ubuntu, the distribution packages (`postgresql`) or the PostgreSQL project's apt repository (`postgresql-19`) include ICU and the `unaccent` extension. Then create the role and the database once:
 
 ```sh
 sudo -u postgres createuser -P rustmail          # prompts for the password

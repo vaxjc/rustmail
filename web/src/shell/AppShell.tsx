@@ -117,7 +117,7 @@ export function AppShell({
       </header>
       {sidebar && mobile && drawer && <div className="drawer-backdrop" onClick={() => setDrawer(false)} aria-hidden="true" />}
       {sidebar && (
-        <nav className="sidebar" aria-label={t("shell.navigation")} aria-hidden={mobile && !drawer ? true : undefined} {...(mobile && !drawer ? { inert: "" } : {})}>
+        <nav className="sidebar" aria-label={t("shell.navigation")} aria-hidden={mobile && !drawer ? true : undefined} inert={mobile && !drawer ? true : undefined}>
           {sidebar}
           {mobile && apps.length > 0 && (
             <div className="drawer-apps" aria-label={t("shell.apps")}>

@@ -915,7 +915,7 @@ impl Api {
             None => Body::empty(),
         };
         let req = req.body(body).map_err(|e| ToolError(e.to_string()))?;
-        let res = self.router.clone().oneshot(req).await.map_err(|e| ToolError(e.to_string()))?;
+        let Ok(res) = self.router.clone().oneshot(req).await;
         let status = res.status();
         let bytes = to_bytes(res.into_body(), MAX_RESPONSE_BYTES).await.map_err(|e| ToolError(e.to_string()))?;
         let v: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);

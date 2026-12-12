@@ -1,6 +1,6 @@
 // RustMail Tasks (/tasks): lists, views (All, Starred, Today, Next 7 days), quick add,
 // drag to reorder, detail (side panel on desktop, bottom sheet on mobile) and keyboard shortcuts.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CalendarRange, EllipsisVertical, Keyboard, ListTodo, Pencil, Plus, Star, Sun, Trash2 } from "lucide-react";
 import { AppShell } from "../shell/AppShell";

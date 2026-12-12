@@ -14,11 +14,11 @@
 name: rustmail
 
 services:
-  # PostgreSQL 18: RustMail's only database. Data in the `postgres-data` volume (back it up with
+  # PostgreSQL 19: RustMail's only database. Data in the `postgres-data` volume (back it up with
   # `docker compose exec postgres pg_dump -U rustmail -Fc rustmail > rustmail.pgdump` or with
   # `rustmail backup create`, see docs/DEPLOY.md). Not published outside the Compose network.
   postgres:
-    image: postgres:18
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: rustmail
@@ -27,7 +27,7 @@ services:
       # UTF-8 with a real locale so that lower() and full-text search fold non-ASCII letters.
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
     volumes:
-      # postgres:18 keeps its data under /var/lib/postgresql/<major>/; mount the parent directory.
+      # postgres:18+ keeps its data under /var/lib/postgresql/<major>/; mount the parent directory.
       - postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rustmail -d rustmail"]

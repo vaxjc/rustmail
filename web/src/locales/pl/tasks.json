@@ -179,5 +179,6 @@
   "dialog.task": "Zadanie",
   "reminder.title": "Zadanie: {title}",
   "reminder.body": "Termin teraz ({time})",
-  "reminder.toast": "Termin teraz: {title}"
+  "reminder.toast": "Termin teraz: {title}",
+  "list.defaultName": "Moje zadania"
 }

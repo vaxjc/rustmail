@@ -98,7 +98,7 @@ async fn lists_tasks_ordering_and_repeat() {
     let v = ok(&ana, "GET", format!("{b}/tasks/lists"), None).await;
     let lists = v["lists"].as_array().unwrap();
     assert_eq!(lists.len(), 1);
-    assert_eq!(lists[0]["name"], "Mis tareas");
+    assert_eq!(lists[0]["name"], "My tasks");
     assert_eq!(lists[0]["is_default"], true);
     let def = lists[0]["id"].as_str().unwrap().to_string();
     assert_eq!(call(&ana, "DELETE", format!("{b}/tasks/lists/{def}"), None).await.0, 400);

@@ -245,7 +245,7 @@ If you'd rather not give RustMail a token, these are the same steps done by hand
 1. **Expose RustMail over HTTPS**: with a public IP behind Cloudflare's proxy (SSL/TLS set to **Full (strict)**) or with **Cloudflare Tunnel** if you don't have a public IP. See [Installation](installation.md#with-cloudflare).
 2. **Turn on Email Routing** for the domain (*Email → Email Routing*). Cloudflare adds its MX records and the SPF `include:_spf.mx.cloudflare.net`. If you already had another SPF record, merge them into one.
 3. **In RustMail**, **Admin → Sending and receiving → Receiving**: choose **Cloudflare Email Routing** and save. Under **Details for the Cloudflare Worker** you'll see the **Inbound URL** (`https://mail.example.com/api/inbound`) and the **Shared secret**.
-4. **Deploy the Worker** (you need Node.js 20+):
+4. **Deploy the Worker** (you need Node.js 22.19 or later):
 
 ```sh
 cd deploy/cloudflare

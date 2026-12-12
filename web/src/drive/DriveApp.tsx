@@ -639,7 +639,6 @@ export function DriveApp() {
         ref={folderInput}
         type="file"
         hidden
-        // @ts-expect-error: non-standard attribute for picking folders.
         webkitdirectory=""
         onChange={(e) => {
           uploads.add(filesFromInput(e.target.files), target.id);

@@ -83,7 +83,7 @@ pub async fn secret(db: &Db) -> anyhow::Result<String> {
 }
 
 fn mac(secret: &str, mailbox_id: &str, url: &str) -> Hmac<Sha256> {
-    let mut m = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any length");
+    let mut m = <Hmac<Sha256> as hmac::KeyInit>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any length");
     m.update(mailbox_id.as_bytes());
     m.update(b"\n");
     m.update(url.as_bytes());

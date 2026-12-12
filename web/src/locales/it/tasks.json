@@ -168,5 +168,6 @@
   "dialog.task": "Attività",
   "reminder.title": "Attività: {title}",
   "reminder.body": "In scadenza ora ({time})",
-  "reminder.toast": "In scadenza ora: {title}"
+  "reminder.toast": "In scadenza ora: {title}",
+  "list.defaultName": "Le mie attività"
 }

@@ -13,9 +13,9 @@ This page is for people who want to change RustMail: how to run it locally with 
 
 | Tool | Version |
 | --- | --- |
-| Rust | 2024 edition (1.85 or later; the image uses 1.94). |
+| Rust | 2024 edition (1.85 or later; the image uses 1.100). |
 | Node.js | 20 or later, with npm. |
-| PostgreSQL | 16 or later (18 recommended), with ICU and the `unaccent` extension. The easiest option is Docker (below). |
+| PostgreSQL | 16 or later (19 recommended), with ICU and the `unaccent` extension. The easiest option is Docker (below). |
 | `pg_dump` / `pg_restore` | Only for the backup tests; same major version as the server or newer. |
 | `psql` | Optional, to inspect the database. |
 | swaks or nc | Optional, to send test mail. |
@@ -31,7 +31,7 @@ docker run -d --name rustmail-pg \
   -p 127.0.0.1:55432:5432 \
   -e POSTGRES_USER=rustmail -e POSTGRES_DB=rustmail_dev \
   -e POSTGRES_HOST_AUTH_METHOD=trust \
-  postgres:18
+  postgres:19
 ```
 
 This accepts connections without a password, so it only listens on `127.0.0.1`; use it for development only. The `rustmail` role it creates is a superuser, so it can also create the throwaway databases the tests need (see [Tests](#tests)).
@@ -139,7 +139,7 @@ The tests need a PostgreSQL server. Each test creates its own throwaway database
 RUSTMAIL_TEST_DATABASE_URL=postgres://rustmail:PASSWORD@127.0.0.1:5432/postgres cargo test
 ```
 
-The backup tests call `pg_dump` and `pg_restore`, which must be at least as new as the server. If the right version isn't first in `PATH`, set `RUSTMAIL_PG_BIN_DIR` to its directory (CI uses `RUSTMAIL_PG_BIN_DIR=/usr/lib/postgresql/18/bin`).
+The backup tests call `pg_dump` and `pg_restore`, which must be at least as new as the server. If the right version isn't first in `PATH`, set `RUSTMAIL_PG_BIN_DIR` to its directory (CI uses `RUSTMAIL_PG_BIN_DIR=/usr/lib/postgresql/19/bin`).
 
 The end-to-end tests start the real server on a free port with a test database and don't need network access (SPF/DKIM verification is replaced by a test stub). Unit tests live next to the code, in `#[cfg(test)]` modules.
 
@@ -153,7 +153,7 @@ cargo build --release                       # target/release/rustmail and target
 docker build -t rustmail .                  # image: builds Rust and the web app in stages
 ```
 
-The final image is `debian:bookworm-slim` with `rustmail`, `web/dist`, `tini`, `curl` and the PostgreSQL 18 client (`pg_dump`/`pg_restore`, used by backups), running as the `rustmail` user (UID 10001).
+The final image is `debian:trixie-slim` with `rustmail`, `web/dist`, `tini`, `curl` and the PostgreSQL 19 client (`pg_dump`/`pg_restore`, used by backups), running as the `rustmail` user (UID 10001).
 
 ## Changing the API
 

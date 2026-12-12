@@ -157,5 +157,6 @@
   "dialog.task": "Aufgabe",
   "reminder.title": "Aufgabe: {title}",
   "reminder.body": "Jetzt fällig ({time})",
-  "reminder.toast": "Jetzt fällig: {title}"
+  "reminder.toast": "Jetzt fällig: {title}",
+  "list.defaultName": "Meine Aufgaben"
 }

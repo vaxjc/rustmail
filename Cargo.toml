@@ -5,7 +5,6 @@ edition = "2024"
 description = "Suite autoalojada de correo, calendario, reuniones, tareas y documentos"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/vaxjc/rustmail"
-homepage = "https://github.com/vaxjc/rustmail"
 readme = "README.md"
 default-run = "rustmail"
 
@@ -28,14 +27,14 @@ ammonia = "4.2.6"
 anyhow = "1.0.105"
 argon2 = "0.6.0"
 async-trait = "0.1.92"
-base64 = "0.22.1"
+base64 = "0.23.1"
 axum = { version = "0.8.9", features = ["ws", "macros", "multipart"] }
 axum-extra = { version = "0.12.6", features = ["cookie"] }
 chrono = { version = "0.4.46", features = ["serde"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 futures-util = "0.3.34"
 hex = "0.4.3"
-hmac = "0.12"
+hmac = "0.13"
 lettre = { version = "0.11.26", default-features = false, features = ["tokio1", "tokio1-rustls", "ring", "rustls-native-certs", "smtp-transport", "builder"] }
 # `generate`: RSA/Ed25519 DKIM keys for direct delivery (see src/direct_send/dkim.rs).
 mail-auth = { version = "0.7", features = ["generate"] }
@@ -45,15 +44,15 @@ rand = "0.10.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "multipart", "stream", "rustls-no-provider"] }
 rpassword = "7.5.5"
 qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
-rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-sha1 = "0.10"
-sha2 = "0.10"
+sha1 = "0.11"
+sha2 = "0.11"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "macros", "chrono", "tls-rustls-ring-native-roots"] }
 thiserror = "2.0.21"
 time = "0.3"
-tokio = { version = "1.54.1", features = ["full"] }
+tokio = { version = "1.54.2", features = ["full"] }
 tower = { version = "0.5.3", features = ["util"] }
 tower-http = { version = "0.7.1", features = ["fs", "trace"] }
 tracing = "0.1.44"
@@ -68,12 +67,13 @@ rcgen = { version = "0.14", default-features = false, features = ["ring", "pem",
 x509-parser = "0.18"
 flate2 = "1"
 # Encryption at rest (see src/crypto/): segmented XChaCha20-Poly1305 STREAM and zeroizing keys in memory.
-chacha20poly1305 = { version = "0.10", features = ["stream"] }
+chacha20poly1305 = "0.11"
+aead-stream = "0.6"
 zeroize = "1"
 # System roots to validate the destination MX certificate under MTA-STS "enforce" (src/direct_send/client.rs).
 rustls-native-certs = "0.8"
 # Real-time documents, spreadsheets and presentations (see src/office/): Yjs CRDT in Rust (MIT).
-yrs = "0.26"
+yrs = "0.28"
 # Vault and PGP (see src/vault/): encrypt on arrival with the user's OpenPGP public key and validate
 # keys (rPGP, MIT/Apache-2.0). rPGP uses the `rand` 0.8 generators.
 pgp = { version = "0.22", default-features = false }
@@ -86,5 +86,5 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "cookies"] }
 tempfile = "3.27.0"
 # Software authenticator for the passkey tests (tests/security.rs).
-p256 = { version = "0.13", features = ["ecdsa"] }
+p256 = { version = "0.14", features = ["ecdsa"] }
 tokio-tungstenite = "0.30.0"

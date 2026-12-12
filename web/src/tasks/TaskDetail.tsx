@@ -18,7 +18,7 @@ const FREQS = [
 ] as const satisfies readonly (readonly [RepeatFreq, string])[];
 
 /** Textarea that grows with the content. */
-function useAutosize(ref: RefObject<HTMLTextAreaElement>, value: string) {
+function useAutosize(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

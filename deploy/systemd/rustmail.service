@@ -5,7 +5,7 @@
 #   /opt/rustmail/web/dist/           web interface (npm run build)
 #   /etc/rustmail/rustmail.env        RUSTMAIL_* variables (mode 640, root:rustmail)
 #   /var/lib/rustmail/                data: attachments and mail blobs (created by systemd)
-#   PostgreSQL 18 on this machine (or reachable from it): create the role and the database once,
+#   PostgreSQL 19 on this machine (or reachable from it): create the role and the database once,
 #     sudo -u postgres createuser -P rustmail && sudo -u postgres createdb -O rustmail rustmail
 #   and put RUSTMAIL_DATABASE_URL=postgres://rustmail:PASSWORD@127.0.0.1:5432/rustmail in rustmail.env.
 #   Backups: `rustmail backup create` (encrypted, needs pg_dump) or pg_dump directly.

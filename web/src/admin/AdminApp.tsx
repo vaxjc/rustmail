@@ -1,6 +1,7 @@
 import { AiIcon } from "../lib/AiIcon";
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { Globe, LayoutDashboard, ListOrdered, Lock, Send, Users, AtSign } from "lucide-react";
+import type { JSX } from "react";
 
 import { useAuth } from "../lib/auth";
 import { AppShell } from "../shell/AppShell";

@@ -127,7 +127,7 @@ fn model_written_by_the_server_matches_the_web_schema() {
     let Some(Out::Any(Any::String(r1))) = rows.get(&txn, 1) else { panic!() };
     let Some(Out::Any(Any::String(c1))) = cols.get(&txn, 1) else { panic!() };
     let Some(Out::YMap(cells)) = s.get(&txn, "cells") else { panic!() };
-    assert!(matches!(cells.get(&txn, &format!("{r1}:{c1}")), Some(Out::Any(Any::Number(n))) if n == 120.0));
+    assert!(matches!(cells.get(&txn, &format!("{r1}:{c1}")), Some(Out::Any(Any::Number(n))) if n == 120.0.into()));
     assert!(matches!(settings.get(&txn, "decimal"), Some(Out::Any(Any::String(d))) if &*d == ","));
 }
 

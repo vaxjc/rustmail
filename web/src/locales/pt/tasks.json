@@ -168,5 +168,6 @@
   "dialog.task": "Tarefa",
   "reminder.title": "Tarefa: {title}",
   "reminder.body": "Vence agora ({time})",
-  "reminder.toast": "Vence agora: {title}"
+  "reminder.toast": "Vence agora: {title}",
+  "list.defaultName": "Minhas tarefas"
 }

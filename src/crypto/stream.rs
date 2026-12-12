@@ -20,14 +20,11 @@
 //! Reading a range only decrypts the segments that cover it.
 
 use crate::blob::ByteStream;
+use aead_stream::{NewStream, StreamBE32, StreamPrimitive};
 use axum::body::Bytes;
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
-    aead::{
-        Aead, KeyInit, Payload,
-        generic_array::GenericArray,
-        stream::{NewStream, StreamBE32, StreamPrimitive},
-    },
+    aead::{Aead, KeyInit, Payload},
 };
 use futures_util::StreamExt;
 use hmac::{Hmac, Mac};
@@ -121,7 +118,7 @@ impl Header {
         hex::decode_to_slice(dek_id_hex, &mut dek_id).map_err(|_| anyhow::anyhow!("invalid data key id"))?;
         let wrap_nonce: [u8; 24] = rand::random();
         let ct = XChaCha20Poly1305::new(dek.into())
-            .encrypt(XNonce::from_slice(&wrap_nonce), Payload { msg: key, aad: &Self::wrap_aad(&dek_id) })
+            .encrypt(&XNonce::from(wrap_nonce), Payload { msg: key, aad: &Self::wrap_aad(&dek_id) })
             .map_err(|_| anyhow::anyhow!("could not wrap the blob key"))?;
         let mut wrapped_key = [0u8; 48];
         wrapped_key.copy_from_slice(&ct);
@@ -130,7 +127,7 @@ impl Header {
 
     fn blob_key(&self, dek: &[u8; 32]) -> anyhow::Result<Zeroizing<[u8; 32]>> {
         let k = XChaCha20Poly1305::new(dek.into())
-            .decrypt(XNonce::from_slice(&self.wrap_nonce), Payload { msg: &self.wrapped_key, aad: &Self::wrap_aad(&self.dek_id) })
+            .decrypt(&XNonce::from(self.wrap_nonce), Payload { msg: &self.wrapped_key, aad: &Self::wrap_aad(&self.dek_id) })
             .map_err(|_| anyhow::anyhow!("could not open the blob key: wrong key or tampered header"))?;
         let mut out = Zeroizing::new([0u8; 32]);
         out.copy_from_slice(&k);
@@ -156,7 +153,7 @@ pub struct SegCipher {
 
 impl SegCipher {
     pub fn new(key: &[u8; 32], prefix: &[u8; 19]) -> Self {
-        Self { s: StreamBE32::from_aead(XChaCha20Poly1305::new(key.into()), GenericArray::from_slice(prefix)) }
+        Self { s: StreamBE32::from_aead(XChaCha20Poly1305::new(key.into()), &(*prefix).into()) }
     }
 
     pub fn seal(&self, idx: u64, last: bool, data: &mut Vec<u8>) -> anyhow::Result<()> {
@@ -222,7 +219,7 @@ pub fn decrypt_body(c: &SegCipher, body: &[u8]) -> anyhow::Result<Vec<u8>> {
 
 /// HMAC-SHA256 of the plaintext with the deduplication key.
 pub fn hmac(key: &[u8; 32]) -> Hmac<Sha256> {
-    <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC accepts any key")
+    <Hmac<Sha256> as KeyInit>::new_from_slice(key).expect("HMAC accepts any key")
 }
 
 /// What's known about the plaintext once a stream has been encrypted.
@@ -531,5 +528,30 @@ mod tests {
         let mut bad = Vec::new();
         assert!(SegReader::new(&ct[..CSEG], SegCipher::new(&key, &prefix)).read_to_end(&mut bad).is_err());
         drop(c);
+    }
+}
+
+#[cfg(test)]
+mod format_vectors {
+    use super::*;
+
+    /// Data encrypted by earlier versions must stay readable: these ciphertexts were produced by
+    /// RustMail 0.1.0 and pin the segment (STREAM) and key-wrapping formats byte for byte.
+    #[test]
+    fn ciphertext_format_is_stable() {
+        let c = SegCipher::new(&[7u8; 32], &[9u8; 19]);
+        let mut a = b"segment zero".to_vec();
+        c.seal(0, false, &mut a).unwrap();
+        assert_eq!(hex::encode(&a), "a5798c0ee0d5410105bb1867e42e45291536c0e7db7a56f87258fda0");
+        let mut b = b"end".to_vec();
+        c.seal(1, true, &mut b).unwrap();
+        assert_eq!(hex::encode(&b), "973b403764ebf92f7ec89bc9d932ef4bb8d83d");
+        c.open(0, false, &mut a).unwrap();
+        assert_eq!(a, b"segment zero");
+
+        let k = XChaCha20Poly1305::new((&[5u8; 32]).into())
+            .encrypt(&XNonce::from([3u8; 24]), Payload { msg: b"wrapped", aad: b"aad" })
+            .unwrap();
+        assert_eq!(hex::encode(k), "ab400a03e013fd8afb7e5967538a9f3f25f97ed8d7d79c");
     }
 }

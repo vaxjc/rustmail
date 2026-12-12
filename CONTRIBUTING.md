@@ -15,7 +15,7 @@ Contributions are welcome in English or Spanish.
 
 ## Development setup
 
-Requirements: stable Rust (2024 edition), Node.js 20+ with `npm`, and PostgreSQL 16+ (18
+Requirements: stable Rust (2024 edition), Node.js 24+ with `npm`, and PostgreSQL 16+ (19
 recommended) with the `unaccent` extension available (it ships with the official `postgres` images
 and the `postgresql-contrib` packages).
 
@@ -25,7 +25,7 @@ and the `postgresql-contrib` packages).
 ```sh
 docker run -d --name rustmail-pg -p 55432:5432 \
   -e POSTGRES_USER=rustmail -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=rustmail_dev \
-  postgres:18
+  postgres:19
 ```
 
 (`trust` authentication is for a local development container only.) Then:
@@ -54,7 +54,7 @@ cargo test --no-fail-fast
 cd web && npx tsc --noEmit && npx vitest run && npm run build
 ```
 
-GitHub CI runs the same checks, against a `postgres:18` service, on every pull request.
+GitHub CI runs the same checks, against a `postgres:19` service, on every pull request.
 
 ## Guidelines
 

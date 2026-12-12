@@ -7,14 +7,14 @@
 #     -e RUSTMAIL_DATABASE_URL=postgres://rustmail:PASSWORD@db-host:5432/rustmail \
 #     -e RUSTMAIL_BASE_URL=https://mail.example.com rustmail
 #
-# Needs a PostgreSQL server (18 recommended): point RUSTMAIL_DATABASE_URL at it.
+# Needs a PostgreSQL server (19 recommended): point RUSTMAIL_DATABASE_URL at it.
 #
 # For production use deploy/docker-compose.yml (includes HTTPS with Caddy). Guide: docs/DEPLOY.md
 
 ############################
 # 1) Web interface (Vite/React) → web/dist
 ############################
-FROM node:20-bookworm-slim AS web
+FROM node:26-trixie-slim AS web
 WORKDIR /src/web
 # Manifests first: the `npm ci` layer is reused as long as the dependencies don't change.
 COPY web/package.json web/package-lock.json ./
@@ -25,7 +25,7 @@ RUN npm run build
 ############################
 # 2) Rust binary in release mode
 ############################
-FROM rust:1.94-bookworm AS build
+FROM rust:1.100-trixie AS build
 WORKDIR /src
 
 # Dependency cache: build a dummy project with the same Cargo.toml/Cargo.lock.
@@ -49,7 +49,7 @@ RUN touch src/main.rs src/lib.rs \
 ############################
 # 3) Minimal final image
 ############################
-FROM debian:bookworm-slim AS runtime
+FROM debian:trixie-slim AS runtime
 # Links the published image (ghcr.io/vaxjc/rustmail) to the repository.
 LABEL org.opencontainers.image.source="https://github.com/vaxjc/rustmail" \
       org.opencontainers.image.description="RustMail: self-hosted mail and office suite" \
@@ -57,15 +57,15 @@ LABEL org.opencontainers.image.source="https://github.com/vaxjc/rustmail" \
 
 # ca-certificates: TLS verification for the SMTP relay (rustls-native-certs reads the system store).
 # tini: PID 1 that forwards signals and reaps orphaned processes. curl: for the HEALTHCHECK.
-# postgresql-client-18 (pg_dump/pg_restore from the PostgreSQL apt repository, same major version as the
+# postgresql-client-19 (pg_dump/pg_restore from the PostgreSQL apt repository, same major version as the
 # server): used by `rustmail backup create|restore` and the scheduled encrypted backups.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tini curl \
  && install -d /usr/share/postgresql-common/pgdg \
  && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
- && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+ && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
  && apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client-18 \
+ && apt-get install -y --no-install-recommends postgresql-client-19 \
  && rm -rf /var/lib/apt/lists/*
 
 # Unprivileged user. Fixed UID/GID so that volume permissions are predictable.

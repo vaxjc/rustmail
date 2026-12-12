@@ -105,7 +105,13 @@ impl Harness {
         for c in CertificateDer::pem_slice_iter(self.cert_pem.as_bytes()) {
             roots.add(c.unwrap()).unwrap();
         }
-        let cfg = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+        // ring, as in the server (src/mail_tls): rustls deprecates it for lacking post-quantum key exchange.
+        #[allow(deprecated)]
+        let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
         tokio_rustls::TlsConnector::from(Arc::new(cfg))
     }
 }

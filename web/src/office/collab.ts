@@ -131,7 +131,7 @@ export class OfficeProvider {
 
   private send(data: Uint8Array): boolean {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(data);
+      this.ws.send(data as Uint8Array<ArrayBuffer>);
       return true;
     }
     return false;

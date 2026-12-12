@@ -496,7 +496,8 @@ pub fn append_blocks(doc: &Doc, blocks: &[Block]) {
 fn attr_str<T: ReadTxn>(txn: &T, el: &XmlElementRef, name: &str) -> Option<String> {
     match el.get_attribute(txn, name)? {
         Out::Any(Any::String(s)) => Some(s.to_string()),
-        Out::Any(Any::Number(n)) => Some(if n.fract() == 0.0 { format!("{}", n as i64) } else { n.to_string() }),
+        Out::Any(Any::Number(yrs::any::Number::Int(i))) => Some(i.to_string()),
+        Out::Any(Any::Number(yrs::any::Number::Float(n))) => Some(if n.fract() == 0.0 { format!("{}", n as i64) } else { n.to_string() }),
         Out::Any(Any::Bool(b)) => Some(b.to_string()),
         _ => None,
     }

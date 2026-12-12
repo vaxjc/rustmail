@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type JSX } from "react";
 import { NavLink } from "react-router-dom";
 import { Clock, FileEdit, Paperclip, Pencil, RotateCw, Trash2, X } from "lucide-react";
 import { ApiError, composeApi, type ServerDraft } from "../../api";

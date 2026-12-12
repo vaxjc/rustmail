@@ -22,6 +22,12 @@ export function topLevel(tasks: Task[], listId: string): Task[] {
 
 export type TaskStore = ReturnType<typeof useTaskStore>;
 
+/** The server names the default list "My tasks" (older versions: "Mis tareas"); shown in the user's language until renamed. */
+const DEFAULT_LIST_NAMES = new Set(["My tasks", "Mis tareas"]);
+function localizeDefault(l: TaskList): TaskList {
+  return l.is_default && DEFAULT_LIST_NAMES.has(l.name) ? { ...l, name: tr("list.defaultName") } : l;
+}
+
 export function useTaskStore() {
   const toast = useToast();
   const [lists, setLists] = useState<TaskList[] | null>(null);
@@ -31,12 +37,12 @@ export function useTaskStore() {
   const [completing, setCompleting] = useState<Set<string>>(new Set());
   /** Deleted with "Undo" pending: hidden until they're really deleted. */
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const reloadTimer = useRef<number>();
+  const reloadTimer = useRef<number | undefined>(undefined);
 
   const reload = useCallback(async () => {
     try {
       const [l, t] = await Promise.all([tasksApi.lists(), tasksApi.list()]);
-      setLists(l.lists);
+      setLists(l.lists.map(localizeDefault));
       setRaw(t.tasks);
       setError(null);
     } catch (e) {

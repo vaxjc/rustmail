@@ -168,5 +168,6 @@
   "dialog.task": "Tâche",
   "reminder.title": "Tâche : {title}",
   "reminder.body": "À faire maintenant ({time})",
-  "reminder.toast": "À faire maintenant : {title}"
+  "reminder.toast": "À faire maintenant : {title}",
+  "list.defaultName": "Mes tâches"
 }

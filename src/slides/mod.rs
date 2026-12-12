@@ -415,8 +415,7 @@ pub fn outline(doc: &Doc) -> Value {
             for e in els.iter(&txn) {
                 let Out::YMap(e) = e else { continue };
                 let num = |k: &str| match e.get(&txn, k) {
-                    Some(Out::Any(Any::Number(n))) => n,
-                    Some(Out::Any(Any::BigInt(n))) => n as f64,
+                    Some(Out::Any(Any::Number(n))) => n.as_f64().unwrap_or(0.0),
                     _ => 0.0,
                 };
                 let ph = match e.get(&txn, "placeholder") {

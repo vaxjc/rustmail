@@ -185,8 +185,8 @@ See [Sending mail](docs/sending-mail.md).
 | Layer | Technology |
 | --- | --- |
 | Server | Rust 2024 · axum · tokio · sqlx · rustls · lettre · mail-auth · yrs |
-| Database | PostgreSQL 16+ (18 recommended) · migrations applied at startup · full-text search with `tsvector` + `unaccent` |
-| Web | React 18 · TypeScript · Vite · TipTap · Yjs · openpgp.js · UI in 9 languages |
+| Database | PostgreSQL 16+ (19 recommended) · migrations applied at startup · full-text search with `tsvector` + `unaccent` |
+| Web | React 19 · TypeScript 7 · Vite 8 · TipTap · Yjs · openpgp.js · UI in 9 languages |
 | Files | Local disk or S3 / Cloudflare R2 / MinIO (own SigV4 client), streamed and encrypted |
 | Real time | WebSocket (y-sync for editors), WebRTC for meetings |
 | Backups | Encrypted `.obk` archives (`pg_dump` + files), on demand or scheduled to S3/R2 |

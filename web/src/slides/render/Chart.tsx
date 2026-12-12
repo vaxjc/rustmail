@@ -2,6 +2,7 @@
 import { resolveColor, resolveFont } from "../model/themes";
 import type { ChartElement, Theme } from "../model/types";
 import { intlLocale } from "../../lib/i18n";
+import type { JSX } from "react";
 
 export function seriesColors(theme: Theme): string[] {
   const c = theme.colors;

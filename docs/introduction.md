@@ -53,7 +53,7 @@ It isn't (yet) a full replacement for a commercial mail provider: there's no IMA
 | **Queue and workers** | A persistent queue in the database. Workers verify SPF/DKIM/DMARC, parse the message, assign it to a thread, categorize it and store it; they also deliver outgoing mail (directly to the recipients' servers or to the relay), with retries. |
 | **HTTP API and web app** | An HTTP server (axum) that serves the web app, the JSON API under `/api` and the WebSockets for real-time updates and meetings. |
 | **Meetings** | The server only handles signaling; audio and video flow directly between browsers (WebRTC mesh), with STUN/TURN to traverse NAT. |
-| **PostgreSQL** | Users, mailboxes, threads, messages, full-text search, calendar, rooms, settings and the queue. PostgreSQL 16 or later (18 recommended); migrations run automatically at startup. |
+| **PostgreSQL** | Users, mailboxes, threads, messages, full-text search, calendar, rooms, settings and the queue. PostgreSQL 16 or later (19 recommended); migrations run automatically at startup. |
 
 RustMail runs as a single process next to its PostgreSQL database. An HTTPS proxy sits in front (Caddy in the standard installation, or Cloudflare). The details are in [Architecture](architecture.md).
 

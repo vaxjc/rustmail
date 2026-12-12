@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type JSX } from "react";
 import { Bold, ImagePlus, Italic, Link2, List, ListOrdered, RemoveFormatting, TextQuote, Underline } from "lucide-react";
 import { Dialog } from "../../lib/ui";
 import { IMAGE_SIZES, imageTag, insertWidth } from "./signatureHtml";

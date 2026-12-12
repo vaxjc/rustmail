@@ -1,6 +1,6 @@
 // A view's list: quick add, groups of pending tasks (drag to reorder or change list)
 // and a collapsible "Completed (N)".
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type JSX } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { useToast } from "../lib/toast";
 import { TaskRow } from "./TaskItem";

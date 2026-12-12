@@ -52,7 +52,7 @@ sudo -u rustmail env \
 
 - `--no-blobs` backs up only the database and the manifest.
 - Drive blobs stored in S3/R2 are not copied: they stay in the bucket, already encrypted, and the manifest lists their keys. To protect them against deletion, enable versioning or object retention on the bucket.
-- `pg_dump` must have a major version **equal to or newer than** the PostgreSQL server. RustMail looks for it in `RUSTMAIL_PG_BIN_DIR`, then in `PATH`, then in `/usr/lib/postgresql/*/bin` and the Homebrew directories. The Docker image ships the PostgreSQL 18 client; with systemd, install the client package that matches your server (for example `postgresql-client-18`). The database password is passed to `pg_dump` through `PGPASSWORD`, never on the command line.
+- `pg_dump` must have a major version **equal to or newer than** the PostgreSQL server. RustMail looks for it in `RUSTMAIL_PG_BIN_DIR`, then in `PATH`, then in `/usr/lib/postgresql/*/bin` and the Homebrew directories. The Docker image ships the PostgreSQL 19 client; with systemd, install the client package that matches your server (for example `postgresql-client-19`). The database password is passed to `pg_dump` through `PGPASSWORD`, never on the command line.
 
 **Scheduled backups** (**Admin → Encryption at rest → Encrypted backups**): every N hours (24 by default) RustMail takes a backup in the same format and uploads it under `backups/` to the S3/R2 storage configured in **Admin → Storage**, keeping the last N (7 by default); older ones are deleted from the bucket. **Back up now** starts one immediately. The result of the last run is shown on the same page.
 
@@ -129,7 +129,7 @@ Without Docker: `git pull`, `cargo build --release`, `(cd web && npm ci && npm r
 
 ### Upgrading PostgreSQL
 
-RustMail supports PostgreSQL 16 and later (18 is recommended). Minor PostgreSQL updates (for example 18.1 to 18.2) only need a new image or package and a restart. A **major** upgrade changes the on-disk format, so the data directory can't simply be reused by the new version: follow the standard PostgreSQL procedure, either a dump and restore (`pg_dump`/`pg_restore`) into a cluster of the new version or `pg_upgrade`. Take a backup first. With Docker, the dump-and-restore route means dumping from the old `postgres` service, switching the image to the new version with an empty `postgres-data` volume, and restoring into it.
+RustMail supports PostgreSQL 16 and later (19 is recommended). Minor PostgreSQL updates (for example 19.1 to 19.2) only need a new image or package and a restart. A **major** upgrade changes the on-disk format, so the data directory can't simply be reused by the new version: follow the standard PostgreSQL procedure, either a dump and restore (`pg_dump`/`pg_restore`) into a cluster of the new version or `pg_upgrade`. Take a backup first. With Docker, the dump-and-restore route means dumping from the old `postgres` service, switching the image to the new version with an empty `postgres-data` volume, and restoring into it.
 
 ## Disk space
 

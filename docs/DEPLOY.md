@@ -8,8 +8,8 @@ This guide covers putting it into production. Files in the kit:
 
 | Path | What it is |
 |---|---|
-| `Dockerfile` | Multi-stage image: web interface (Node 20) + binary (Rust 1.94) + Debian slim with `postgresql-client-18`. |
-| `deploy/docker-compose.yml` | PostgreSQL 18 + RustMail + Caddy (HTTPS). Optional profiles `turn` (coturn) and `tunnel` (Cloudflare Tunnel). |
+| `Dockerfile` | Multi-stage image: web interface (Node 26) + binary (Rust 1.100) + Debian slim with `postgresql-client-19`. |
+| `deploy/docker-compose.yml` | PostgreSQL 19 + RustMail + Caddy (HTTPS). Optional profiles `turn` (coturn) and `tunnel` (Cloudflare Tunnel). |
 | `deploy/.env.example` | All the variables, with comments. Copy it to `deploy/.env`. |
 | `deploy/Caddyfile` | Reverse proxy with automatic certificates. |
 | `deploy/install.sh` | Installer for an Ubuntu 22.04+ / Debian 12+ VPS. |
@@ -29,7 +29,7 @@ This guide covers putting it into production. Files in the kit:
 - A domain you own and whose DNS you can edit (e.g. `example.com`).
 - A Linux server with persistent storage: a VPS, or a machine in the office or at home. 1 vCPU and 1 GiB of RAM
   are enough to run it; **building** the image needs ~2 GiB (or swap) and 5 GiB of free disk.
-- PostgreSQL 16 or later (18 recommended) with ICU support and the `unaccent` extension. With Docker Compose
+- PostgreSQL 16 or later (19 recommended) with ICU support and the `unaccent` extension. With Docker Compose
   (sections 3 and 4) it is included and configured automatically; without Docker see section 8.
 - A way to send mail to the Internet: an **SMTP sending provider** (Amazon SES, Cloudflare Email Service,
   Resend, Postmark, Mailgun, Brevo, SendGrid…), which signs with DKIM and looks after IP reputation, or **direct
@@ -124,7 +124,7 @@ afterwards also requires changing it inside PostgreSQL (`ALTER ROLE rustmail PAS
 
 What starts:
 
-- **postgres**: PostgreSQL 18, initialised with UTF-8 (`--encoding=UTF8 --locale=C.UTF-8`). Data in the
+- **postgres**: PostgreSQL 19, initialised with UTF-8 (`--encoding=UTF8 --locale=C.UTF-8`). Data in the
   `rustmail_postgres-data` volume. Not published outside the Compose network. It has a healthcheck, and RustMail
   only starts once it's healthy. The image includes ICU and `unaccent`, so nothing else needs configuring.
 - **rustmail**: web and API on *internal* port 8080 (not published) and SMTP on container port 2525, published as
@@ -346,8 +346,8 @@ For servers where you'd rather not use containers.
 
 ### 8.1 PostgreSQL
 
-Install PostgreSQL 16 or later (18 recommended) on this machine or one reachable from it. On Debian and Ubuntu,
-the distribution packages (`postgresql`) or the PostgreSQL project's apt repository (`postgresql-18`) include ICU
+Install PostgreSQL 16 or later (19 recommended) on this machine or one reachable from it. On Debian and Ubuntu,
+the distribution packages (`postgresql`) or the PostgreSQL project's apt repository (`postgresql-19`) include ICU
 and the `unaccent` extension. Create the role and the database once:
 
 ```bash
@@ -366,13 +366,13 @@ If PostgreSQL runs on another machine, allow only the RustMail server in `pg_hba
 (`?sslmode=require` in the URL).
 
 For backups (section 9) you also need `pg_dump` and `pg_restore` (package `postgresql-client`, or
-`postgresql-client-18` from the PostgreSQL apt repository) with the **same or a newer major version** than the
+`postgresql-client-19` from the PostgreSQL apt repository) with the **same or a newer major version** than the
 server. If they aren't in `PATH` or `/usr/lib/postgresql/*/bin`, set `RUSTMAIL_PG_BIN_DIR` in `rustmail.env`.
 
 ### 8.2 RustMail
 
 ```bash
-# Build (Rust 1.94+ and Node 20+ installed)
+# Build (Rust 1.100+ and Node.js 24+ installed)
 cargo build --release
 (cd web && npm ci && npm run build)
 
@@ -435,7 +435,7 @@ by the master key) containing the database (a `pg_dump --format=custom` snapshot
 transaction) and, unless you pass `--no-blobs`, the blobs as stored. It runs **while the server is up**.
 
 ```bash
-# Docker (the image includes pg_dump 18)
+# Docker (the image includes pg_dump 19)
 cd /opt/rustmail/deploy
 docker compose exec rustmail rustmail backup create --out /data/rustmail-$(date +%F).obk
 docker compose cp rustmail:/data/rustmail-$(date +%F).obk ./backups/

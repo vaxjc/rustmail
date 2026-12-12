@@ -157,5 +157,6 @@
   "dialog.task": "Taak",
   "reminder.title": "Taak: {title}",
   "reminder.body": "Nu aan de beurt ({time})",
-  "reminder.toast": "Nu aan de beurt: {title}"
+  "reminder.toast": "Nu aan de beurt: {title}",
+  "list.defaultName": "Mijn taken"
 }

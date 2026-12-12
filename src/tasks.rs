@@ -9,7 +9,7 @@ use crate::{calendar, db::Db, users::User, util};
 use chrono::{Duration, Months, NaiveDate, NaiveTime};
 use serde::{Deserialize, Deserializer, Serialize};
 
-pub const DEFAULT_LIST_NAME: &str = "Mis tareas";
+pub const DEFAULT_LIST_NAME: &str = "My tasks";
 pub const MAX_LISTS: i64 = 100;
 pub const MAX_TASKS: i64 = 10_000;
 const MAX_TITLE: usize = 1_000;

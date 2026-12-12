@@ -95,7 +95,7 @@ pub fn base32_decode(s: &str) -> Option<Vec<u8>> {
 
 /// 6-digit code for a 30 s step.
 pub fn totp_at(secret: &[u8], step: i64) -> u32 {
-    let mut mac = <Hmac<sha1::Sha1> as Mac>::new_from_slice(secret).expect("HMAC accepts any key length");
+    let mut mac = <Hmac<sha1::Sha1> as hmac::KeyInit>::new_from_slice(secret).expect("HMAC accepts any key length");
     mac.update(&(step as u64).to_be_bytes());
     let h = mac.finalize().into_bytes();
     let off = (h[19] & 0x0f) as usize;

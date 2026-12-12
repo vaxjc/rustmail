@@ -17,7 +17,7 @@ rustmail: <the server's error message>
 
 ## Installation
 
-You need a recent Rust toolchain (edition 2024, i.e. 1.85 or later; the Docker image uses 1.94). From the repository root:
+You need a recent Rust toolchain (edition 2024, i.e. 1.85 or later; the Docker image uses 1.100). From the repository root:
 
 ```sh
 cargo install --path . --bin rustmail-cli

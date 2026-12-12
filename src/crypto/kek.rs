@@ -89,7 +89,7 @@ impl LocalKek {
     }
 
     fn hmac(&self, label: &str) -> [u8; 32] {
-        let mut m = <Hmac<Sha256> as Mac>::new_from_slice(self.key.as_slice()).expect("HMAC accepts any key");
+        let mut m = <Hmac<Sha256> as hmac::KeyInit>::new_from_slice(self.key.as_slice()).expect("HMAC accepts any key");
         m.update(label.as_bytes());
         m.finalize().into_bytes().into()
     }
@@ -147,7 +147,7 @@ Use RUSTMAIL_MASTER_KEY or a key file (RUSTMAIL_MASTER_KEY_FILE).";
 pub(crate) fn seal(key: &[u8; 32], msg: &[u8], aad: &[u8]) -> Vec<u8> {
     let nonce: [u8; 24] = rand::random();
     let c = XChaCha20Poly1305::new(key.into());
-    let ct = c.encrypt(XNonce::from_slice(&nonce), Payload { msg, aad }).expect("in-memory encryption doesn't fail");
+    let ct = c.encrypt(&XNonce::from(nonce), Payload { msg, aad }).expect("in-memory encryption doesn't fail");
     let mut out = Vec::with_capacity(24 + ct.len());
     out.extend_from_slice(&nonce);
     out.extend_from_slice(&ct);
@@ -159,7 +159,7 @@ pub(crate) fn open(key: &[u8; 32], data: &[u8], aad: &[u8]) -> Option<Zeroizing<
         return None;
     }
     let c = XChaCha20Poly1305::new(key.into());
-    c.decrypt(XNonce::from_slice(&data[..24]), Payload { msg: &data[24..], aad }).ok().map(Zeroizing::new)
+    c.decrypt(&XNonce::try_from(&data[..24]).ok()?, Payload { msg: &data[24..], aad }).ok().map(Zeroizing::new)
 }
 
 // ---------- Key file and text ----------

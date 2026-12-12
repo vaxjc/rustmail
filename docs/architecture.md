@@ -84,7 +84,7 @@ In front there is usually Caddy (HTTPS, HTTP/3) or Cloudflare Tunnel; SMTP is pu
 | Settings | `src/settings.rs` | Relay, inbound mode, inbound secret, ICE servers and other settings saved from the web app. |
 | API | `src/api/` | axum routes, one file per area (`auth`, `account`, `mail`, `calendar`, `meet`, `drive`, `admin`, `inbound`, `ws`, `mcp`…). |
 | CLI | `src/bin/rustmail-cli/` | Command-line client over the API, plus local commands (`keys`, `backup`). |
-| Web | `web/src/` | React 18 + TypeScript + Vite: one folder per app (`mail`, `calendar`, `meet`, `tasks`, `drive`, `admin`, `account`, `setup`, `developers`…). |
+| Web | `web/src/` | React 19 + TypeScript 7 + Vite 8: one folder per app (`mail`, `calendar`, `meet`, `tasks`, `drive`, `admin`, `account`, `setup`, `developers`…). |
 
 ## Path of an incoming message
 
@@ -115,7 +115,7 @@ HTML is not stored sanitised: it is sanitised every time it is served, so an imp
 
 ## Storage
 
-- **PostgreSQL** (16 or later, 18 recommended), through a connection pool. The migrations in `migrations/` are embedded in the binary and applied at startup (`sqlx migrate`); they only go forward. The database needs ICU support and the `unaccent` extension (see [Database schema](#database-schema)).
+- **PostgreSQL** (16 or later, 19 recommended), through a connection pool. The migrations in `migrations/` are embedded in the binary and applied at startup (`sqlx migrate`); they only go forward. The database needs ICU support and the `unaccent` extension (see [Database schema](#database-schema)).
 - **Blobs**: one file per message, with the exact MIME received or sent, encrypted at rest. Attachments are extracted from it when downloaded. They are never deleted.
 - **Memory**: the state of meetings in progress (participants, waiting room, breakout rooms, move permissions) and the per-key request counters. Lost on restart.
 

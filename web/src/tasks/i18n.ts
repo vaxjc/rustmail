@@ -37,6 +37,7 @@ const en = {
   "app.clearCompleted": "Clear completed",
   "app.deleteList": "Delete list",
   "app.defaultListLocked": "The default list can't be deleted",
+  "list.defaultName": "My tasks",
   "app.renameList": "Rename list",
   "app.deleteListTitle": "Delete the list?",
   "app.deleteListText": {
@@ -182,6 +183,7 @@ const es: Translations<typeof en> = {
   "app.clearCompleted": "Borrar completadas",
   "app.deleteList": "Eliminar lista",
   "app.defaultListLocked": "La lista predeterminada no se puede eliminar",
+  "list.defaultName": "Mis tareas",
   "app.renameList": "Cambiar nombre de la lista",
   "app.deleteListTitle": "¿Eliminar la lista?",
   "app.deleteListText": {

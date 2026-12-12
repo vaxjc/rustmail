@@ -146,5 +146,6 @@
   "dialog.task": "任务",
   "reminder.title": "任务：{title}",
   "reminder.body": "现已到期（{time}）",
-  "reminder.toast": "现已到期：{title}"
+  "reminder.toast": "现已到期：{title}",
+  "list.defaultName": "我的任务"
 }

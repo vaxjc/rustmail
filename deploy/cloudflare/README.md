@@ -72,7 +72,7 @@ In both cases `RUSTMAIL_BASE_URL` must be `https://mail.example.com`.
 
 ## 3. Deploy the Worker
 
-You need Node.js 20+.
+You need Node.js 22.19 or later.
 
 ```bash
 cd deploy/cloudflare

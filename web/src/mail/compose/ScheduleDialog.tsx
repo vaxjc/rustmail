@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type JSX } from "react";
 import { CalendarClock, Sun, Sunrise, Sunset } from "lucide-react";
 import { Dialog } from "../../lib/ui";
 import { scheduleLabel } from "./html";

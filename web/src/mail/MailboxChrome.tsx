@@ -1,6 +1,6 @@
 // Mail frame pieces: nested labels in the sidebar, settings button with the
 // quick settings panel and active auto-reply notice.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { ChevronDown, ChevronRight, Pencil, Palmtree, Settings, Tag, X } from "lucide-react";
 import type { Label } from "../api";

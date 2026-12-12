@@ -23,7 +23,7 @@ jobs:
     # The tests create a throwaway database per test on this server (see src/db.rs, `testing`).
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: rustmail
           POSTGRES_PASSWORD: rustmail
@@ -38,15 +38,15 @@ jobs:
     env:
       RUSTMAIL_TEST_DATABASE_URL: postgres://rustmail:rustmail@127.0.0.1:5432/postgres
       # Backup tests call pg_dump/pg_restore, which must be at least as new as the server.
-      RUSTMAIL_PG_BIN_DIR: /usr/lib/postgresql/18/bin
+      RUSTMAIL_PG_BIN_DIR: /usr/lib/postgresql/19/bin
     steps:
-      - uses: actions/checkout@v4
-      - name: PostgreSQL 18 client tools
+      - uses: actions/checkout@v7
+      - name: PostgreSQL 19 client tools
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y postgresql-client-18
+          sudo apt-get install -y postgresql-client-19
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -68,10 +68,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund

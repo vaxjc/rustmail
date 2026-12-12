@@ -1,5 +1,5 @@
 // "RustMail AI" section of the mail sidebar: Today's summary, Follow-ups and Cleanup.
-import { useState } from "react";
+import { useState, type JSX } from "react";
 import { NavLink } from "react-router-dom";
 import { ChevronDown, ChevronRight, Eraser, Hourglass, Newspaper } from "lucide-react";
 import { AiIcon } from "../../../lib/AiIcon";

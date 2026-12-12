@@ -4,6 +4,7 @@ import { api } from "../api";
 import { ErrorBox, Loading, PageHead, RefreshButton, StatusChip, useApi, usePageTitle } from "./common";
 import { intlLocale } from "../lib/i18n";
 import { useT } from "./i18n";
+import type { JSX } from "react";
 
 const nf = { format: (n: number) => n.toLocaleString(intlLocale()) };
 

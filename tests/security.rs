@@ -464,7 +464,7 @@ impl SoftKey {
         let rp_id = pk["rp"]["id"].as_str().unwrap();
         let sk = SigningKey::from_slice(&rand_bytes::<32>()).unwrap();
         let cred_id = rand_bytes::<16>().to_vec();
-        let point = sk.verifying_key().to_encoded_point(false);
+        let point = sk.verifying_key().to_sec1_point(false);
         let mut cose = vec![0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21];
         cbor_bytes(&mut cose, point.x().unwrap());
         cose.push(0x22);

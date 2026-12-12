@@ -353,7 +353,7 @@ fn raw_of(v: &Value) -> Result<Option<Any>, String> {
             if !f.is_finite() {
                 return Err("Invalid number".into());
             }
-            Some(Any::Number(f))
+            Some(Any::Number(f.into()))
         }
         Value::String(s) if s.is_empty() => None,
         Value::String(s) => {

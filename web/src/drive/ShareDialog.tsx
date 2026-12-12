@@ -1,6 +1,6 @@
 // Sharing: people and groups with their role, and the link (off / organization / anyone),
 // with optional expiry, password and "view only".
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { Building2, Check, Copy, Globe2, Lock, Users, X } from "lucide-react";
 import { Avatar, Dialog, Spinner } from "../lib/ui";
 import { useToast } from "../lib/toast";
