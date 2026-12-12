@@ -60,5 +60,25 @@
     "many": "{count, number} convidados",
     "other": "{count, number} convidados"
   },
-  "popover.organizer": "Organizador"
+  "popover.organizer": "Organizador",
+  "popover.deleteConfirmGuests": "Eliminar este evento? Os convidados receberão um cancelamento.",
+  "dialog.savedNotified": "Evento guardado. Os convidados foram avisados das alterações.",
+  "rsvp.going": "Vais participar?",
+  "rsvp.yes": "Sim",
+  "rsvp.maybe": "Talvez",
+  "rsvp.no": "Não",
+  "rsvp.failed": "Não foi possível guardar a tua resposta",
+  "find.open": "Encontrar um horário",
+  "find.hide": "Ocultar disponibilidade",
+  "find.title": "Disponibilidade dos convidados",
+  "find.prevDay": "Dia anterior",
+  "find.nextDay": "Dia seguinte",
+  "find.loading": "A consultar calendários…",
+  "find.you": "Tu",
+  "find.free": "Livre todo o dia",
+  "find.unknown": "Fora da tua organização, disponibilidade desconhecida: {list}",
+  "find.freeForAll": "Livre para todos:",
+  "find.none": "Nenhum horário livre para todos entre as 8:00 e as 19:00 neste dia.",
+  "app.bookingPages": "Páginas de reserva",
+  "app.bookingPagesHint": "Qualquer pessoa pode reservar um horário contigo"
 }

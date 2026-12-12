@@ -22,6 +22,16 @@ follows [Semantic Versioning](https://semver.org/).
   turns, words per minute, questions and interruptions. Action items become Tasks, the summary
   can be emailed from Mail, and it downloads as Markdown or text.
 - New AI feature switch `meetings` and a monthly minutes limit per person.
+- **Calendar invitations with answers.** Invitations carry an iCalendar file, so any calendar adds
+  them as an event, and a personal link to answer Yes, Maybe or No without an account. Guests in
+  the organization answer from the event; answers sent by other calendars (`METHOD:REPLY`) are
+  applied when they pass DMARC. Changing an event sends an update to the guests, removing a guest
+  or deleting the event sends a cancellation.
+- **Find a time**: the event dialog shows when the guests from the organization are busy and the
+  times free for everyone (`GET /api/calendar/freebusy`, only start and end).
+- **Booking pages**: public links where anyone books a free time with you, with weekly hours in a
+  time zone, duration, margins, minimum notice, how far ahead, a daily limit and a video call per
+  booking. The person gets the invitation and a link to cancel; you get the event and a notice.
 
 ## [0.1.0] — 2026-12-11
 

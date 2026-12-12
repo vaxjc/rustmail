@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlignLeft, Clock, Copy, MapPin, Pencil, Trash2, Users, Video, X } from "lucide-react";
-import { api, type CalEvent, type EventInput } from "../api";
+import { AlignLeft, CalendarSearch, Clock, Copy, MapPin, Pencil, Trash2, Users, Video, X } from "lucide-react";
+import { api, type AttendeeStatus, type CalEvent, type EventInput } from "../api";
+import { useAuth } from "../lib/auth";
+import { FindTime } from "./FindTime";
 import { ChipsInput } from "../lib/ChipsInput";
 import { isEmail } from "../lib/format";
 import { useToast } from "../lib/toast";
@@ -51,6 +53,8 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
   // With an existing event open, the assistant takes it as "current context".
   useAssistantContext(initial.id ? { kind: "event", id: initial.id, label: initial.title } : null);
   const [busy, setBusy] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const me = useAuth().user?.email ?? "";
   const set = <K extends keyof EventDraft>(k: K, v: EventDraft[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const save = async () => {
@@ -78,7 +82,7 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
     try {
       if (d.id) await api.updateEvent(d.id, body);
       else await api.createEvent(body);
-      toast(d.attendees.length && !d.id ? t("dialog.savedInvited") : t("dialog.saved"));
+      toast(d.attendees.length ? (d.id ? t("dialog.savedNotified") : t("dialog.savedInvited")) : t("dialog.saved"));
       onSaved();
     } catch (e) {
       toast(e instanceof Error ? e.message : t("dialog.saveFailed"));
@@ -131,6 +135,26 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
           <Users size={18} className="ef-icon" />
           <ChipsInput label={tr("dialog.guests")} placeholder={tr("dialog.guestsPlaceholder")} value={d.attendees} onChange={(v) => set("attendees", v)} />
         </div>
+        {!d.allDay && (
+          <div className="ef-check">
+            <button type="button" className="btn text small" aria-expanded={finding} onClick={() => setFinding((f) => !f)}>
+              <CalendarSearch size={16} /> {finding ? tr("find.hide") : tr("find.open")}
+            </button>
+          </div>
+        )}
+        {finding && !d.allDay && (
+          <FindTime
+            day={d.start}
+            durationMin={Math.max(15, Math.round((d.end.getTime() - d.start.getTime()) / 60000))}
+            attendees={d.attendees.filter(isEmail)}
+            me={me}
+            onPick={(ns) => {
+              const dur = d.end.getTime() - d.start.getTime();
+              setD((x) => ({ ...x, start: ns, end: new Date(ns.getTime() + dur) }));
+              setFinding(false);
+            }}
+          />
+        )}
         <div className="ef-row">
           <Video size={18} className="ef-icon" />
           {d.hasMeet ? (
@@ -229,7 +253,7 @@ export function EventPopover({
             <IconButton
               label={tr("popover.delete")}
               onClick={async () => {
-                if (!confirm(t("popover.deleteConfirm"))) return;
+                if (!confirm(ev.attendees.length ? t("popover.deleteConfirmGuests") : t("popover.deleteConfirm"))) return;
                 try {
                   await api.deleteEvent(ev.id);
                   toast(t("popover.deleted"));
@@ -286,6 +310,7 @@ export function EventPopover({
           <span className="ep-desc">{ev.description}</span>
         </div>
       )}
+      {!ev.is_owner && ev.my_status && <Rsvp ev={ev} />}
       {ev.attendees.length > 0 && (
         <div className="ep-row">
           <Users size={18} />
@@ -297,13 +322,49 @@ export function EventPopover({
               </li>
               {ev.attendees.map((a) => (
                 <li key={a.email}>
-                  {a.email} <span className="muted small">· {STATUS[a.status] ? tr(STATUS[a.status]) : a.status}</span>
+                  {a.name ? <span title={a.email}>{a.name}</span> : a.email} <span className="muted small">· {STATUS[a.status] ? tr(STATUS[a.status]) : a.status}</span>
                 </li>
               ))}
             </ul>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const ANSWERS = [
+  ["accepted", "rsvp.yes"],
+  ["tentative", "rsvp.maybe"],
+  ["declined", "rsvp.no"],
+] as const;
+
+/** A guest's answer, from the popover. */
+function Rsvp({ ev }: { ev: CalEvent }) {
+  const tr = useT();
+  const toast = useToast();
+  const [status, setStatus] = useState<AttendeeStatus>(ev.my_status ?? "needs_action");
+  useEffect(() => setStatus(ev.my_status ?? "needs_action"), [ev.my_status]);
+  const answer = async (s: Exclude<AttendeeStatus, "needs_action">) => {
+    const before = status;
+    setStatus(s);
+    try {
+      await api.rsvp(ev.id, s);
+    } catch (e) {
+      setStatus(before);
+      toast(e instanceof Error ? e.message : t("rsvp.failed"));
+    }
+  };
+  return (
+    <div className="ep-rsvp" role="group" aria-label={tr("rsvp.going")}>
+      <span className="small">{tr("rsvp.going")}</span>
+      <div className="ep-rsvp-btns">
+        {ANSWERS.map(([s, key]) => (
+          <button key={s} type="button" className={`chip-toggle${status === s ? " on" : ""}`} aria-pressed={status === s} onClick={() => void answer(s)}>
+            {tr(key)}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

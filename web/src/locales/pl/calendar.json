@@ -62,5 +62,25 @@
     "many": "{count} gości",
     "other": "{count, number} gościa"
   },
-  "popover.organizer": "Organizator"
+  "popover.organizer": "Organizator",
+  "popover.deleteConfirmGuests": "Usunąć to wydarzenie? Goście otrzymają odwołanie.",
+  "dialog.savedNotified": "Wydarzenie zapisane. Goście zostali powiadomieni o zmianach.",
+  "rsvp.going": "Weźmiesz udział?",
+  "rsvp.yes": "Tak",
+  "rsvp.maybe": "Może",
+  "rsvp.no": "Nie",
+  "rsvp.failed": "Nie udało się zapisać odpowiedzi",
+  "find.open": "Znajdź termin",
+  "find.hide": "Ukryj dostępność",
+  "find.title": "Dostępność gości",
+  "find.prevDay": "Poprzedni dzień",
+  "find.nextDay": "Następny dzień",
+  "find.loading": "Sprawdzanie kalendarzy…",
+  "find.you": "Ty",
+  "find.free": "Wolne cały dzień",
+  "find.unknown": "Spoza twojej organizacji, dostępność nieznana: {list}",
+  "find.freeForAll": "Wolne dla wszystkich:",
+  "find.none": "Brak wspólnego wolnego terminu między 8:00 a 19:00 tego dnia.",
+  "app.bookingPages": "Strony rezerwacji",
+  "app.bookingPagesHint": "Każdy może zarezerwować z tobą termin"
 }

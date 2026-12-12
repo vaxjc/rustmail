@@ -58,5 +58,25 @@
     "one": "{count} Gast",
     "other": "{count, number} Gäste"
   },
-  "popover.organizer": "Organisator"
+  "popover.organizer": "Organisator",
+  "popover.deleteConfirmGuests": "Diesen Termin löschen? Die Gäste erhalten eine Absage.",
+  "dialog.savedNotified": "Termin gespeichert. Die Gäste wurden über die Änderungen informiert.",
+  "rsvp.going": "Nimmst du teil?",
+  "rsvp.yes": "Ja",
+  "rsvp.maybe": "Vielleicht",
+  "rsvp.no": "Nein",
+  "rsvp.failed": "Deine Antwort konnte nicht gespeichert werden",
+  "find.open": "Zeit finden",
+  "find.hide": "Verfügbarkeit ausblenden",
+  "find.title": "Verfügbarkeit der Gäste",
+  "find.prevDay": "Vorheriger Tag",
+  "find.nextDay": "Nächster Tag",
+  "find.loading": "Kalender werden geprüft…",
+  "find.you": "Du",
+  "find.free": "Den ganzen Tag frei",
+  "find.unknown": "Außerhalb deiner Organisation, Verfügbarkeit unbekannt: {list}",
+  "find.freeForAll": "Für alle frei:",
+  "find.none": "An diesem Tag keine gemeinsame freie Zeit zwischen 8:00 und 19:00.",
+  "app.bookingPages": "Buchungsseiten",
+  "app.bookingPagesHint": "Andere können Termine bei dir buchen"
 }

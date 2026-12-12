@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api, type CalEvent } from "../api";
 import { AppShell } from "../shell/AppShell";
 import { useHotkeys } from "../lib/hotkeys";
@@ -14,6 +14,7 @@ import { MiniMonth } from "./MiniMonth";
 import { MonthGrid } from "./MonthGrid";
 import { TimeGrid } from "./TimeGrid";
 import { TaskDialog } from "../tasks/TasksPanel";
+import { BookingPagesDialog } from "../booking/BookingPagesDialog";
 import { isTaskEvent, taskIdOf, TASK_COLOR, useCalendarTasks, useShowTasks } from "../tasks/calendarTasks";
 import { formatDate } from "../lib/i18n";
 import { t, useT } from "./i18n";
@@ -34,6 +35,7 @@ export function CalendarApp() {
   const [events, setEvents] = useState<CalEvent[]>([]);
   const [dialog, setDialog] = useState<EventDraft | null>(null);
   const [popover, setPopover] = useState<{ ev: CalEvent; rect: DOMRect } | null>(null);
+  const [bookingPages, setBookingPages] = useState(false);
 
   const setView = (v: View) => {
     const p = new URLSearchParams(params);
@@ -117,6 +119,15 @@ export function CalendarApp() {
           {tr("app.tasks")}
         </label>
       </div>
+      <div className="label-text-block cal-booking">
+        <button type="button" className="cal-booking-btn" onClick={() => setBookingPages(true)} title={tr("app.bookingPagesHint")}>
+          <CalendarClock size={18} />
+          <span>
+            <span className="cal-booking-title">{tr("app.bookingPages")}</span>
+            <span className="muted small">{tr("app.bookingPagesHint")}</span>
+          </span>
+        </button>
+      </div>
     </>
   );
 
@@ -187,6 +198,7 @@ export function CalendarApp() {
           />
         )}
       </div>
+      {bookingPages && <BookingPagesDialog onClose={() => setBookingPages(false)} />}
       {taskOpen && <TaskDialog id={taskOpen} onClose={() => setTaskOpen(null)} />}
       {popover && (
         <EventPopover

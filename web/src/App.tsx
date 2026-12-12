@@ -15,6 +15,9 @@ import { TasksApp } from "./tasks/TasksApp";
 import { DriveApp } from "./drive/DriveApp";
 import { PublicView as DrivePublicView } from "./drive/PublicView";
 import { ProtectedReader } from "./mail/protected/ProtectedReader";
+import { BookPage } from "./booking/BookPage";
+import { ManageBooking } from "./booking/ManageBooking";
+import { RsvpPage } from "./booking/RsvpPage";
 import { MeetHome } from "./meet/MeetHome";
 import { MeetRoom } from "./meet/MeetRoom";
 import { TranscriptsPage } from "./meet/TranscriptsPage";
@@ -104,6 +107,9 @@ function Routed() {
         {/* Public: Drive links (the page itself asks for a session or password if needed). */}
         <Route path="/d/:token" element={<DrivePublicView />} />
         <Route path="/p/:token" element={<ProtectedReader />} />
+        <Route path="/book/manage/:token" element={<ManageBooking />} />
+        <Route path="/book/:slug" element={<BookPage />} />
+        <Route path="/rsvp/:token" element={<RsvpPage />} />
         <Route path="/mail/settings/:tab?" element={<RequireAuth><MailSettings /></RequireAuth>} />
         <Route path="/mail/:folder/:threadId?" element={<RequireAuth><MailApp /></RequireAuth>} />
         <Route path="/mail/label/:labelId/:threadId?" element={<RequireAuth><MailApp /></RequireAuth>} />

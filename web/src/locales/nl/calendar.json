@@ -58,5 +58,25 @@
     "one": "{count} gast",
     "other": "{count, number} gasten"
   },
-  "popover.organizer": "Organisator"
+  "popover.organizer": "Organisator",
+  "popover.deleteConfirmGuests": "Deze afspraak verwijderen? De gasten krijgen een annulering.",
+  "dialog.savedNotified": "Afspraak opgeslagen. De gasten zijn op de hoogte gebracht van de wijzigingen.",
+  "rsvp.going": "Kom je?",
+  "rsvp.yes": "Ja",
+  "rsvp.maybe": "Misschien",
+  "rsvp.no": "Nee",
+  "rsvp.failed": "Je antwoord kon niet worden opgeslagen",
+  "find.open": "Tijd zoeken",
+  "find.hide": "Beschikbaarheid verbergen",
+  "find.title": "Beschikbaarheid van de gasten",
+  "find.prevDay": "Vorige dag",
+  "find.nextDay": "Volgende dag",
+  "find.loading": "Agenda’s bekijken…",
+  "find.you": "Jij",
+  "find.free": "De hele dag vrij",
+  "find.unknown": "Buiten je organisatie, beschikbaarheid onbekend: {list}",
+  "find.freeForAll": "Vrij voor iedereen:",
+  "find.none": "Geen tijd vrij voor iedereen tussen 8:00 en 19:00 op deze dag.",
+  "app.bookingPages": "Boekingspagina’s",
+  "app.bookingPagesHint": "Laat iedereen een tijd met je boeken"
 }

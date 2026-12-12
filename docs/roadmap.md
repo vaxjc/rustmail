@@ -44,19 +44,17 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 
 | Missing | Current situation |
 | --- | --- |
-| `.ics` invitations | The invitation is a plain-text email with the time in UTC; external calendars don't recognize it as an event. |
-| Attendance replies (RSVP) | Each guest's status is shown but can't be changed: it always stays Pending. |
-| Change and cancellation notices | Editing only notifies newly added guests; deleting notifies nobody. |
 | Recurring events, reminders, shared or resource calendars | Don't exist. |
 | Per-event time zones | Dates are stored in UTC and shown in the browser's time. |
 | CalDAV / ICS subscription | Doesn't exist. |
+| Team booking pages | A booking page belongs to one person: no round-robin or shared pages. |
 
 ## Meet
 
 | Missing | Current situation |
 | --- | --- |
 | Media server (SFU) | Calls are a mesh: good up to about 6 to 8 people with cameras. |
-| Recording and transcription | Don't exist. |
+| Recording | Calls can be transcribed, but the audio and video aren't recorded. |
 | Persistent chat | Chat is lost when the call ends. |
 | Renaming breakout rooms from the web app | The server supports `rename_breakout`, but the interface doesn't offer it. |
 | Banning someone who was removed | Removing someone doesn't stop them from rejoining with the link (with a waiting room, they wait again). |
@@ -123,7 +121,6 @@ AI features are already available (see [AI](ai.md)). What they don't do yet, or 
 | Time zone | Dates in extracted actions are resolved with the browser's time; the daily digest is sent according to the **server's** local time, not each user's. |
 | Push notifications | Smart alerts only arrive with a RustMail tab open. |
 | Assistant across several processes | The "one reply at a time per conversation" lock lives in memory: it isn't enforced across several RustMail processes. |
-| Other people's availability | `find_free_time` only sees your own calendar. |
 | Triage retries | If the provider fails while categorizing an email, it isn't retried automatically (there's a button to triage recent mail by hand); more than 60 emails per user per hour stay uncategorized. |
 
 ## Contributing

@@ -98,7 +98,7 @@ type ApiKey = { id: string; name: string; prefix: string; scope: "read" | "write
 | `block_sender` | Block an address or `@domain` (to Spam) | write |
 | `get_vacation` / `set_vacation` | Auto-reply | read / write |
 | `list_events` | Events between `from` and `to` (ISO 8601 or Unix) | read |
-| `find_free_time` | Free slots in your own calendar (`from`, `to` ≤ 62 days, `duration_minutes`, `work_start_hour`, `work_end_hour`, `include_weekends`, `utc_offset_minutes`, `limit`) → `{free_slots: [{start, end}], duration_minutes, working_hours, utc_offset, busy_events}` | read |
+| `find_free_time` | Free slots in your calendar, and with `with` also free for those colleagues (`from`, `to` ≤ 62 days, `with`, `duration_minutes`, `work_start_hour`, `work_end_hour`, `include_weekends`, `utc_offset_minutes`, `limit`) → `{free_slots: [{start, end}], duration_minutes, working_hours, utc_offset, busy_events, with, unknown_people}` | read |
 | `create_event` / `update_event` / `delete_event` | Calendar | write |
 | `list_task_lists` / `list_tasks` | Lists and tasks (`list`, `starred`, `include_completed`, `due_from`, `due_to`, `limit`); `GET /api/tasks/lists`, `GET /api/tasks` | read |
 | `create_task` / `update_task` / `complete_task` / `delete_task` | Tasks and subtasks (`title`, `notes`, `list`, `due`, `starred`, `repeat`, `parent_id`, `thread_id`); `POST /api/tasks`, `PATCH`/`DELETE /api/tasks/{id}`, `POST …/complete`/`…/uncomplete` | write |

@@ -99,9 +99,72 @@ export type CalEvent = {
   all_day: boolean;
   color: string | null;
   meet_code: string | null;
-  attendees: { email: string; status: AttendeeStatus }[];
+  attendees: { email: string; name?: string | null; status: AttendeeStatus }[];
   owner: Person;
   is_owner: boolean;
+  /** My answer, when I'm a guest. */
+  my_status?: AttendeeStatus | null;
+  sequence?: number;
+  /** Set when someone booked it from a booking page. */
+  booking_id?: string | null;
+};
+
+/** Ranges of each weekday in minutes from midnight: `{ mon: [[540, 1020]] }`. */
+export type Availability = Partial<Record<"mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun", [number, number][]>>;
+export type BookingPage = {
+  id: string;
+  slug: string;
+  url: string;
+  title: string;
+  description: string;
+  duration_min: number;
+  buffer_before_min: number;
+  buffer_after_min: number;
+  min_notice_min: number;
+  max_days_ahead: number;
+  max_per_day: number;
+  timezone: string;
+  availability: Availability;
+  location: string | null;
+  with_meet: boolean;
+  color: string | null;
+  active: boolean;
+};
+export type BookingPageInput = Partial<Omit<BookingPage, "id" | "url">>;
+export type Booking = {
+  id: string;
+  page_id: string;
+  event_id: string | null;
+  name: string;
+  email: string;
+  notes: string;
+  start_at: number;
+  end_at: number;
+  status: "confirmed" | "cancelled";
+};
+export type PublicBookingPage = {
+  slug: string;
+  title: string;
+  description: string;
+  duration_min: number;
+  timezone: string;
+  location: string | null;
+  with_meet: boolean;
+  max_days_ahead: number;
+  owner: { name: string; avatar_url: string | null };
+};
+export type Invitation = {
+  event_id: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  start_at: number;
+  end_at: number;
+  all_day: boolean;
+  meet_code: string | null;
+  organizer: string;
+  email: string;
+  status: AttendeeStatus;
 };
 export type EventInput = {
   title: string;
@@ -338,6 +401,35 @@ export const api = {
   createEvent: (e: EventInput) => req<{ event: CalEvent }>("POST", "/api/calendar/events", e),
   updateEvent: (id: string, e: Partial<EventInput>) => req<{ event: CalEvent }>("PATCH", `/api/calendar/events/${encodeURIComponent(id)}`, e),
   deleteEvent: (id: string) => req<{ ok: true }>("DELETE", `/api/calendar/events/${encodeURIComponent(id)}`),
+  rsvp: (id: string, status: Exclude<AttendeeStatus, "needs_action">) =>
+    req<{ event: CalEvent }>("POST", `/api/calendar/events/${encodeURIComponent(id)}/rsvp`, { status }),
+  freeBusy: (emails: string[], from: number, to: number) =>
+    req<{ people: { email: string; busy: [number, number][] }[]; unknown: string[] }>(
+      "GET",
+      `/api/calendar/freebusy${qs({ emails: emails.join(","), from, to })}`,
+    ),
+  bookingPages: () => req<{ pages: BookingPage[]; bookings: Booking[] }>("GET", "/api/calendar/booking-pages"),
+  createBookingPage: (p: BookingPageInput) => req<{ page: BookingPage }>("POST", "/api/calendar/booking-pages", p),
+  updateBookingPage: (id: string, p: BookingPageInput) =>
+    req<{ page: BookingPage }>("PATCH", `/api/calendar/booking-pages/${encodeURIComponent(id)}`, p),
+  deleteBookingPage: (id: string) => req<{ ok: true }>("DELETE", `/api/calendar/booking-pages/${encodeURIComponent(id)}`),
+  // Public (no account): booking pages, a booking from its link, an invitation from its link.
+  publicBookingPage: (slug: string) => req<{ page: PublicBookingPage }>("GET", `/api/public/book/${encodeURIComponent(slug)}`),
+  publicSlots: (slug: string, from: number, to: number) =>
+    req<{ slots: number[]; duration_min: number }>("GET", `/api/public/book/${encodeURIComponent(slug)}/slots${qs({ from, to })}`),
+  book: (slug: string, b: { start: number; name: string; email: string; notes: string }) =>
+    req<{ booking: Booking; token: string; manage_url: string; meet_url: string | null }>("POST", `/api/public/book/${encodeURIComponent(slug)}`, b),
+  publicBooking: (token: string) =>
+    req<{
+      booking: Booking;
+      page: { slug: string; title: string; active: boolean; timezone: string; location: string | null } | null;
+      owner: string | null;
+      meet_url: string | null;
+    }>("GET", `/api/public/bookings/${encodeURIComponent(token)}`),
+  cancelBooking: (token: string) => req<{ ok: true }>("POST", `/api/public/bookings/${encodeURIComponent(token)}/cancel`, {}),
+  invitation: (token: string) => req<{ invitation: Invitation; meet_url: string | null }>("GET", `/api/public/invitations/${encodeURIComponent(token)}`),
+  answerInvitation: (token: string, status: Exclude<AttendeeStatus, "needs_action">) =>
+    req<{ invitation: Invitation }>("POST", `/api/public/invitations/${encodeURIComponent(token)}`, { status }),
 
   // Meet
   rooms: () => req<{ rooms: Room[] }>("GET", "/api/meet/rooms"),

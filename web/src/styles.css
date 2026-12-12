@@ -485,6 +485,40 @@ kbd {
 .ep-title h3 { font-size: 20px; font-weight: 500; }
 .ep-color { width: 14px; height: 14px; border-radius: 4px; margin-top: 7px; flex: none; }
 .ep-row { display: flex; gap: 16px; align-items: flex-start; padding: 8px 0; color: var(--text); }
+/* Answer of a guest, in the popover */
+.ep-rsvp { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 4px 0; }
+.ep-rsvp-btns { display: flex; gap: 6px; }
+.chip-toggle { padding: 5px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.chip-toggle:hover { background: var(--surface-2); }
+.chip-toggle.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.chip-btn { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--brand); background: var(--surface); color: var(--brand-strong); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chip-btn:hover, .chip-btn:focus-visible { background: var(--brand); color: #fff; }
+/* Find a time (event dialog) */
+.find-time { margin: 0 0 4px 34px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); min-width: 0; }
+.ft-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ft-day { flex: 1; text-align: center; text-transform: capitalize; font-size: 14px; }
+.ft-grid { display: flex; flex-direction: column; gap: 4px; }
+.ft-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ft-name { width: 110px; flex: none; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-track { position: relative; flex: 1; height: 18px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
+.ft-scale .ft-track { background: none; border: 0; height: 16px; }
+.ft-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; color: var(--text-2); white-space: nowrap; }
+.ft-tick:first-child { transform: none; }
+.ft-busy { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; background: var(--brand); opacity: .75; }
+.ft-suggest { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.ft-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Booking pages entry in the calendar sidebar */
+.cal-booking { margin-top: 8px; }
+.cal-booking-btn { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cal-booking-btn:hover { background: var(--surface-2); }
+.cal-booking-btn > svg { flex: none; margin-top: 2px; color: var(--brand-strong); }
+.cal-booking-btn > span { display: flex; flex-direction: column; min-width: 0; }
+.cal-booking-title { font-weight: 500; }
+@media (max-width: 640px) {
+  .find-time { margin-left: 0; }
+  .ft-name { width: 72px; }
+  .ft-tick:nth-child(even) { display: none; }
+}
 .ep-row > svg { color: var(--text-2); flex: none; margin-top: 2px; }
 .ep-link { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .ep-desc { white-space: pre-wrap; }

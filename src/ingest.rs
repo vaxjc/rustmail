@@ -210,6 +210,10 @@ impl Ingestor {
             }
             // The mailbox user's filters, blocks, forwarding and auto-reply.
             crate::rules::deliver(self, job, rcpt, &parsed, &verdict, &raw).await?;
+            // A guest's calendar answering one of the mailbox owner's invitations.
+            if verdict.dmarc == "pass" {
+                self.calendar_reply(&rcpt.mailbox_id, &parsed.from_addr, &raw).await;
+            }
         }
         if let Some(t) = tls {
             sqlx::query("UPDATE messages SET tls_version = $1, tls_cipher = $2 WHERE blob_key = $3")
@@ -220,6 +224,38 @@ impl Ingestor {
                 .await?;
         }
         Ok(())
+    }
+
+    /// Applies an iCalendar `METHOD:REPLY` (Accept/Decline from Outlook, Apple, Thunderbird…) to the
+    /// event. Only with DMARC pass, from the guest themselves (see [`crate::calendar::apply_reply`]).
+    async fn calendar_reply(&self, mailbox_id: &str, from_addr: &str, raw: &[u8]) {
+        if !raw.windows(12).any(|w| w.eq_ignore_ascii_case(b"METHOD:REPLY")) {
+            return;
+        }
+        let Some(msg) = MessageParser::default().parse(raw) else { return };
+        let reply = msg.parts.iter().find_map(|p| {
+            let ct = mail_parser::MimeHeaders::content_type(p)?;
+            if !ct.ctype().eq_ignore_ascii_case("text") || !ct.subtype().is_some_and(|s| s.eq_ignore_ascii_case("calendar")) {
+                return None;
+            }
+            crate::ics::parse_reply(p.text_contents()?)
+        });
+        let Some(reply) = reply else { return };
+        match crate::calendar::apply_reply(&self.db, mailbox_id, from_addr, &reply).await {
+            Ok(Some((_, _owner))) => {
+                let owner: Option<String> = sqlx::query_scalar("SELECT email FROM users WHERE mailbox_id = $1")
+                    .bind(mailbox_id)
+                    .fetch_optional(&self.db)
+                    .await
+                    .ok()
+                    .flatten();
+                self.events
+                    .publish(crate::events::Event::CalendarChanged { emails: owner.into_iter().chain([reply.attendee.clone()]).collect() });
+                info!(attendee = reply.attendee, status = reply.status, "calendar answer applied");
+            }
+            Ok(None) => {}
+            Err(e) => warn!(error = %e, "couldn't apply a calendar answer"),
+        }
     }
 
     pub async fn store(

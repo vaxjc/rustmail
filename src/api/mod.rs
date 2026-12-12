@@ -8,6 +8,7 @@ mod ai_organize;
 mod ai_write;
 mod auth;
 pub(crate) mod avatars;
+mod booking;
 mod calendar;
 mod cloudflare;
 mod compose;
@@ -588,6 +589,10 @@ pub fn router(state: AppState) -> Router {
         .route("/mail/vacation", get(mailbox::get_vacation).put(mailbox::put_vacation))
         .route("/calendar/events", get(calendar::list).post(calendar::create))
         .route("/calendar/events/{id}", patch(calendar::update).delete(calendar::remove))
+        .route("/calendar/events/{id}/rsvp", post(calendar::rsvp))
+        .route("/calendar/freebusy", get(calendar::freebusy))
+        .route("/calendar/booking-pages", get(calendar::pages).post(calendar::create_page))
+        .route("/calendar/booking-pages/{id}", patch(calendar::update_page).delete(calendar::delete_page))
         // Tasks (see tasks.rs): lists, tasks, move/reorder, complete and delete completed.
         .route("/tasks/lists", get(tasks::lists).post(tasks::create_list))
         .route("/tasks/lists/{id}", patch(tasks::update_list).delete(tasks::delete_list))
@@ -629,6 +634,11 @@ pub fn router(state: AppState) -> Router {
         .route("/drive/search", get(drive::search))
         .route("/drive/usage", get(drive::usage))
         .route("/drive/people", get(drive::people))
+        .route("/public/invitations/{token}", get(booking::invitation).post(booking::answer))
+        .route("/public/book/{slug}", get(booking::page).post(booking::book))
+        .route("/public/book/{slug}/slots", get(booking::slots))
+        .route("/public/bookings/{token}", get(booking::booking))
+        .route("/public/bookings/{token}/cancel", post(booking::cancel))
         .route("/drive/public/{token}", get(drive::public_get))
         .route("/drive/public/{token}/content", get(drive::public_content))
         .route("/drive/public/{token}/unlock", post(drive::public_unlock))

@@ -391,13 +391,14 @@ fn base_tools() -> Vec<Tool> {
         Tool {
             name: "find_free_time",
             title: "Find free time",
-            description: "Free slots in the user's calendar within working hours, to propose or schedule meetings. It takes into account their events and those they're invited to (except declined and all-day ones). Dates as in list_events; by default, the next 7 days. utc_offset_minutes sets the time zone for working hours (e.g. 60 for UTC+01:00; by default, the server's).",
+            description: "Free slots in the user's calendar within working hours, to propose or schedule meetings. It takes into account their events and those they're invited to (except declined and all-day ones). With `with` (emails of people in the organization) the slots are free for them too; people outside it come back in unknown_people. Dates as in list_events; by default, the next 7 days. utc_offset_minutes sets the time zone for working hours (e.g. 60 for UTC+01:00; by default, the server's).",
             scope: Read,
             admin: false,
             schema: || {
                 obj(
                     json!({
                         "from": {"type": "string"}, "to": {"type": "string"},
+                        "with": {"type": "array", "items": {"type": "string"}, "description": "Emails of colleagues who must also be free"},
                         "duration_minutes": {"type": "integer", "minimum": 5, "maximum": 600, "default": 30},
                         "work_start_hour": {"type": "integer", "minimum": 0, "maximum": 23, "default": 9},
                         "work_end_hour": {"type": "integer", "minimum": 1, "maximum": 24, "default": 18},
@@ -1341,6 +1342,23 @@ async fn find_free_time(api: &Api, args: &Value) -> Result<Value, ToolError> {
                 .collect()
         })
         .unwrap_or_default();
+    // Colleagues: when they're busy (never what), so the slot suits everyone.
+    let with: Vec<String> = match &args["with"] {
+        Value::Array(l) => l.iter().filter_map(|v| v.as_str()).map(str::to_string).collect(),
+        Value::String(s) => s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+        _ => Vec::new(),
+    };
+    let mut unknown = Vec::new();
+    if !with.is_empty() {
+        let fb = api.get(&format!("/calendar/freebusy?emails={}&from={from}&to={to}", enc(&with.join(",")))).await?;
+        for p in fb["people"].as_array().into_iter().flatten() {
+            if p["email"].as_str().is_some_and(|e| e.to_lowercase() == my_email) {
+                continue;
+            }
+            busy.extend(p["busy"].as_array().into_iter().flatten().filter_map(|b| Some((b[0].as_i64()?, b[1].as_i64()?))));
+        }
+        unknown = fb["unknown"].as_array().cloned().unwrap_or_default();
+    }
     busy.sort();
     let fmt = |t: i64| chrono::DateTime::from_timestamp(t, 0).map(|d| d.with_timezone(&tz).to_rfc3339()).unwrap_or_default();
     let mut slots = Vec::new();
@@ -1374,6 +1392,8 @@ async fn find_free_time(api: &Api, args: &Value) -> Result<Value, ToolError> {
         "working_hours": format!("{ws:02}:00–{we:02}:00"),
         "utc_offset": tz.to_string(),
         "busy_events": busy.len(),
+        "with": with,
+        "unknown_people": unknown,
     }))
 }
 

@@ -56,5 +56,25 @@
   "popover.guests": {
     "other": "{count, number} 位参与者"
   },
-  "popover.organizer": "组织者"
+  "popover.organizer": "组织者",
+  "popover.deleteConfirmGuests": "删除此活动？参与者将收到取消通知。",
+  "dialog.savedNotified": "活动已保存，已将更改通知参与者。",
+  "rsvp.going": "是否参加？",
+  "rsvp.yes": "是",
+  "rsvp.maybe": "可能",
+  "rsvp.no": "否",
+  "rsvp.failed": "无法保存你的回复",
+  "find.open": "查找时间",
+  "find.hide": "隐藏空闲情况",
+  "find.title": "参与者的空闲情况",
+  "find.prevDay": "前一天",
+  "find.nextDay": "后一天",
+  "find.loading": "正在查看日历…",
+  "find.you": "你",
+  "find.free": "全天空闲",
+  "find.unknown": "不在你的组织内，空闲情况未知：{list}",
+  "find.freeForAll": "所有人都空闲：",
+  "find.none": "这一天 8:00 至 19:00 之间没有所有人都空闲的时间。",
+  "app.bookingPages": "预约页面",
+  "app.bookingPagesHint": "让任何人与你预约时间"
 }

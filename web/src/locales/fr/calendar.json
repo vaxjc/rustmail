@@ -60,5 +60,25 @@
     "many": "{count, number} invités",
     "other": "{count, number} invités"
   },
-  "popover.organizer": "Organisateur"
+  "popover.organizer": "Organisateur",
+  "popover.deleteConfirmGuests": "Supprimer cet événement ? Les invités recevront une annulation.",
+  "dialog.savedNotified": "Événement enregistré. Les invités ont été prévenus des changements.",
+  "rsvp.going": "Vous participez ?",
+  "rsvp.yes": "Oui",
+  "rsvp.maybe": "Peut-être",
+  "rsvp.no": "Non",
+  "rsvp.failed": "Impossible d’enregistrer votre réponse",
+  "find.open": "Trouver un créneau",
+  "find.hide": "Masquer les disponibilités",
+  "find.title": "Disponibilités des invités",
+  "find.prevDay": "Jour précédent",
+  "find.nextDay": "Jour suivant",
+  "find.loading": "Consultation des agendas…",
+  "find.you": "Vous",
+  "find.free": "Libre toute la journée",
+  "find.unknown": "Hors de votre organisation, disponibilité inconnue : {list}",
+  "find.freeForAll": "Libre pour tous :",
+  "find.none": "Aucun créneau libre pour tous entre 8 h et 19 h ce jour-là.",
+  "app.bookingPages": "Pages de réservation",
+  "app.bookingPagesHint": "Laissez n’importe qui réserver un créneau avec vous"
 }

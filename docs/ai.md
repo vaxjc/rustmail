@@ -171,7 +171,6 @@ How it protects against malicious mail:
 | Daily digest time | The **server's** local time, not the user's. |
 | Smart notifications | Only with a RustMail tab open; no push notifications. |
 | Assistant with several processes | The lock that prevents two simultaneous replies in one conversation is in memory: it doesn't work across several RustMail processes. |
-| `find_free_time` | Only sees your own calendar (your events and those you're invited to), not other people's availability. |
 | Triage errors | A provider failure leaves the email untriaged, with no automatic retries. |
 
 ## Errors
