@@ -81,3 +81,18 @@ jobs:
         run: npx vitest run
       - name: build
         run: npm run build
+
+  docker:
+    name: Docker image (build only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # Same build as the "Release image" workflow (amd64), without pushing: catches Dockerfile breakage
+      # before a release. Shares its layer cache.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=linux/amd64

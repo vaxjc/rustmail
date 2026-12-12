@@ -22,11 +22,13 @@ data/
 
 # Deployment kit and secrets
 deploy/
+!deploy/cloudflare/worker.js
 .env
 *.env
 
-# Docs and tests aren't needed to build
+# Docs and tests aren't needed to build (except the files the binary embeds, see the Dockerfile)
 docs/
+!docs/openapi.json
 tests/
 scripts/
 *.md

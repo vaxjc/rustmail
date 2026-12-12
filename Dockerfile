@@ -31,18 +31,23 @@ WORKDIR /src
 # Dependency cache: build a dummy project with the same Cargo.toml/Cargo.lock.
 # As long as they don't change, this layer (the slowest one) is reused even if the code changes.
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir src \
+# Every target in Cargo.toml needs a placeholder (the server, the library and the CLI).
+RUN mkdir -p src/bin/rustmail-cli \
  && echo 'fn main() {}' > src/main.rs \
+ && echo 'fn main() {}' > src/bin/rustmail-cli/main.rs \
  && echo '' > src/lib.rs \
- && cargo build --release --locked \
+ && cargo build --release --locked --bin rustmail \
  && rm -rf src
 
 # `sqlx::migrate!("./migrations")` embeds the migrations at compile time: they must be present before the real build.
 COPY migrations ./migrations
+# Embedded with include_str!: the API spec and the Cloudflare Worker that the admin panel deploys.
+COPY docs/openapi.json ./docs/openapi.json
+COPY deploy/cloudflare/worker.js ./deploy/cloudflare/worker.js
 COPY src ./src
 # `touch` forces cargo to rebuild our crate (copied timestamps may be older than the dummy build).
 RUN touch src/main.rs src/lib.rs \
- && cargo build --release --locked \
+ && cargo build --release --locked --bin rustmail \
  && strip target/release/rustmail \
  && cp target/release/rustmail /usr/local/bin/rustmail
 
