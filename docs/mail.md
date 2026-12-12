@@ -52,7 +52,7 @@ In the **Inbox**, mail is split into three tabs:
 | **Promotions** | Newsletters and marketing: bulk mail with an unsubscribe link (`List-Unsubscribe`) or campaign headers from mailing platforms. |
 | **Notifications** | Automated, transactional mail meant for you: receipts, order confirmations, security alerts, sign-in codes and service notifications. |
 
-Mail is classified when it arrives, from its headers and sender address, and can't be changed by hand for now. Search results don't show tabs: search covers all your mail. In **Settings → Inbox** you can turn off the Notifications tab (that mail then shows up in Primary) or hide the tabs altogether (the Inbox then shows everything together).
+Mail is classified when it arrives, from its headers and sender address. To fix it, select one or more conversations (or open one) and use **More actions → Move to tab…**: choose the tab and, optionally, **Always put mail from these senders in this tab**, so future mail from those senders skips the automatic classification. The senders with a fixed tab are listed in **Settings → Inbox**, where **Classify automatically** removes the rule (what's already in a tab stays there). Search results don't show tabs: search covers all your mail. In **Settings → Inbox** you can turn off the Notifications tab (that mail then shows up in Primary) or hide the tabs altogether (the Inbox then shows everything together).
 
 ## Labels
 
@@ -252,6 +252,13 @@ In **Settings → Encryption** each person can create their OpenPGP key (generat
 
 The **Vault** stores your mail encrypted with your key as soon as it arrives: the server only keeps sender, recipients, date, size, folder and flags. In exchange, content search runs in your browser, filters only use sender, recipient, attachments and size, AI doesn't read your mail and notifications don't show the subject. You can move your existing mail into the Vault and leave it whenever you want. What you send without the padlock goes out in the clear like any mail; only your Sent copy is encrypted. Details and limits: [Security → Vault and PGP](security.md#vault-and-pgp).
 
+## Contacts
+
+Your **address book** has its own page, **Contacts** (`/contacts`), opened from the apps grid in the header or from the link under the folders in the mail sidebar (the old **Settings → Contacts** address takes you there). Each contact has a name, addresses (up to 10), phones, company, notes and favorite. Search them, filter by **All contacts** or **Favorites** in the sidebar, and create or edit them in a dialog (a sheet from the bottom on a phone); the star marks a favorite. You can also use **More actions → Save contact** in a conversation to save its sender. When you type a recipient, saved contacts (favorites first) are suggested before people in your organization and before addresses you've written to.
+
+- **Import**: a vCard file (`.vcf`, versions 2.1, 3.0 and 4.0, several cards per file) or CSV with a header line (columns such as *Name*, *First Name*/*Last Name*, *E-mail Address*, *Phone*, *Company*, *Notes*, as exported by most address books). A contact whose address is already saved is skipped; cards without a name or a valid address are counted as skipped. Up to 5 MB per file and 10,000 contacts.
+- **Export**: the whole address book as vCard 3.0 (or 4.0 through the API) or CSV.
+
 ## Mail settings
 
 The gear icon in the mail header opens **Quick settings** (density, inbox type, reading pane and conversation view) and the **See all settings** link (`/mail/settings`). Preferences are saved to your account and apply in any browser. Tabs:
@@ -283,6 +290,7 @@ List of labels with their sidebar visibility (*Show*, *Hide*, *If unread*), and 
 | Tabs | Show or hide the inbox tabs, and whether automated mail gets its own **Notifications** tab (otherwise it stays in Primary). See [Inbox tabs](#inbox-tabs). |
 | Importance markers | Show or hide the marker on important conversations. |
 | Reading pane | None (default), right of the list or below the list. See [Reading pane](#reading-pane). |
+| Senders with a fixed tab | Senders whose mail always arrives in a chosen tab (see [Inbox tabs](#inbox-tabs)). |
 
 ### Filters
 
@@ -296,6 +304,15 @@ A **filter** applies actions to each incoming message that meets some criteria. 
 | Has attachments | Only messages with attachments. |
 | Size | Larger or smaller than N MB. |
 
+**Advanced conditions** add any number (up to 20) of rows *field · comparison · value*, all of which must hold together with the criteria above:
+
+| Field | Comparisons |
+| --- | --- |
+| **Header** (any, by name: `List-Id`, `X-Mailer`, `Reply-To`…) | contains, doesn't contain, is exactly, matches / doesn't match a regular expression, exists, doesn't exist |
+| From (`Name <address>`), To or Cc, Subject, Body | contains, doesn't contain, is exactly, matches / doesn't match a regular expression |
+
+Header values are compared unfolded and with encoded words (`=?utf-8?…?=`) decoded; if a header appears several times, any occurrence counts (and for the negative comparisons, none may match, so an absent header satisfies them). Regular expressions use the syntax of the Rust [`regex`](https://docs.rs/regex) crate, ignore case and always run in linear time; at most 500 characters, and too complex an expression is refused when saving. In the [Vault](#vault-and-openpgp-encryption) only conditions on From and To apply.
+
 Matching ignores case and accents. When you press **Continue** you see how many current conversations match the criteria (with an example) and choose the actions (at least one):
 
 | Action | Effect |
@@ -308,10 +325,11 @@ Matching ignores case and accents. When you press **Continue** you see how many 
 | Delete (move to trash) | Goes to Trash. |
 | Never send to spam | Overrides a [block](#blocked-senders). |
 | Always mark as important | Goes to Important. |
+| Don't apply the filters below this one | Stops here: later filters aren't checked for this message. |
 
-Check **Also apply to the N matching conversations** to apply it to what you already have as well (every action except forwarding; the 5,000 most recent messages are checked, excluding Sent and Trash, and Spam only with *Never send to spam*).
+Check **Also apply to the N matching conversations** to apply it to what you already have as well (every action except forwarding; the 5,000 most recent messages are checked, excluding Sent and Trash, and Spam only with *Never send to spam*; with header conditions, the 1,000 most recent, because the original message has to be read).
 
-How they combine: filters are applied in creation order and, if several match, their actions add up. If one archives and another deletes, delete wins; if the sender is blocked, the message goes to Spam unless a filter says *Never send to spam*. Up to 200 filters per user.
+How they combine: filters are applied **from top to bottom** in the list (new ones go last; move them with the arrows) and, if several match, their actions add up until one says *Don't apply the filters below this one*. If one archives and another deletes, delete wins; if the sender is blocked, the message goes to Spam unless a filter says *Never send to spam*. Up to 200 filters per user.
 
 ### Blocked senders
 
@@ -354,6 +372,12 @@ While it's active, a banner above the inbox reminds you, with **End now**. How i
 
 Signatures and default signature, **Undo send** delay and templates. See [Signatures](#signatures), [Undo send](#undo-send) and [Templates](#templates).
 
+### Storage and import
+
+Your mailbox's usage and limit (if the administrator set one). It counts every message, including Trash and Spam; Drive files count separately. From 90 % a notice appears above the mail list, and when the mailbox is full new mail is refused until you free space (see [Storage quotas](administration.md#mail-storage-quotas)).
+
+**Import mail (mbox)**: upload an `.mbox` file exported from another provider or mail client (up to 4 GB). It's processed in the background with its progress shown on this page, and you can keep working or leave. Received messages go to the Archive or the Inbox (your choice), with an optional label; those sent from your address go to Sent; all arrive read, keep their original date and don't trigger filters, forwarding or auto-replies. Messages whose `Message-ID` is already in your mailbox are skipped, so importing the same file twice doesn't duplicate anything. One import at a time; **Cancel** stops it (what's already imported stays). If the mailbox fills up, the import stops there.
+
 ### Aliases
 
 Your random aliases: create, note, turn on/off, what to do with mail while they're off, and delete. See [Hide my email](#hide-my-email-random-aliases).
@@ -369,7 +393,7 @@ RustMail evaluates SPF, DKIM and DMARC for every message arriving from the Inter
 - A **shield** next to the sender means the message passes DMARC: the sender's domain authorizes it.
 - A **warning** above the body means the message **fails DMARC**: it may not have been sent by who it claims. Be wary of links, attachments and payment requests.
 
-If the sender doesn't publish DMARC, neither is shown. Email HTML is sanitized on the server (no scripts or forms) and displayed isolated in a frame with no permissions. Remote images are handled according to your **Settings → Privacy** choice. See [Security](security.md#incoming-mail).
+If the sender doesn't publish DMARC, neither is shown. Email HTML is sanitized on the server (no scripts or forms) and displayed isolated in a frame with no permissions. Remote images are **blocked by default** until you press **Show images** (or **Always show from this sender**); you can change this in **Settings → Privacy**. See [Security](security.md#incoming-mail).
 
 ## Limits
 
@@ -381,6 +405,9 @@ If the sender doesn't publish DMARC, neither is shown. Email HTML is sanitized o
 | Signatures / templates | 20 / 100 |
 | Labels | 500, up to 5 levels, 80 characters |
 | Filters / blocked senders | 200 / 1,000 |
+| Filter conditions / regular expression | 20 per filter / 500 characters |
+| Contacts | 10,000, 10 addresses and 10 phones each; import file up to 5 MB |
+| mbox import | 4 GB per file, 50 MB per message, one import at a time |
 | Forwarding addresses | 20 |
 | Vacation responder | One per sender every 4 days |
 | Message expiry | From 5 minutes to one year (in the web app: from 1 hour to 4 weeks) |

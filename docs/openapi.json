@@ -50,6 +50,10 @@
       "description": "Preferences, filters, blocked senders, forwarding (web only) and auto-reply."
     },
     {
+      "name": "Contacts",
+      "description": "Personal address book: contacts, vCard and CSV."
+    },
+    {
       "name": "Calendar",
       "description": "Events and invitations."
     },
@@ -4362,7 +4366,7 @@
           "Mail settings"
         ],
         "summary": "List filters",
-        "description": "In creation order, which is the order in which they're applied.\n\nWith an API key: minimum scope `read`.",
+        "description": "In the order they apply (`position`; new filters go last).\n\nWith an API key: minimum scope `read`.",
         "operationId": "listFilters",
         "x-rustmail-scope": "read",
         "security": [
@@ -4718,6 +4722,1204 @@
                 },
                 "example": {
                   "error": "Filter not found"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/contacts": {
+      "get": {
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "List contacts",
+        "description": "Favorites first, then by name. `q` searches name, addresses, company and phones.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "listContacts",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "favorite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contacts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contacts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AddressBookContact"
+                      }
+                    }
+                  },
+                  "required": [
+                    "contacts"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Create a contact",
+        "description": "Up to 10,000 contacts per user.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "createContact",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressBookContactInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The contact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contact": {
+                      "$ref": "#/components/schemas/AddressBookContact"
+                    }
+                  },
+                  "required": [
+                    "contact"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/contacts/import": {
+      "post": {
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Import contacts",
+        "description": "The file is the request body: vCard (2.1, 3.0, 4.0; several cards) or CSV with a header line. Contacts whose address is already saved count as `duplicates`; entries without a name or valid address as `skipped`. Up to 5 MB.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "importContacts",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/vcard": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "imported": {
+                      "type": "integer"
+                    },
+                    "duplicates": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "imported",
+                    "duplicates",
+                    "skipped"
+                  ]
+                },
+                "example": {
+                  "imported": 42,
+                  "duplicates": 3,
+                  "skipped": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/contacts/export": {
+      "get": {
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Export contacts",
+        "description": "The whole address book as a download.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "exportContacts",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vcard",
+                "csv"
+              ],
+              "default": "vcard"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "description": "vCard version.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                3,
+                4
+              ],
+              "default": 3
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File (`Content-Disposition: attachment`).",
+            "content": {
+              "text/vcard": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/contacts/{id}": {
+      "get": {
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Get a contact",
+        "description": "With an API key: minimum scope `read`.",
+        "operationId": "getContact",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Contact id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "cnt_01hz3k"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The contact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contact": {
+                      "$ref": "#/components/schemas/AddressBookContact"
+                    }
+                  },
+                  "required": [
+                    "contact"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Contact not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Contact not found"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Edit a contact",
+        "description": "Partial: whatever isn't sent is kept.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "updateContact",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Contact id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "cnt_01hz3k"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressBookContactInput"
+              },
+              "example": {
+                "favorite": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The contact.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contact": {
+                      "$ref": "#/components/schemas/AddressBookContact"
+                    }
+                  },
+                  "required": [
+                    "contact"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Contact not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Contact not found"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Delete a contact",
+        "description": "With an API key: minimum scope `write`.",
+        "operationId": "deleteContact",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Contact id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "cnt_01hz3k"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Contact not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Contact not found"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/mail/filters/order": {
+      "put": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "Reorder filters",
+        "description": "Sets the order in which filters apply.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "reorderFilters",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Every filter id exactly once, in the new order."
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              },
+              "example": {
+                "ids": [
+                  "flt_02",
+                  "flt_01"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Filters in the new order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filters": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Filter"
+                      }
+                    }
+                  },
+                  "required": [
+                    "filters"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/mail/threads/category": {
+      "post": {
+        "tags": [
+          "Labels and state"
+        ],
+        "summary": "Move conversations to an Inbox tab",
+        "description": "Changes the tab of the given conversations (your own; others are ignored). With `remember`, future mail from their senders (not you) arrives in that tab, overriding the automatic classification.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "setThreadCategory",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "thread_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 500
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "primary",
+                      "promotions",
+                      "notifications"
+                    ]
+                  },
+                  "remember": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "thread_ids",
+                  "category"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "updated": {
+                      "type": "integer"
+                    },
+                    "senders": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Senders remembered (with `remember`)."
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "updated",
+                    "senders"
+                  ]
+                },
+                "example": {
+                  "ok": true,
+                  "updated": 1,
+                  "senders": [
+                    "news@shop.example"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/mail/sender-categories": {
+      "get": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "Senders with a fixed tab",
+        "description": "With an API key: minimum scope `read`.",
+        "operationId": "listSenderCategories",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Senders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "senders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SenderCategory"
+                      }
+                    }
+                  },
+                  "required": [
+                    "senders"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/mail/sender-categories/{address}": {
+      "delete": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "Classify a sender automatically again",
+        "description": "What's already in a tab stays there.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "deleteSenderCategory",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "description": "Sender address.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "news@shop.example"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "No tab of its own.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "That sender doesn't have a tab of its own"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/mail/quota": {
+      "get": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "Mail storage usage",
+        "description": "Usage and limit of your mailbox.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getMailQuota",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/mail/imports": {
+      "get": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "List mbox imports",
+        "description": "The last 20, most recent first.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "listMailImports",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Imports.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "imports": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MailImport"
+                      }
+                    }
+                  },
+                  "required": [
+                    "imports"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "Import an mbox file",
+        "description": "The mbox file is the request body (up to 4 GB). It's stored and imported in the background: received messages go to `folder`, those sent from your address to Sent, all read and without filters or auto-replies; messages whose `Message-ID` is already in the mailbox are skipped. Poll `GET /api/mail/imports/{id}` for progress. One import at a time.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "startMailImport",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inbox",
+                "archive"
+              ],
+              "default": "inbox"
+            }
+          },
+          {
+            "name": "label_id",
+            "in": "query",
+            "required": false,
+            "description": "Label for every imported conversation.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": false,
+            "description": "Name shown in the list.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/mbox": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The import.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "import": {
+                      "$ref": "#/components/schemas/MailImport"
+                    }
+                  },
+                  "required": [
+                    "import"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "507": {
+            "description": "The mailbox is full.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Your mailbox is full: free some space before importing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mail/imports/{id}": {
+      "get": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "Get an mbox import",
+        "description": "Status and progress.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getMailImport",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Import id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "imp_01hz9a"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The import.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "import": {
+                      "$ref": "#/components/schemas/MailImport"
+                    }
+                  },
+                  "required": [
+                    "import"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Import not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Import not found"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/mail/imports/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Mail settings"
+        ],
+        "summary": "Cancel an mbox import",
+        "description": "What was already imported stays.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "cancelMailImport",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Import id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "imp_01hz9a"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The import.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "import": {
+                      "$ref": "#/components/schemas/MailImport"
+                    }
+                  },
+                  "required": [
+                    "import"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Import not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Import not found"
                 }
               }
             }
@@ -10581,6 +11783,203 @@
                 },
                 "example": {
                   "error": "That user doesn't exist"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/mail/quotas": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Mail storage per user",
+        "description": "Usage of each mailbox, its effective limit and the default. A full mailbox refuses new mail at `RCPT TO` with `452 4.2.2` (`552 5.2.2` if the declared `SIZE` exceeds the whole limit).\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "adminListMailQuotas",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usage per user and default.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMailQuotas"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change the default mail quota",
+        "description": "Applies to users without their own limit.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "adminSetDefaultMailQuota",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "default_quota_bytes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "`null` or 0 = no limit."
+                  }
+                }
+              },
+              "example": {
+                "default_quota_bytes": 5368709120
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Usage per user and default.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMailQuotas"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/mail/quotas/{user_id}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change a user's mail quota",
+        "description": "Send `quota_bytes` (own limit; `null` = no limit) or `default: true` (back to the default), not both.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "adminSetUserMailQuota",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "description": "User id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "usr_01hx3k9m2q"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quota_bytes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "default": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "quota_bytes": 10737418240
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Usage per user and default.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMailQuotas"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "User not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "User not found"
                 }
               }
             }
@@ -32384,6 +33783,10 @@
               "null"
             ],
             "description": "Profile photo (`/api/users/{id}/avatar?v=…`; `v` changes with each photo) or `null` if they have none. Only for organization users."
+          },
+          "saved": {
+            "type": "boolean",
+            "description": "In your address book (`/api/contacts`): those come first."
           }
         },
         "required": [
@@ -32392,7 +33795,8 @@
         ],
         "example": {
           "email": "marta@cliente.example",
-          "name": "Marta Ruiz"
+          "name": "Marta Ruiz",
+          "saved": false
         }
       },
       "Upload": {
@@ -32949,6 +34353,14 @@
             ],
             "minimum": 1,
             "description": "Required with `size_op`."
+          },
+          "conditions": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/FilterCondition"
+            },
+            "description": "Advanced conditions: all must hold, together with the other criteria."
           }
         },
         "required": [],
@@ -32995,6 +34407,11 @@
           },
           "important": {
             "type": "boolean"
+          },
+          "stop": {
+            "type": "boolean",
+            "default": false,
+            "description": "Don't apply the filters after this one."
           }
         },
         "required": [],
@@ -33018,13 +34435,18 @@
           },
           "created_at": {
             "$ref": "#/components/schemas/UnixTime"
+          },
+          "position": {
+            "type": "integer",
+            "description": "Order in which filters apply (lowest first)."
           }
         },
         "required": [
           "id",
           "criteria",
           "actions",
-          "created_at"
+          "created_at",
+          "position"
         ],
         "example": {
           "id": "flt_01hy6e",
@@ -39052,6 +40474,403 @@
           "height": 150,
           "created_at": 1765288800
         }
+      },
+      "AddressBookContactInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "email"
+            },
+            "maxItems": 10,
+            "description": "Normalised to lowercase; repeated ones are dropped. The first is the main one."
+          },
+          "phones": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "maxItems": 10
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "favorite": {
+            "type": "boolean",
+            "default": false,
+            "description": "Suggested before the other contacts."
+          }
+        },
+        "required": [],
+        "description": "A name or at least one address is required.",
+        "example": {
+          "name": "Marta Ruiz",
+          "emails": [
+            "marta@cliente.example"
+          ],
+          "phones": [
+            "+34 600 000 000"
+          ],
+          "company": "Cliente S.A.",
+          "favorite": true
+        }
+      },
+      "AddressBookContact": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AddressBookContactInput"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "created_at": {
+                "$ref": "#/components/schemas/UnixTime"
+              },
+              "updated_at": {
+                "$ref": "#/components/schemas/UnixTime"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "emails",
+              "phones",
+              "company",
+              "notes",
+              "favorite",
+              "created_at",
+              "updated_at"
+            ]
+          }
+        ],
+        "example": {
+          "id": "cnt_01hz3k",
+          "name": "Marta Ruiz",
+          "emails": [
+            "marta@cliente.example"
+          ],
+          "phones": [],
+          "company": "Cliente S.A.",
+          "notes": "",
+          "favorite": false,
+          "created_at": 1765400000,
+          "updated_at": 1765400000
+        }
+      },
+      "FilterCondition": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "header",
+              "from",
+              "to",
+              "subject",
+              "body"
+            ],
+            "description": "`header`: any header named in `header`. `from`: `Name <address>`. `to`: each To and Cc recipient."
+          },
+          "header": {
+            "type": "string",
+            "description": "Header name (only with `field: header`), without `:`. Case-insensitive."
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "contains",
+              "not_contains",
+              "equals",
+              "matches",
+              "not_matches",
+              "exists",
+              "not_exists"
+            ],
+            "description": "`matches`: regular expression (Rust `regex` syntax, case-insensitive, linear time, max 500 characters). `exists` / `not_exists`: headers only. Negative operators hold when no occurrence matches (an absent header satisfies them)."
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required except with `exists` / `not_exists`."
+          }
+        },
+        "required": [
+          "field",
+          "op"
+        ],
+        "example": {
+          "field": "header",
+          "header": "List-Id",
+          "op": "matches",
+          "value": "^<facturas\\."
+        }
+      },
+      "QuotaStatus": {
+        "type": "object",
+        "properties": {
+          "used": {
+            "type": "integer",
+            "description": "Bytes of every message in the mailbox (Trash and Spam included)."
+          },
+          "quota": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Limit in bytes; `null` = no limit."
+          },
+          "percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "0–100 (it can pass 100 by a few messages); `null` without a limit."
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warning",
+              "full"
+            ],
+            "description": "`warning` from 90 %; `full`: new mail is refused."
+          }
+        },
+        "required": [
+          "used",
+          "quota",
+          "percent",
+          "level"
+        ],
+        "example": {
+          "used": 734003200,
+          "quota": 1073741824,
+          "percent": 68.4,
+          "level": "ok"
+        }
+      },
+      "AdminMailQuotas": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "used": {
+                  "type": "integer"
+                },
+                "messages": {
+                  "type": "integer"
+                },
+                "custom_quota": {
+                  "type": "boolean",
+                  "description": "Has its own limit (otherwise the default applies)."
+                },
+                "quota": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Effective limit in bytes."
+                },
+                "percent": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "warning",
+                    "full"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "email",
+                "name",
+                "used",
+                "messages",
+                "custom_quota",
+                "quota",
+                "percent",
+                "level"
+              ]
+            },
+            "description": "Largest usage first."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Bytes of mail stored in total."
+          },
+          "default_quota_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Limit for users without their own; `null` = no limit."
+          }
+        },
+        "required": [
+          "users",
+          "total",
+          "default_quota_bytes"
+        ]
+      },
+      "MailImport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string",
+            "enum": [
+              "inbox",
+              "archive"
+            ]
+          },
+          "label_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "total_bytes": {
+            "type": "integer"
+          },
+          "processed_bytes": {
+            "type": "integer"
+          },
+          "percent": {
+            "type": "number"
+          },
+          "imported": {
+            "type": "integer"
+          },
+          "duplicates": {
+            "type": "integer",
+            "description": "Skipped: their `Message-ID` was already in the mailbox."
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Unreadable or larger than 50 MB."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/UnixTime"
+          },
+          "finished_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "folder",
+          "label_id",
+          "status",
+          "total_bytes",
+          "processed_bytes",
+          "percent",
+          "imported",
+          "duplicates",
+          "failed",
+          "error",
+          "created_at",
+          "finished_at"
+        ],
+        "example": {
+          "id": "imp_01hz9a",
+          "filename": "old.mbox",
+          "folder": "archive",
+          "label_id": null,
+          "status": "running",
+          "total_bytes": 52428800,
+          "processed_bytes": 20971520,
+          "percent": 40.0,
+          "imported": 812,
+          "duplicates": 3,
+          "failed": 0,
+          "error": null,
+          "created_at": 1765400000,
+          "finished_at": null
+        }
+      },
+      "SenderCategory": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "format": "email"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "promotions",
+              "notifications"
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/UnixTime"
+          }
+        },
+        "required": [
+          "address",
+          "category",
+          "created_at"
+        ]
       }
     },
     "responses": {

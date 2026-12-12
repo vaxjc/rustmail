@@ -12,12 +12,14 @@ mod booking;
 mod calendar;
 mod cloudflare;
 mod compose;
+mod contacts;
 mod direct_send;
 mod drive;
 mod encryption;
 mod hidden_aliases;
 mod inbound;
 mod mail;
+mod mail_storage;
 mod mail_tls;
 mod mailbox;
 mod mcp;
@@ -578,7 +580,11 @@ pub fn router(state: AppState) -> Router {
         .route("/mail/threads/state", post(mailbox::thread_state_action))
         .route("/mail/filters", get(mailbox::list_filters).post(mailbox::create_filter))
         .route("/mail/filters/preview", post(mailbox::preview_filter))
+        .route("/mail/filters/order", put(mailbox::reorder_filters))
         .route("/mail/filters/{id}", patch(mailbox::update_filter).delete(mailbox::delete_filter))
+        .route("/mail/threads/category", post(mailbox::set_category))
+        .route("/mail/sender-categories", get(mailbox::list_sender_categories))
+        .route("/mail/sender-categories/{address}", delete(mailbox::delete_sender_category))
         .route("/mail/blocked", get(mailbox::list_blocked).post(mailbox::block_sender))
         .route("/mail/blocked/{id}", delete(mailbox::unblock_sender))
         .route("/mail/forwarding", get(mailbox::get_forwarding).put(mailbox::put_forwarding))
@@ -665,6 +671,9 @@ pub fn router(state: AppState) -> Router {
         .merge(mail_tls::routes())
         // Sending from the server itself: mode, limits, checks, direct queue, DKIM and credentials.
         .merge(direct_send::routes())
+        // Address book (see contacts.rs), mail quotas and mbox import (see mail_storage.rs).
+        .merge(contacts::routes())
+        .merge(mail_storage::routes())
         // Privacy (see privacy.rs): image proxy, preferences and IP retention.
         .merge(privacy::routes())
         // Encryption at rest (see encryption.rs): status, data key rotation and backups.

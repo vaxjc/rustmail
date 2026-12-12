@@ -84,6 +84,18 @@ impl Queue {
         Ok(row.map(|(id, kind, payload, attempts)| Job { id, kind, payload, attempts }))
     }
 
+    /// Renews the lease of a long job that is still working (e.g. an mbox import), so another worker
+    /// doesn't pick it up while it runs.
+    pub async fn extend_lease(&self, job: &Job) -> anyhow::Result<()> {
+        sqlx::query("UPDATE jobs SET locked_until = $2 + $3 WHERE id = $1 AND status = 'queued'")
+            .bind(&job.id)
+            .bind(util::now())
+            .bind(LEASE_SECS)
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
     pub async fn complete(&self, job: &Job) -> anyhow::Result<()> {
         sqlx::query("UPDATE jobs SET status = 'done', locked_until = NULL, last_error = NULL WHERE id = $1")
             .bind(&job.id)

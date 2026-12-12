@@ -6,10 +6,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum RemoteImages {
-    /// Always through the RustMail proxy (recommended): the sender doesn't see your IP or when you open it.
-    #[default]
+    /// Always through the RustMail proxy: the sender doesn't see your IP, but learns that the
+    /// message was opened (the proxy fetches the image when it's shown).
     Proxy,
-    /// Blocked until you press "Show images" (or the sender is on your list).
+    /// Blocked until you press "Show images" (or the sender is on your list). The default: nothing
+    /// remote, not even through the proxy, is requested before the user agrees.
+    #[default]
     Ask,
     /// Never loaded.
     Never,
@@ -26,9 +28,9 @@ impl RemoteImages {
 
     pub fn parse(s: &str) -> Self {
         match s {
-            "ask" => RemoteImages::Ask,
+            "proxy" => RemoteImages::Proxy,
             "never" => RemoteImages::Never,
-            _ => RemoteImages::Proxy,
+            _ => RemoteImages::Ask,
         }
     }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlarmClock, AlarmClockOff, Ban, BellOff, Bell, Bookmark, BookmarkX, Check, Filter, FolderInput, MoreVertical, Tag,
+  AlarmClock, AlarmClockOff, Ban, BellOff, Bell, Bookmark, BookmarkX, Check, Filter, FolderInput, Layers, MoreVertical, Tag, UserPlus,
 } from "lucide-react";
 import type { Label } from "../api";
 import { useToast } from "../lib/toast";
@@ -11,6 +11,9 @@ import { Dialog, IconButton } from "../lib/ui";
 import { flattenTree, labelTree, mbox } from "./settings/mailboxApi";
 import { intlLocale } from "../lib/i18n";
 import { t as tGlobal, useT, type MailKey } from "./i18n";
+import { CategoryDialog } from "./features/CategoryDialog";
+import { ContactDialog } from "./features/ContactDialog";
+import { useT as useFeaturesT } from "./features/features.i18n";
 
 /** Closes on a click outside or with Escape. */
 function useDismiss(open: boolean, close: () => void) {
@@ -368,7 +371,10 @@ export function MoreButton({
   const toast = useToast();
   const navigate = useNavigate();
   const t = useT();
+  const ft = useFeaturesT();
   const [blocking, setBlocking] = useState(false);
+  const [categorizing, setCategorizing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const run = async (action: Parameters<typeof mbox.threadState>[1], msg: string) => {
     try {
       await mbox.threadState(threadIds, action);
@@ -401,6 +407,15 @@ export function MoreButton({
             >
               {muted ? t("more.unmute") : t("more.mute")}
             </MenuItem>
+            <MenuItem
+              icon={<Layers size={16} />}
+              onClick={() => {
+                close();
+                setCategorizing(true);
+              }}
+            >
+              {ft("category.menu")}
+            </MenuItem>
             {snoozed && (
               <MenuItem
                 icon={<AlarmClockOff size={16} />}
@@ -425,6 +440,15 @@ export function MoreButton({
                   {t("more.filterLike")}
                 </MenuItem>
                 <MenuItem
+                  icon={<UserPlus size={16} />}
+                  onClick={() => {
+                    close();
+                    setSaving(true);
+                  }}
+                >
+                  {ft("contacts.saveSender")}
+                </MenuItem>
+                <MenuItem
                   icon={<Ban size={16} />}
                   onClick={() => {
                     close();
@@ -438,6 +462,26 @@ export function MoreButton({
           </>
         )}
       </MenuButton>
+      {categorizing && (
+        <CategoryDialog
+          threadIds={threadIds}
+          onClose={() => setCategorizing(false)}
+          onDone={() => {
+            setCategorizing(false);
+            onDone();
+          }}
+        />
+      )}
+      {saving && sender && (
+        <ContactDialog
+          initial={{ name: sender.name ?? "", emails: [sender.email] }}
+          onClose={() => setSaving(false)}
+          onSaved={() => {
+            setSaving(false);
+            toast(ft("contacts.created"));
+          }}
+        />
+      )}
       {blocking && sender && (
         <BlockDialog
           address={sender.email}

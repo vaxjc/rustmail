@@ -8,7 +8,7 @@ import { SourceLink } from "../lib/about";
 import { MOBILE, useMedia } from "../lib/useMedia";
 import { AssistantButton } from "../assistant/AssistantProvider";
 import { MailSearch } from "../mail/ai/organize/AiSearch";
-import { ListTodo } from "lucide-react";
+import { BookUser, ListTodo } from "lucide-react";
 import { HardDrive } from "lucide-react";
 import { FileText } from "lucide-react";
 import { Presentation } from "lucide-react";
@@ -17,13 +17,14 @@ import { TaskReminders, TasksPanelButton, TasksSidePanel } from "../tasks/TasksP
 import type { CommonKey } from "../lib/i18n";
 import { useT } from "./i18n";
 
-export type AppId = "mail" | "calendar" | "meet" | "admin" | "account" | "developers" | "tasks" | "drive" | "docs" | "sheets" | "slides";
+export type AppId = "mail" | "calendar" | "meet" | "admin" | "account" | "developers" | "tasks" | "contacts" | "drive" | "docs" | "sheets" | "slides";
 /** `name`: key of the common catalogue (translated when rendering). */
 type AppDef = { id: AppId; name: CommonKey; to: string; icon: ReactNode; adminOnly?: boolean };
 const APPS: AppDef[] = [
   { id: "mail", name: "app.mail", to: "/mail/inbox", icon: <Mail size={22} /> },
   { id: "calendar", name: "app.calendar", to: "/calendar", icon: <CalendarDays size={22} /> },
   { id: "tasks", name: "app.tasks", to: "/tasks", icon: <ListTodo size={22} /> },
+  { id: "contacts", name: "app.contacts", to: "/contacts", icon: <BookUser size={22} /> },
   { id: "drive", name: "app.drive", to: "/drive", icon: <HardDrive size={22} /> },
   // RustMail editors (see web/src/office/ and docs/office-internals.md). Each editor adds its entry here:
   { id: "sheets", name: "app.sheets", to: "/sheets", icon: <FileSpreadsheet size={22} /> },

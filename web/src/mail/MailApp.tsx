@@ -1,7 +1,8 @@
+import { QuotaBanner } from "./features/QuotaBanner";
 import { Fragment, useCallback, useEffect, useState, type JSX } from "react";
 import { Navigate, NavLink, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  AlarmClock, AlertOctagon, Archive, Bookmark, Filter, Inbox, Layers, Pencil, Plus, Send, Star, Trash2,
+  AlarmClock, AlertOctagon, BookUser, Archive, Bookmark, Filter, Inbox, Layers, Pencil, Plus, Send, Star, Trash2,
 } from "lucide-react";
 import { api, type Category, type Counts, type Folder, type Label, type Thread, type ThreadAction } from "../api";
 import { AppShell } from "../shell/AppShell";
@@ -340,6 +341,13 @@ function MailInner() {
             </Fragment>
           );
         })}
+        {/* The address book has its own page (also in the app switcher). */}
+        <li>
+          <NavLink to="/contacts" className="nav-item">
+            <BookUser size={18} />
+            <span className="label-text">{t("app.contacts")}</span>
+          </NavLink>
+        </li>
       </ul>
       <AiNav status={aiStatus} active={aiView} />
       <div className="nav-section">
@@ -361,6 +369,7 @@ function MailInner() {
         <Pencil size={22} />
       </button>
       <VacationBanner />
+      <QuotaBanner />
       <div className={`mail-pane${split && !composeView && !followupView ? ` mset-split mset-split-${split}` : ""}`}>
         {aiView === "seguimiento" ? (
           <FollowupList available={aiOn && !!aiStatus?.features.triage} reason={aiStatus?.reason} />

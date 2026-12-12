@@ -12,6 +12,7 @@ import { MailApp } from "./mail/MailApp";
 import { MailSettings } from "./mail/settings/MailSettings";
 import { CalendarApp } from "./calendar/CalendarApp";
 import { TasksApp } from "./tasks/TasksApp";
+import { ContactsPage } from "./mail/features/ContactsPage";
 import { DriveApp } from "./drive/DriveApp";
 import { PublicView as DrivePublicView } from "./drive/PublicView";
 import { ProtectedReader } from "./mail/protected/ProtectedReader";
@@ -100,6 +101,7 @@ function Routed() {
         <Route path="/meet/transcripts/:id" element={<RequireAuth><TranscriptView /></RequireAuth>} />
         <Route path="/calendar" element={<RequireAuth><CalendarApp /></RequireAuth>} />
         <Route path="/tasks" element={<RequireAuth><TasksApp /></RequireAuth>} />
+        <Route path="/contacts" element={<RequireAuth><ContactsPage /></RequireAuth>} />
         <Route path="/drive/*" element={<RequireAuth><DriveApp /></RequireAuth>} />
         <Route path="/slides/*" element={<RequireAuth><Lazy><SlidesApp /></Lazy></RequireAuth>} />
         <Route path="/docs/*" element={<RequireAuth><Lazy><DocsApp /></Lazy></RequireAuth>} />

@@ -292,6 +292,20 @@ async fn trackers_are_stripped_and_counted() {
         <table><tr><td style="background-image:url(https://tienda.example/fondo.jpg)">x</td></tr></table>
         <a href="https://tienda.example/oferta?id=7&utm_source=boletin&utm_medium=email&fbclid=xyz">Ver oferta</a>"#;
     let t = app.receive("ana@rustmail.test", &html_mail("Tienda <ofertas@tienda.example>", "Ofertas", "", html)).await;
+    // By default ("ask") nothing remote is in the HTML: not even the proxy is asked before "Show images".
+    let v = app.thread(&ana, &t).await;
+    let m = &v["messages"][0];
+    assert_eq!(m["privacy"]["mode"], "ask");
+    assert_eq!(m["privacy"]["images_blocked"], true);
+    assert_eq!(m["privacy"]["can_show"], true);
+    let body = m["html_body"].as_str().unwrap();
+    assert!(!body.contains("/api/mail/proxy") && !body.contains("src=\"https://") && !body.contains("url("), "{body}");
+    let prefs: Value = ana.get(format!("{}/mail/privacy", app.base)).send().await.unwrap().json().await.unwrap();
+    assert_eq!(prefs["remote_images"], "ask");
+
+    // "Proxy": loaded through RustMail.
+    let r = ana.put(format!("{}/mail/privacy", app.base)).json(&json!({"remote_images": "proxy"})).send().await.unwrap();
+    assert_eq!(r.status(), 200);
     let v = app.thread(&ana, &t).await;
     let m = &v["messages"][0];
     let p = &m["privacy"];

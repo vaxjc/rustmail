@@ -1,7 +1,7 @@
 // "Filters and blocked addresses" tab.
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Ban, Filter, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Ban, Filter, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Label } from "../../api";
 import { useToast } from "../../lib/toast";
 import { Dialog, IconButton } from "../../lib/ui";
@@ -13,6 +13,9 @@ import {
 } from "./mailboxApi";
 import { formatNumber } from "../../lib/i18n";
 import { t as tr, useT } from "./settings.i18n";
+import { t as ftr, useT as useFeaturesT } from "../features/features.i18n";
+import { FilterConditions, cleanConditions, describeCondition } from "../features/FilterConditions";
+import { features } from "../features/featuresApi";
 
 const MB = 1024 * 1024;
 
@@ -25,6 +28,7 @@ export function describeCriteria(c: FilterCriteria): string {
   if (c.not_words) parts.push(tr("filters.notWords", { value: c.not_words }));
   if (c.has_attachment) parts.push(tr("filters.hasAttachment"));
   if (c.size_op && c.size_bytes) parts.push(tr(c.size_op === "larger" ? "filters.sizeLarger" : "filters.sizeSmaller", { size: fmtSize(c.size_bytes) }));
+  for (const x of c.conditions ?? []) parts.push(describeCondition(x));
   return parts.join(" · ");
 }
 
@@ -38,6 +42,7 @@ export function describeActions(a: FilterActions, labels: Label[]): string {
   if (a.delete) parts.push(tr("filters.actDelete"));
   if (a.never_spam) parts.push(tr("filters.actNeverSpam"));
   if (a.important) parts.push(tr("filters.actImportant"));
+  if (a.stop) parts.push(ftr("filters.actStop"));
   return parts.join(" · ");
 }
 
@@ -53,7 +58,26 @@ export function FiltersSettings() {
   const [deleting, setDeleting] = useState<MailFilter | null>(null);
   const toast = useToast();
   const t = useT();
+  const ft = useFeaturesT();
   const allLabels = labels.data?.labels ?? [];
+  const [moving, setMoving] = useState(false);
+
+  // Manual order: filters apply from top to bottom.
+  const move = async (i: number, delta: -1 | 1) => {
+    const ids = (filters.data?.filters ?? []).map((f) => f.id);
+    const j = i + delta;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setMoving(true);
+    try {
+      await features.reorderFilters(ids);
+      await filters.reload();
+    } catch (e) {
+      toast(errMsg(e));
+    } finally {
+      setMoving(false);
+    }
+  };
 
   // Entry shortcuts: ?q=<search> ("Create filter from this search") and ?from=<address> ("Filter messages like this").
   useEffect(() => {
@@ -74,6 +98,7 @@ export function FiltersSettings() {
         <div>
           <h2>{t("filters.title")}</h2>
           <p className="muted small">{t("filters.lead")}</p>
+          <p className="muted small">{ft("filters.orderHint")}</p>
         </div>
         <button type="button" className="btn primary" onClick={() => setEditing({ criteria: {} })}>
           <Plus size={16} /> {t("filters.create")}
@@ -88,7 +113,7 @@ export function FiltersSettings() {
         </EmptyState>
       ) : (
         <ul className="mset-list" aria-label={t("filters.listAria")}>
-          {list.map((f) => (
+          {list.map((f, i) => (
             <li key={f.id} className="mset-list-row">
               <div className="mset-filter-desc">
                 <div>
@@ -98,6 +123,16 @@ export function FiltersSettings() {
                 <div className="muted small">{t("filters.then", { actions: describeActions(f.actions, allLabels) })}</div>
               </div>
               <div className="mset-list-actions">
+                {list.length > 1 && (
+                  <>
+                    <IconButton label={ft("filters.moveUp")} disabled={moving || i === 0} onClick={() => void move(i, -1)}>
+                      <ArrowUp size={18} />
+                    </IconButton>
+                    <IconButton label={ft("filters.moveDown")} disabled={moving || i === list.length - 1} onClick={() => void move(i, 1)}>
+                      <ArrowDown size={18} />
+                    </IconButton>
+                  </>
+                )}
                 <IconButton label={t("filters.editAria")} onClick={() => setEditing(f)}>
                   <Pencil size={18} />
                 </IconButton>
@@ -158,8 +193,10 @@ function FilterDialog({
   onSaved: (applied: number, wasNew: boolean) => void;
 }) {
   const t = useT();
+  const ft = useFeaturesT();
   const existing = "id" in initial ? initial : null;
   const [c, setC] = useState<FilterCriteria>(initial.criteria);
+  const [conds, setConds] = useState(initial.criteria.conditions ?? []);
   const [a, setA] = useState<FilterActions>(existing?.actions ?? {});
   const [sizeMb, setSizeMb] = useState(initial.criteria.size_bytes ? String(+(initial.criteria.size_bytes / MB).toFixed(2)) : "");
   const [step, setStep] = useState<1 | 2>(1);
@@ -180,8 +217,10 @@ function FilterDialog({
       out.size_op = c.size_op;
       out.size_bytes = Math.round(mb * MB);
     }
+    const advanced = cleanConditions(conds);
+    if (advanced.length) out.conditions = advanced;
     return out;
-  }, [c, sizeMb]);
+  }, [c, sizeMb, conds]);
   const hasCriteria = Object.keys(criteria).length > 0;
   const hasActions = Object.values(a).some((v) => v === true || (typeof v === "string" && v));
 
@@ -283,6 +322,7 @@ function FilterDialog({
             <input type="checkbox" checked={!!c.has_attachment} onChange={(e) => setC({ ...c, has_attachment: e.target.checked })} />
             <span>{t("filters.hasAttachment")}</span>
           </label>
+          <FilterConditions value={conds} onChange={setConds} />
         </div>
       ) : (
         <div className="mset-form">
@@ -347,6 +387,7 @@ function FilterDialog({
           {check("delete", t("filters.checkDelete"))}
           {check("never_spam", t("filters.checkNeverSpam"))}
           {check("important", t("filters.checkImportant"))}
+          {check("stop", ft("filters.checkStop"))}
           {preview && preview.count > 0 && (
             <label className="mset-check mset-apply">
               <input type="checkbox" checked={applyExisting} onChange={(e) => setApplyExisting(e.target.checked)} />

@@ -3,7 +3,8 @@
 //! and applying a filter to existing mail.
 //!
 //! Order when a message arrives in a mailbox with a user:
-//! 1. Filters (in creation order; actions add up).
+//! 1. Filters (in the user's order; actions add up until one says "stop"). The sender's manual
+//!    category ("always put mail from this sender in Promotions") replaces the automatic one.
 //! 2. Folder: Inbox → Archive (skip the Inbox) → Trash (delete) → Spam (blocked, unless "never spam").
 //! 3. After saving: muted → Archive; snoozed → back to the Inbox; star, labels, "Important".
 //! 4. Forwards (filters + auto-forwarding) and auto-reply, except Spam and Trash. If they fail,
@@ -48,8 +49,80 @@ pub enum SizeOp {
     Smaller,
 }
 
+/// What an advanced condition looks at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CondField {
+    /// Any header, by name (`header`).
+    Header,
+    /// `Name <address>` of the sender.
+    From,
+    /// Every To and Cc recipient.
+    To,
+    Subject,
+    /// Text body.
+    Body,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CondOp {
+    Contains,
+    NotContains,
+    /// The whole value, ignoring case, accents and surrounding spaces.
+    Equals,
+    /// Regular expression (case-insensitive), see [`compile_regex`].
+    Matches,
+    NotMatches,
+    /// Headers only: the header is present (with any value) or absent.
+    Exists,
+    NotExists,
+}
+
+/// Advanced condition: a field (or any header), an operator and a value. All of a filter's
+/// conditions must hold, together with the simple criteria.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Condition {
+    pub field: CondField,
+    /// Header name (only with `field: header`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub header: String,
+    pub op: CondOp,
+    #[serde(default)]
+    pub value: String,
+}
+
+/// At most this many advanced conditions per filter.
+pub const MAX_CONDITIONS: usize = 20;
+/// Longest regular expression accepted (characters).
+pub const MAX_REGEX_CHARS: usize = 500;
+/// Compiled program and lazy DFA limits: a pathological pattern fails to compile instead of
+/// using memory. The `regex` crate always runs in linear time (no backtracking).
+const REGEX_SIZE_LIMIT: usize = 1 << 20;
+
+/// Compiles a filter's regular expression (case-insensitive) with size limits.
+pub fn compile_regex(pattern: &str) -> Result<regex::Regex, String> {
+    if pattern.chars().count() > MAX_REGEX_CHARS {
+        return Err(format!("The regular expression is too long (maximum {MAX_REGEX_CHARS} characters)"));
+    }
+    regex::RegexBuilder::new(pattern)
+        .case_insensitive(true)
+        .size_limit(REGEX_SIZE_LIMIT)
+        .dfa_size_limit(REGEX_SIZE_LIMIT)
+        .nest_limit(64)
+        .build()
+        .map_err(|e| match e {
+            regex::Error::CompiledTooBig(_) => "The regular expression is too complex".to_string(),
+            _ => {
+                let detail = e.to_string().lines().last().unwrap_or("").trim().to_string();
+                format!("Invalid regular expression: {}", util::truncate_chars(&detail, 200))
+            }
+        })
+}
+
 /// Filter criteria. Free text: space-separated terms (all must appear), `"phrase"`,
 /// and `OR` between terms for alternatives. In `from` and `to` a comma also means `OR`.
+/// `conditions` add any header, exact values and regular expressions.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Criteria {
@@ -62,6 +135,12 @@ pub struct Criteria {
     pub size_op: Option<SizeOp>,
     /// Bytes.
     pub size_bytes: Option<i64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub conditions: Vec<Condition>,
+}
+
+fn valid_header_name(n: &str) -> bool {
+    !n.is_empty() && n.len() <= 100 && n.bytes().all(|b| b.is_ascii_graphic() && b != b':')
 }
 
 impl Criteria {
@@ -75,20 +154,70 @@ impl Criteria {
             (Some(_), _) => return Err("Enter a size greater than zero".into()),
             (None, _) => self.size_bytes = None,
         }
+        if self.conditions.len() > MAX_CONDITIONS {
+            return Err(format!("A filter can have at most {MAX_CONDITIONS} conditions"));
+        }
+        for c in &mut self.conditions {
+            c.header = c.header.trim().to_string();
+            if c.field == CondField::Header {
+                if !valid_header_name(&c.header) {
+                    return Err("Enter a valid header name (letters, digits and dashes, without “:”)".into());
+                }
+            } else {
+                c.header.clear();
+                if matches!(c.op, CondOp::Exists | CondOp::NotExists) {
+                    return Err("“Exists” and “doesn't exist” only apply to headers".into());
+                }
+            }
+            if matches!(c.op, CondOp::Exists | CondOp::NotExists) {
+                c.value.clear();
+                continue;
+            }
+            if !matches!(c.op, CondOp::Matches | CondOp::NotMatches) {
+                c.value = c.value.trim().to_string();
+            }
+            c.value = util::truncate_chars(&c.value, 1000);
+            if c.value.is_empty() {
+                return Err("Each condition needs a value".into());
+            }
+            if matches!(c.op, CondOp::Matches | CondOp::NotMatches) {
+                compile_regex(&c.value)?;
+            }
+        }
         let empty = self.from.is_empty()
             && self.to.is_empty()
             && self.subject.is_empty()
             && self.has_words.is_empty()
             && self.not_words.is_empty()
             && !self.has_attachment
-            && self.size_op.is_none();
+            && self.size_op.is_none()
+            && self.conditions.is_empty();
         if empty {
             return Err("The filter needs at least one criterion".into());
         }
         Ok(self)
     }
 
+    /// Some condition looks at headers (they aren't stored: existing mail needs the original MIME).
+    pub fn needs_headers(&self) -> bool {
+        self.conditions.iter().any(|c| c.field == CondField::Header)
+    }
+
+    /// The criteria with their regular expressions compiled once (for evaluating many messages).
+    pub fn matcher(&self) -> Matcher<'_> {
+        let regexes = self
+            .conditions
+            .iter()
+            .map(|c| if matches!(c.op, CondOp::Matches | CondOp::NotMatches) { compile_regex(&c.value).ok() } else { None })
+            .collect();
+        Matcher { c: self, regexes }
+    }
+
     pub fn matches(&self, f: &Facts) -> bool {
+        self.matcher().matches(f)
+    }
+
+    fn simple_matches(&self, f: &Facts) -> bool {
         let from = fold(&format!("{} {}", f.from_addr, f.from_name));
         let to = fold(&f.to.join(" "));
         let subject = fold(&f.subject);
@@ -110,6 +239,47 @@ impl Criteria {
     }
 }
 
+/// [`Criteria`] ready to evaluate (see [`Criteria::matcher`]).
+pub struct Matcher<'a> {
+    c: &'a Criteria,
+    regexes: Vec<Option<regex::Regex>>,
+}
+
+impl Matcher<'_> {
+    pub fn matches(&self, f: &Facts) -> bool {
+        self.c.simple_matches(f) && self.c.conditions.iter().zip(&self.regexes).all(|(c, re)| condition_matches(c, re.as_ref(), f))
+    }
+}
+
+fn condition_matches(c: &Condition, re: Option<&regex::Regex>, f: &Facts) -> bool {
+    let values: Vec<String> = match c.field {
+        CondField::Header => {
+            let name = c.header.to_ascii_lowercase();
+            f.headers.iter().filter(|(n, _)| *n == name).map(|(_, v)| v.clone()).collect()
+        }
+        CondField::From => vec![if f.from_name.is_empty() { f.from_addr.clone() } else { format!("{} <{}>", f.from_name, f.from_addr) }],
+        CondField::To => f.to.clone(),
+        CondField::Subject => vec![f.subject.clone()],
+        CondField::Body => vec![f.body.clone()],
+    };
+    let one = |v: &str| -> bool {
+        match c.op {
+            CondOp::Contains | CondOp::NotContains => fold(v).contains(&fold(&c.value)),
+            CondOp::Equals => fold(v.trim()) == fold(c.value.trim()),
+            // An expression that can't be compiled never matches.
+            CondOp::Matches | CondOp::NotMatches => re.is_some_and(|r| r.is_match(v)),
+            CondOp::Exists | CondOp::NotExists => true,
+        }
+    };
+    match c.op {
+        CondOp::Exists => !values.is_empty(),
+        CondOp::NotExists => values.is_empty(),
+        // Negative operators: no occurrence of the field may match (an absent header satisfies them).
+        CondOp::NotContains | CondOp::NotMatches => !values.iter().any(|v| one(v)),
+        _ => values.iter().any(|v| one(v)),
+    }
+}
+
 /// Filter actions.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -125,6 +295,8 @@ pub struct Actions {
     pub delete: bool,
     pub never_spam: bool,
     pub important: bool,
+    /// Don't apply the filters that come after this one.
+    pub stop: bool,
 }
 
 impl Actions {
@@ -136,7 +308,8 @@ impl Actions {
             || self.forward_to.is_some()
             || self.delete
             || self.never_spam
-            || self.important)
+            || self.important
+            || self.stop)
     }
 }
 
@@ -151,6 +324,8 @@ pub struct Facts {
     pub body: String,
     pub has_attachment: bool,
     pub size: i64,
+    /// Headers (lowercase name, unfolded and decoded value), only when some filter needs them.
+    pub headers: Vec<(String, String)>,
 }
 
 impl Facts {
@@ -163,8 +338,29 @@ impl Facts {
             body: p.text_body.clone().unwrap_or_else(|| p.snippet.clone()),
             has_attachment: p.has_attachments,
             size: size as i64,
+            headers: Vec::new(),
         }
     }
+}
+
+/// Every header of a MIME message: lowercase name and value without line folding, with
+/// RFC 2047 encoded words (`=?utf-8?…?=`) decoded.
+pub fn header_list(raw: &[u8]) -> Vec<(String, String)> {
+    let Some(msg) = MessageParser::default().parse_headers(raw) else { return Vec::new() };
+    msg.headers_raw()
+        .map(|(name, value)| {
+            let unfolded = value.replace("\r\n", "").replace('\n', "");
+            let v = unfolded.trim();
+            let decoded = if v.contains("=?") {
+                // The parser decodes encoded words in free-text headers such as Subject.
+                let probe = format!("Subject: {v}\r\n\r\n");
+                MessageParser::default().parse_headers(probe.as_bytes()).and_then(|m| m.subject().map(str::to_string))
+            } else {
+                None
+            };
+            (name.to_ascii_lowercase(), decoded.unwrap_or_else(|| v.to_string()))
+        })
+        .collect()
 }
 
 /// Lowercase and without accents (like the search index).
@@ -252,9 +448,10 @@ pub struct StoredFilter {
     pub actions: Actions,
 }
 
+/// A user's filters in the order they apply.
 pub async fn load_filters(db: &Db, user_id: &str) -> Result<Vec<StoredFilter>, sqlx::Error> {
     let rows: Vec<(String, String, String)> =
-        sqlx::query_as("SELECT id, criteria, actions FROM mail_filters WHERE user_id = $1 ORDER BY created_at, id")
+        sqlx::query_as("SELECT id, criteria, actions FROM mail_filters WHERE user_id = $1 ORDER BY position, created_at, id")
             .bind(user_id)
             .fetch_all(db)
             .await?;
@@ -264,6 +461,20 @@ pub async fn load_filters(db: &Db, user_id: &str) -> Result<Vec<StoredFilter>, s
             Some(StoredFilter { id, criteria: serde_json::from_str(&c).ok()?, actions: serde_json::from_str(&a).ok()? })
         })
         .collect())
+}
+
+/// The tab the user chose for mail from this sender ("always put it in Promotions"), if any.
+pub async fn sender_category(db: &Db, user_id: &str, sender: &str) -> Result<Option<crate::category::Category>, sqlx::Error> {
+    let sender = util::normalize_address(sender);
+    if sender.is_empty() {
+        return Ok(None);
+    }
+    let c: Option<String> = sqlx::query_scalar("SELECT category FROM sender_categories WHERE user_id = $1 AND address = $2")
+        .bind(user_id)
+        .bind(&sender)
+        .fetch_optional(db)
+        .await?;
+    Ok(c.as_deref().and_then(crate::category::Category::parse))
 }
 
 pub async fn is_blocked(db: &Db, user_id: &str, sender: &str) -> Result<bool, sqlx::Error> {
@@ -384,18 +595,32 @@ pub async fn deliver(
         return Ok(());
     };
 
-    let facts = Facts::from_parsed(p, job.size);
+    // Manual category for this sender (chosen when moving a conversation between tabs).
+    let recategorized;
+    let p = match sender_category(&ing.db, &user.id, &p.from_addr).await? {
+        Some(c) if c != p.category => {
+            recategorized = ParsedMail { category: c, ..p.clone() };
+            &recategorized
+        }
+        _ => p,
+    };
+    let filters = load_filters(&ing.db, &user.id).await?;
+    let mut facts = Facts::from_parsed(p, job.size);
+    if filters.iter().any(|f| f.criteria.needs_headers()) {
+        facts.headers = header_list(raw);
+    }
     // Vault: only routing header filters (sender, recipient, attachments, size).
     let vault = crate::vault::is_vault_mailbox(&ing.db, &rcpt.mailbox_id).await;
     crate::vault::observe_autocrypt(&ing.db, &user, &p.from_addr, &v.dmarc, raw).await;
     let mut acts = Actions::default();
     let mut labels: Vec<String> = Vec::new();
     let mut forwards: Vec<String> = Vec::new();
-    for f in load_filters(&ing.db, &user.id).await? {
+    for f in filters {
         if (vault && crate::vault::filter_uses_content(&f.criteria)) || !f.criteria.matches(&facts) {
             continue;
         }
         let a = f.actions;
+        let stop = a.stop;
         acts.archive |= a.archive;
         acts.mark_read |= a.mark_read;
         acts.star |= a.star;
@@ -404,6 +629,9 @@ pub async fn deliver(
         acts.important |= a.important;
         labels.extend(a.label_id);
         forwards.extend(a.forward_to);
+        if stop {
+            break;
+        }
     }
     let blocked = is_blocked(&ing.db, &user.id, &p.from_addr).await?;
 
@@ -849,21 +1077,27 @@ pub async fn run_sweeper(db: Db, events: Events, mut shutdown: watch::Receiver<b
 
 /// Conversations (id, subject) with some message matching the criteria, most recent first.
 /// Looks at up to `EXISTING_SCAN_LIMIT` messages; never Trash or Sent; Spam only if `include_spam`.
+/// With header conditions the original MIME of each message is read: fewer messages are checked.
+const EXISTING_HEADER_SCAN_LIMIT: i64 = 1000;
+
 pub async fn matching_threads(
     db: &Db,
+    blobs: &dyn crate::blob::BlobStore,
     mailbox_id: &str,
     c: &Criteria,
     include_spam: bool,
-) -> Result<Vec<(String, Option<String>)>, sqlx::Error> {
+) -> anyhow::Result<Vec<(String, Option<String>)>> {
+    let needs_headers = c.needs_headers();
+    let matcher = c.matcher();
     let rows = sqlx::query(
         "SELECT m.thread_id, t.subject AS tsubject, m.from_addr, m.from_name, m.to_addrs, m.cc_addrs, m.subject, m.text_body, m.snippet,
-                m.has_attachments, m.size, m.folder
+                m.has_attachments, m.size, m.folder, m.blob_key, m.vault
          FROM messages m JOIN threads t ON t.id = m.thread_id
          WHERE m.mailbox_id = $1 AND m.folder NOT IN ('trash', 'sent')
          ORDER BY m.received_at DESC LIMIT $2",
     )
     .bind(mailbox_id)
-    .bind(EXISTING_SCAN_LIMIT)
+    .bind(if needs_headers { EXISTING_HEADER_SCAN_LIMIT } else { EXISTING_SCAN_LIMIT })
     .fetch_all(db)
     .await?;
     let mut seen = BTreeSet::new();
@@ -880,7 +1114,7 @@ pub async fn matching_threads(
             |v: Option<String>| -> Vec<String> { v.unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(str::to_string).collect() };
         let mut to = split(r.get("to_addrs"));
         to.extend(split(r.get("cc_addrs")));
-        let f = Facts {
+        let mut f = Facts {
             from_addr: r.get("from_addr"),
             from_name: r.get::<Option<String>, _>("from_name").unwrap_or_default(),
             to,
@@ -888,8 +1122,22 @@ pub async fn matching_threads(
             body: r.get::<Option<String>, _>("text_body").or_else(|| r.get("snippet")).unwrap_or_default(),
             has_attachment: r.get::<bool, _>("has_attachments"),
             size: r.get("size"),
+            headers: Vec::new(),
         };
-        if c.matches(&f) {
+        if needs_headers {
+            // Vault messages are stored encrypted: their headers can't be read here.
+            if r.get::<bool, _>("vault") {
+                continue;
+            }
+            match blobs.get(&r.get::<String, _>("blob_key")).await {
+                Ok(raw) => f.headers = header_list(&raw),
+                Err(e) => {
+                    warn!(error = %e, "could not read a message to check its headers");
+                    continue;
+                }
+            }
+        }
+        if matcher.matches(&f) {
             seen.insert(tid.clone());
             out.push((tid, r.get("tsubject")));
         }
@@ -898,8 +1146,8 @@ pub async fn matching_threads(
 }
 
 /// Applies the actions (except forwarding) to existing conversations matching the criteria.
-pub async fn apply_existing(db: &Db, user: &User, c: &Criteria, a: &Actions) -> anyhow::Result<usize> {
-    let threads = matching_threads(db, &user.mailbox_id, c, a.never_spam).await?;
+pub async fn apply_existing(db: &Db, blobs: &dyn crate::blob::BlobStore, user: &User, c: &Criteria, a: &Actions) -> anyhow::Result<usize> {
+    let threads = matching_threads(db, blobs, &user.mailbox_id, c, a.never_spam).await?;
     let mut tx = db.begin().await?;
     let mb = &user.mailbox_id;
     for (id, _) in &threads {
@@ -1010,7 +1258,73 @@ mod tests {
             body: "Adjunto la factura. Gracias.".into(),
             has_attachment: true,
             size: 2_000_000,
+            headers: vec![
+                ("x-mailer".into(), "Facturador 3.2".into()),
+                ("list-id".into(), "<avisos.cliente.example>".into()),
+                ("received".into(), "from a".into()),
+                ("received".into(), "from b".into()),
+            ],
         }
+    }
+
+    fn cond(field: CondField, header: &str, op: CondOp, value: &str) -> Criteria {
+        Criteria { conditions: vec![Condition { field, header: header.into(), op, value: value.into() }], ..Default::default() }
+    }
+
+    #[test]
+    fn advanced_conditions() {
+        let f = facts();
+        use CondField::*;
+        use CondOp::*;
+        assert!(cond(Header, "X-Mailer", Contains, "facturador").matches(&f), "header names ignore case");
+        assert!(!cond(Header, "X-Mailer", NotContains, "facturador").matches(&f));
+        assert!(cond(Header, "X-Spam-Flag", NotContains, "yes").matches(&f), "an absent header doesn't contain anything");
+        assert!(cond(Header, "List-Id", Exists, "").matches(&f));
+        assert!(cond(Header, "X-Spam-Flag", NotExists, "").matches(&f));
+        assert!(!cond(Header, "List-Id", NotExists, "").matches(&f));
+        assert!(cond(Header, "Received", Equals, "FROM B").matches(&f), "any occurrence");
+        assert!(cond(Header, "List-Id", Matches, r"^<avisos\.").matches(&f));
+        assert!(cond(Subject, "", Matches, r"factura\s+de\s+(enero|diciembre)").matches(&f));
+        assert!(cond(Subject, "", Equals, "factura de diciembre").matches(&f));
+        assert!(!cond(Subject, "", Equals, "factura").matches(&f));
+        assert!(cond(From, "", Matches, r"@cliente\.example>$").matches(&f));
+        assert!(cond(To, "", Contains, "ventas@").matches(&f));
+        assert!(cond(Body, "", NotMatches, r"\bpedido\b").matches(&f));
+        // Combined with the simple criteria (AND).
+        let mut c = cond(Header, "X-Mailer", Contains, "facturador");
+        c.from = "bob@x.com".into();
+        assert!(!c.matches(&f));
+    }
+
+    #[test]
+    fn condition_validation() {
+        use CondField::*;
+        use CondOp::*;
+        assert!(cond(Header, "X Bad:", Contains, "x").normalized().is_err());
+        assert!(cond(Header, "", Contains, "x").normalized().is_err());
+        assert!(cond(Subject, "", Exists, "").normalized().is_err());
+        assert!(cond(Subject, "", Contains, "  ").normalized().is_err());
+        assert!(cond(Subject, "", Matches, "(unclosed").normalized().is_err());
+        assert!(cond(Subject, "", Matches, &"a".repeat(MAX_REGEX_CHARS + 1)).normalized().is_err());
+        // A pattern whose compiled program would be huge is refused instead of using memory.
+        assert!(compile_regex(r"\w{1000}\w{1000}\w{1000}").is_err());
+        let ok = cond(Header, " List-Id ", Exists, "ignored").normalized().unwrap();
+        assert_eq!((ok.conditions[0].header.as_str(), ok.conditions[0].value.as_str()), ("List-Id", ""));
+        let many = Criteria {
+            conditions: vec![Condition { field: Subject, header: String::new(), op: Contains, value: "x".into() }; MAX_CONDITIONS + 1],
+            ..Default::default()
+        };
+        assert!(many.normalized().is_err());
+        // Old filters without conditions keep their JSON shape.
+        let json = serde_json::to_value(Criteria { from: "a".into(), ..Default::default() }).unwrap();
+        assert!(json.get("conditions").is_none());
+    }
+
+    #[test]
+    fn headers_are_unfolded_and_decoded() {
+        let h = header_list(b"From: a@b.com\r\nX-Tag: uno\r\n dos\r\nX-Enc: =?utf-8?q?caf=C3=A9?=\r\n\r\nbody");
+        assert!(h.contains(&("x-tag".to_string(), "uno dos".to_string())), "{h:?}");
+        assert!(h.contains(&("x-enc".to_string(), "café".to_string())), "{h:?}");
     }
 
     #[test]

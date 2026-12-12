@@ -306,6 +306,7 @@ impl SmtpServer {
                         reply(&mut writer, "552 5.3.4 Message exceeds the maximum size").await?;
                     } else {
                         s.mail_from = Some(from);
+                        s.declared_size = size.map(|n| n as u64);
                         reply(&mut writer, "250 2.1.0 OK").await?;
                     }
                 }
@@ -317,12 +318,22 @@ impl SmtpServer {
                     } else {
                         let msg = match self.directory.check_recipient(&to).await {
                             Ok(RcptCheck::Accept(mailboxes)) => {
-                                for mailbox_id in mailboxes {
-                                    if !s.rcpts.iter().any(|r| r.mailbox_id == mailbox_id) {
-                                        s.rcpts.push(InboundRecipient { address: to.clone(), mailbox_id });
+                                // Storage quotas: full mailboxes don't receive (for a list, only its other members do).
+                                match self.directory.with_room(mailboxes, s.declared_size).await {
+                                    Ok((room, None)) => {
+                                        for mailbox_id in room {
+                                            if !s.rcpts.iter().any(|r| r.mailbox_id == mailbox_id) {
+                                                s.rcpts.push(InboundRecipient { address: to.clone(), mailbox_id });
+                                            }
+                                        }
+                                        "250 2.1.5 OK"
+                                    }
+                                    Ok((_, Some(refusal))) => refusal,
+                                    Err(e) => {
+                                        warn!(error = %e, "quota lookup failed");
+                                        "451 4.3.0 Temporary error, try again later"
                                     }
                                 }
-                                "250 2.1.5 OK"
                             }
                             // Rejection at RCPT: the sender finds out right away, without us having to receive the body.
                             Ok(RcptCheck::UnknownUser) => "550 5.1.1 No such mailbox",
@@ -498,6 +509,8 @@ enum DataOutcome {
 struct Session {
     helo: Option<String>,
     mail_from: Option<String>,
+    /// `SIZE=` declared in `MAIL FROM` (checked against mailbox quotas at `RCPT TO`).
+    declared_size: Option<u64>,
     rcpts: Vec<InboundRecipient>,
     errors: usize,
 }
@@ -505,6 +518,7 @@ struct Session {
 impl Session {
     fn reset(&mut self) {
         self.mail_from = None;
+        self.declared_size = None;
         self.rcpts.clear();
     }
 

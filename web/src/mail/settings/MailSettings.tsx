@@ -1,7 +1,7 @@
 // Mail settings (/mail/settings/:tab): General, Labels, Inbox, Filters and
 // blocked addresses, Forwarding, Auto-reply and Compose.
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "../../shell/AppShell";
 import { MOBILE, useMedia } from "../../lib/useMedia";
@@ -19,6 +19,8 @@ import { PrivacySettings } from "./PrivacySettings";
 import { HiddenAliasesSettings } from "../protected/HiddenAliasesSettings";
 import { LOCALE_NAMES, useLocale } from "../../lib/i18n";
 import { useT } from "./settings.i18n";
+import { StorageSettings } from "../features/StorageSettings";
+import { SenderCategoriesSection } from "../features/CategoryDialog";
 
 export const SETTINGS_TABS = [
   { id: "general", nameKey: "tab.general" },
@@ -31,6 +33,7 @@ export const SETTINGS_TABS = [
   { id: "ia", nameKey: "tab.ai" },
   { id: "privacidad", nameKey: "tab.privacy" },
   { id: "alias", nameKey: "tab.aliases" },
+  { id: "almacenamiento", nameKey: "tab.storage" },
 ] as const;
 type TabId = (typeof SETTINGS_TABS)[number]["id"];
 
@@ -43,6 +46,13 @@ export function MailSettings() {
 }
 
 function SettingsInner() {
+  const params = useParams<{ tab?: string }>();
+  // The address book used to be a settings tab: it has its own page now.
+  if (params.tab === "contactos") return <Navigate to="/contacts" replace />;
+  return <SettingsTabs />;
+}
+
+function SettingsTabs() {
   const params = useParams<{ tab?: string }>();
   const navigate = useNavigate();
   const t = useT();
@@ -121,6 +131,7 @@ function SettingsInner() {
           {tab === "ia" && <AiSettings />}
           {tab === "privacidad" && <PrivacySettings />}
           {tab === "alias" && <HiddenAliasesSettings />}
+          {tab === "almacenamiento" && <StorageSettings />}
         </div>
       </div>
     </AppShell>
@@ -303,6 +314,7 @@ function InboxSettings() {
         />
       </SettingRow>
       <SavedStatus text={status} />
+      <SenderCategoriesSection />
     </div>
   );
 }

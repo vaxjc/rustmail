@@ -247,6 +247,7 @@ kbd {
 .app-tile:hover { background: var(--hover); }
 .app-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: #fff; }
 .app-mail { background: var(--brand); }
+.app-contacts { background: #0d9488; }
 .app-calendar { background: var(--accent); }
 .app-meet { background: var(--amber); }
 .app-docs { background: #2563eb; }
@@ -723,6 +724,12 @@ kbd {
 .adm-card h2 { font-size: 16px; margin-bottom: 8px; }
 .adm-card-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .adm-card-head h2 { margin: 0; }
+/* Cards after a page's main table (e.g. Users): separated from the table and from each other. */
+.adm-sections { display: flex; flex-direction: column; gap: 20px; margin-top: 28px; }
+.adm-sections > .adm-card { margin-bottom: 0; padding: 22px 26px 24px; }
+.adm-sections .adm-card-head { margin-bottom: 12px; }
+.adm-sections .adm-hint { margin: 0 0 16px; }
+@media (max-width: 600px) { .adm-sections { gap: 16px; margin-top: 20px; } .adm-sections > .adm-card { padding: 18px 16px 20px; } }
 .adm-subsection { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 .adm-subsection h3 { font-size: 15px; margin-bottom: 6px; }
 .adm-lead { margin: 0 0 14px; }

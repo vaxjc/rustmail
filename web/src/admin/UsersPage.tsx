@@ -1,6 +1,8 @@
+import { MailQuotaDefaultCard, UserQuotaDialog } from "../mail/features/AdminQuotas";
+import { useT as useMailFeaturesT } from "../mail/features/features.i18n";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Ban, Camera, CheckCircle2, ImageOff, KeyRound, Pencil, Search, Shield, ShieldOff, Smartphone, Trash2, UserPlus, Users } from "lucide-react";
+import { Ban, Camera, CheckCircle2, HardDrive, ImageOff, KeyRound, Pencil, Search, Shield, ShieldOff, Smartphone, Trash2, UserPlus, Users } from "lucide-react";
 import { api, type AdminUser } from "../api";
 import { useAuth } from "../lib/auth";
 import { listDate, relative } from "../lib/format";
@@ -32,7 +34,11 @@ type Modal =
 
 export function UsersPage() {
   const t = useT();
+  const ft = useMailFeaturesT();
   usePageTitle(t("nav.users"));
+  // Mail storage of one user (⋮ menu → "Mail storage…"); `quotaVersion` refreshes the default card.
+  const [quotaUser, setQuotaUser] = useState<AdminUser | null>(null);
+  const [quotaVersion, setQuotaVersion] = useState(0);
   const { user: me } = useAuth();
   const toast = useToast();
   const users = useApi(() => api.adminUsers().then((r) => r.users));
@@ -161,6 +167,7 @@ export function UsersPage() {
                                     })
                                     .catch((err) => toast(errMsg(err))),
                               },
+                              { label: ft("admin.menuItem"), icon: <HardDrive size={16} />, onSelect: () => setQuotaUser(u) },
                               { label: t("users.resetPassword"), icon: <KeyRound size={16} />, onSelect: () => setModal({ kind: "password", user: u }) },
                               {
                                 label: t("users.resetMfa"),
@@ -216,6 +223,7 @@ export function UsersPage() {
         </>
       )}
 
+      <div className="adm-sections">
       <SecurityPolicyCard
         policy={sec.policy}
         onSaved={(p) => sec.setPolicy(p)}
@@ -223,6 +231,12 @@ export function UsersPage() {
       />
       {sec.error && <ErrorBox error={sec.error} onRetry={() => void sec.reload()} />}
       <SendLimitsCard />
+      {/* Mail storage: the default limit here; each user's own limit from the row's ⋮ menu. */}
+      <MailQuotaDefaultCard version={quotaVersion} />
+      </div>
+      {quotaUser && (
+        <UserQuotaDialog userId={quotaUser.id} email={quotaUser.email} onClose={() => setQuotaUser(null)} onSaved={() => setQuotaVersion((v) => v + 1)} />
+      )}
 
       {modal?.kind === "photo" && (
         <AvatarEditor
