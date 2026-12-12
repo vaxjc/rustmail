@@ -139,6 +139,45 @@ pub async fn user_by_email(db: &Db, email: &str) -> anyhow::Result<Option<User>>
         .await?)
 }
 
+/// Result of [`set_admin`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdminChange {
+    Changed,
+    /// It already had that role.
+    Unchanged,
+    NotFound,
+    /// It's the only active administrator: removing the role would leave no one to administer.
+    LastAdmin,
+}
+
+/// Gives or removes the administrator role (the `rustmail promote` and `demote` commands, without the
+/// web app). Never leaves the installation without an active administrator.
+pub async fn set_admin(db: &Db, email: &str, admin: bool) -> anyhow::Result<AdminChange> {
+    let mut tx = db.begin().await?;
+    // Serializes concurrent changes of the role (two demotes at the same time).
+    sqlx::query("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE").execute(&mut *tx).await?;
+    let row: Option<(String, bool, bool)> = sqlx::query_as("SELECT id, is_admin, disabled FROM users WHERE email = $1")
+        .bind(util::normalize_address(email))
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some((id, is_admin, disabled)) = row else { return Ok(AdminChange::NotFound) };
+    if is_admin == admin {
+        return Ok(AdminChange::Unchanged);
+    }
+    if !admin && !disabled {
+        let others: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE is_admin = TRUE AND disabled = FALSE AND id != $1")
+            .bind(&id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if others == 0 {
+            return Ok(AdminChange::LastAdmin);
+        }
+    }
+    sqlx::query("UPDATE users SET is_admin = $1 WHERE id = $2").bind(admin).bind(&id).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(AdminChange::Changed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,5 +200,23 @@ mod tests {
         assert!(!b.is_admin);
         sqlx::query("UPDATE users SET disabled = TRUE WHERE id = $1").bind(&b.id).execute(&db).await.unwrap();
         assert!(authenticate(&db, "b@rustmail.test", "secreto456").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn promote_and_demote() {
+        let tdb = crate::db::testing::new().await;
+        let db = tdb.pool.clone();
+        create_user(&db, "ana@rustmail.test", "Ana", "secreto123").await.unwrap();
+        create_user(&db, "bea@rustmail.test", "Bea", "secreto123").await.unwrap();
+        assert_eq!(set_admin(&db, "nadie@rustmail.test", true).await.unwrap(), AdminChange::NotFound);
+        assert_eq!(set_admin(&db, "ana@rustmail.test", false).await.unwrap(), AdminChange::LastAdmin);
+        assert_eq!(set_admin(&db, "Bea@RustMail.test", true).await.unwrap(), AdminChange::Changed);
+        assert_eq!(set_admin(&db, "bea@rustmail.test", true).await.unwrap(), AdminChange::Unchanged);
+        assert_eq!(set_admin(&db, "ana@rustmail.test", false).await.unwrap(), AdminChange::Changed);
+        assert!(!user_by_email(&db, "ana@rustmail.test").await.unwrap().unwrap().is_admin);
+        // A disabled admin doesn't count as the one left.
+        sqlx::query("UPDATE users SET disabled = TRUE WHERE email = 'ana@rustmail.test'").execute(&db).await.unwrap();
+        set_admin(&db, "ana@rustmail.test", true).await.unwrap();
+        assert_eq!(set_admin(&db, "bea@rustmail.test", false).await.unwrap(), AdminChange::LastAdmin);
     }
 }

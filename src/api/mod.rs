@@ -6,6 +6,7 @@ pub(crate) mod ai;
 mod ai_agent;
 mod ai_organize;
 mod ai_write;
+mod audit;
 mod auth;
 pub(crate) mod avatars;
 mod booking;
@@ -28,9 +29,11 @@ mod meet_transcripts;
 mod ops;
 mod privacy;
 mod protected;
+mod recovery;
 pub(crate) mod security;
 mod send_limits;
 mod slides;
+mod sso;
 mod tasks;
 mod ws;
 
@@ -234,6 +237,8 @@ impl FromRequestParts<AppState> for AdminUser {
         if !u.is_admin {
             return Err(ApiError(StatusCode::FORBIDDEN, "Only admins can do this".into()));
         }
+        // Audit log: a change authorised as an admin is recorded when it succeeds (see audit.rs).
+        audit::mark_admin(parts, &u);
         Ok(AdminUser(u))
     }
 }
@@ -472,6 +477,22 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/security", get(security::admin_overview))
         .route("/admin/security/policy", axum::routing::put(security::admin_set_policy))
         .route("/admin/security/users/{id}/reset", post(security::admin_reset))
+        // Accounts and security: attempt limits, single sign-on, password recovery and audit log.
+        .route("/admin/security/failures", get(security::admin_failures))
+        .route("/admin/security/failures/unblock", post(security::admin_unblock))
+        .route("/auth/mfa/pending", get(security::pending_info))
+        .route("/auth/sso", get(sso::sso_info))
+        .route("/auth/oidc/start", post(sso::oidc_start))
+        .route("/auth/oidc/callback", get(sso::oidc_callback))
+        .route("/admin/sso", get(sso::admin_sso).put(sso::admin_put_sso))
+        .route("/admin/sso/test", post(sso::admin_test_sso))
+        .route("/auth/password/forgot", post(recovery::forgot_password))
+        .route("/auth/password/check", post(recovery::check_reset_token))
+        .route("/auth/password/reset", post(recovery::reset_password))
+        .route("/account/recovery-email", put(recovery::set_recovery_email))
+        .route("/admin/audit", get(audit::audit_list))
+        .route("/admin/audit/export", get(audit::audit_export))
+        .route("/admin/audit/settings", put(audit::put_audit_settings))
         // The organization's sending limits (see crate::send_limits).
         .route("/admin/security/send-limits", get(send_limits::admin_get).put(send_limits::admin_put))
         .route("/mail/send-limits", get(send_limits::user_get))
@@ -696,6 +717,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/users/avatars", get(avatars::list))
         .route("/users/{id}/avatar", get(avatars::image))
+        // Audit log of administrative changes: after routing (the route's template is known) and
+        // after the API key middleware (who it is), before the handler.
+        .route_layer(middleware::from_fn_with_state(state.clone(), audit::record_admin_changes))
         .fallback(|| async { not_found("Route not found") })
         // axum rejections (malformed JSON, Content-Type, 405…) in the `{"error": …}` shape.
         .layer(middleware::from_fn(json_errors))

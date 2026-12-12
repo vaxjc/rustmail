@@ -13,6 +13,8 @@
   "nav.encryption": "Cifratura a riposo",
   "nav.privacy": "Privacy",
   "nav.vault": "Cassaforte e PGP",
+  "nav.signin": "Accesso",
+  "nav.audit": "Registro di audit",
   "forbidden.title": "Nessun permesso",
   "forbidden.heading": "Non hai il permesso di vedere questa pagina",
   "forbidden.text": "L'amministrazione di RustMail è disponibile solo per gli account amministratore. Se ti serve una modifica, chiedi a chi gestisce il server.",

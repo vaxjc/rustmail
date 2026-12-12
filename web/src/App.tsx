@@ -8,6 +8,7 @@ import { AssistantProvider } from "./assistant/AssistantProvider";
 import { Spinner } from "./lib/ui";
 import { Login } from "./shell/Login";
 import { EnrolRequired } from "./shell/EnrolRequired";
+import { ResetPassword } from "./shell/ResetPassword";
 import { MailApp } from "./mail/MailApp";
 import { MailSettings } from "./mail/settings/MailSettings";
 import { CalendarApp } from "./calendar/CalendarApp";
@@ -92,6 +93,7 @@ function Routed() {
       <Routes>
         <Route path="/setup" element={<SetupWizard status={setup} onInstalled={markInstalled} />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/security/enrol" element={<EnrolRequired />} />
         {/* Public: guests join without a session. */}
         <Route path="/meet/:code" element={<MeetRoom />} />

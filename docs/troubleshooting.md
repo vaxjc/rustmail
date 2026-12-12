@@ -78,18 +78,18 @@ If you write to an address on **your own domain** that doesn't exist as an accou
 
 ### I lost the administrator password
 
-RustMail has no password recovery by email. Depending on the case:
+Depending on the case:
 
+- **You added a recovery email** in Account settings: use **Forgot your password?** on the sign-in page.
 - **There is another administrator**: they can reset the password in **Admin → Users**. This signs out every session of that account.
 - **You are the only administrator but still have an open session** (for example, in another browser): change the password in **Account settings**.
 - **You have an `admin` API key and the CLI**: create another administrator account with `rustmail-cli admin users add rescue@example.com --name "Rescue" --admin` and, from it, reset your own password.
-- **None of the above**: you need access to the server. `rustmail add-user` alone **isn't** enough, because only the first user of the installation is an administrator. Create an account and mark it as administrator directly in the database:
+- **None of the above**: you need access to the server. Create an account and make it an administrator with `rustmail promote`:
 
 ```sh
 cd /opt/rustmail/deploy
 docker compose exec rustmail rustmail add-user rescue@example.com "Rescue" 'a-long-password'
-docker compose exec postgres psql -U rustmail -d rustmail \
-  -c "UPDATE users SET is_admin = TRUE WHERE email = 'rescue@example.com';"
+docker compose exec rustmail rustmail promote rescue@example.com
 ```
 
 Without Docker:
@@ -99,16 +99,15 @@ sudo -u rustmail env \
   RUSTMAIL_DATABASE_URL='postgres://rustmail:PASSWORD@127.0.0.1:5432/rustmail' \
   RUSTMAIL_BLOB_DIR=/var/lib/rustmail/blobs \
   RUSTMAIL_MASTER_KEY_FILE=/var/lib/rustmail-keys/rustmail-master.key \
-  /opt/rustmail/bin/rustmail add-user rescue@example.com "Rescue" 'a-long-password'
-sudo -u postgres psql -d rustmail \
-  -c "UPDATE users SET is_admin = TRUE WHERE email = 'rescue@example.com';"
+  sh -c '/opt/rustmail/bin/rustmail add-user rescue@example.com "Rescue" "a-long-password" &&
+         /opt/rustmail/bin/rustmail promote rescue@example.com'
 ```
 
-Sign in with that account, reset your own password and disable or delete the rescue account. Take a backup before touching the database.
+Sign in with that account, reset your own password and disable or delete the rescue account (or `rustmail demote` it). Both commands are recorded in the audit log.
 
 ### "Too many attempts"
 
-After 10 wrong passwords for the same address within 15 minutes, RustMail answers `429`. Wait for the window to pass. The counter is stored in the database, so restarting the server doesn't reset it.
+After 10 wrong passwords for the same account (or 50 from the same IP) within 15 minutes, RustMail answers `429` until the oldest failures age out. The failures are stored in the database, so restarting the server doesn't reset them. An administrator can unblock the account or IP right away in **Admin → Sign-in → Paused sign-ins**.
 
 ### `403` "origin not allowed" when saving changes
 

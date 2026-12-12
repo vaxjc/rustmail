@@ -273,7 +273,7 @@ async fn rate_limits_per_account_and_ip() {
     assert_eq!(app.password(&c, "ana@rustmail.test", "clave-segura-1").await.0, 200);
 
     // Per IP: with 50 recent failures from an IP, that IP can't try with any account.
-    sqlx::query("INSERT INTO auth_throttle (key, failures, window_start) VALUES ('ip:203.0.113.9', 50, $1)")
+    sqlx::query("INSERT INTO auth_failures (key, at) SELECT 'ip:203.0.113.9', $1 FROM generate_series(1, 50)")
         .bind(rustmail::util::now())
         .execute(&app.db)
         .await
@@ -302,7 +302,7 @@ async fn rate_limits_per_account_and_ip() {
         .send()
         .await
         .unwrap();
-    let n: i64 = sqlx::query_scalar("SELECT failures FROM auth_throttle WHERE key = 'ip:198.51.100.8'").fetch_one(&app.db).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM auth_failures WHERE key = 'ip:198.51.100.8'").fetch_one(&app.db).await.unwrap();
     assert_eq!(n, 1);
 }
 

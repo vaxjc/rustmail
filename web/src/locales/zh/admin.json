@@ -13,6 +13,8 @@
   "nav.encryption": "静态加密",
   "nav.privacy": "隐私",
   "nav.vault": "保险库和 PGP",
+  "nav.signin": "登录",
+  "nav.audit": "审计日志",
   "forbidden.title": "无权限",
   "forbidden.heading": "你没有查看此页面的权限",
   "forbidden.text": "RustMail 管理功能仅限管理员账户使用。如需更改，请联系服务器管理员。",

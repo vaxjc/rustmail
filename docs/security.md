@@ -17,7 +17,9 @@ This page describes how RustMail protects accounts, sessions, API keys, mail int
 | Length | At least 8 characters (at most 1024 bytes). No other complexity rules: use long passphrases. |
 | Two-step sign-in | The `/login` page asks for the email first and then the password. The first step doesn't contact the server (it only checks the format), so it doesn't reveal which accounts exist; the browser remembers the last address used. After signing in, only internal paths are accepted as redirects (`?next=`). |
 | Indistinguishable responses | If the email doesn't exist, RustMail computes a hash anyway so the response time doesn't reveal which accounts exist. A disabled account answers the same as a wrong password. |
-| Attempt limit | 10 failed attempts per address (and 50 per IP) in 15 minutes; after that, `429` for the rest of the window. The counters are stored in the database, so a restart doesn't reset them. |
+| Attempt limit | 10 failed attempts per account and 50 per IP in the last 15 minutes (sliding window); after that, `429` until the oldest failures age out. Each failure is a row in PostgreSQL (`auth_failures`), so a restart doesn't reset them and every server process shares them. **Admin → Sign-in → Paused sign-ins** lists the IPs and accounts with recent failures, when they resume, and unblocks them by hand. |
+| Password recovery | Optional, by email to an address outside the account (see [Password recovery by email](#password-recovery-by-email)). Without it, an administrator resets the password. |
+| Single sign-on | Optional, with the organization's OpenID Connect provider (see [Single sign-on](#single-sign-on-openid-connect)). |
 | First administrator | While there are no users, `/setup` is open to anyone. Complete it right after the first start. Once the administrator exists, it answers `409`. |
 
 ## Sessions and cookies
@@ -38,8 +40,47 @@ This page describes how RustMail protects accounts, sessions, API keys, mail int
 - API responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. Caddy adds `Strict-Transport-Security` (one-year HSTS) and removes the `Server` header.
 - All responses also carry `X-Content-Type-Options: nosniff`, `Permissions-Policy` (camera, microphone, screen sharing and fullscreen only for the same origin; geolocation, payments, USB, MIDI and sensors disabled), `Referrer-Policy: strict-origin-when-cross-origin` (unless the route sets another, such as `same-origin` on the API or `no-referrer` on the image proxy) and `X-Frame-Options: DENY` (`SAMEORIGIN` only on responses that may be framed by the same origin, such as the Drive PDF preview).
 - The web app is served with a strict `Content-Security-Policy`: scripts only from the same origin (no `eval` or inline scripts), connections and frames only from the same origin, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'none'`. Inline styles are allowed because the interface uses them and email HTML is rendered in an `iframe srcdoc`, which inherits the policy. The API uses `default-src 'none'`.
-- With `RUSTMAIL_BASE_URL` on `https://`, RustMail sends `Strict-Transport-Security` (one year by default; `RUSTMAIL_HSTS_MAX_AGE` in seconds changes it and `0` turns it off).
+- The app's pages also carry `Cross-Origin-Opener-Policy: same-origin` (another site that opens RustMail in a window can't keep a handle on it), and every response `X-Permitted-Cross-Domain-Policies: none` and `Origin-Agent-Cluster: ?1`.
+- What the policy allows on purpose, so nothing in the suite breaks: Meet's signalling WebSocket (`connect-src 'self'` covers `wss://` to the same host; STUN/TURN traffic isn't subject to CSP) and camera, microphone and screen sharing (`Permissions-Policy`); Drive previews in same-origin frames; `blob:` images, media and workers for the editors, Drive and recordings; and the Vault, which uses WebCrypto and PBKDF2 in JavaScript (no WebAssembly, so no `wasm-unsafe-eval`). `tests/accounts_security.rs` checks the headers on the app's pages and on the API.
+- With `RUSTMAIL_BASE_URL` on `https://`, RustMail sends `Strict-Transport-Security` (one year by default; `RUSTMAIL_HSTS_MAX_AGE` in seconds changes it and `0` turns it off) and the app's CSP adds `upgrade-insecure-requests`.
 - `/.well-known/security.txt` publishes the contact for security reports (`Contact`, `Expires`, `Canonical`). It is set in **Admin → Privacy**, with `RUSTMAIL_SECURITY_CONTACT` or, by default, `security@` the first domain added.
+
+## Single sign-on (OpenID Connect)
+
+**Admin → Sign-in** connects RustMail to the organization's identity provider (any OpenID Connect provider: Keycloak, Authentik, Microsoft Entra ID, Okta, Zitadel…). Register RustMail at the provider as a confidential web client with the redirect URI the page shows (`https://<your RustMail>/api/auth/oidc/callback`), then enter the issuer URL, the client ID and the client secret. **Test** fetches the discovery document and the signing keys; turning it on does the same and refuses a provider that can't be used. The sign-in page then shows **Sign in with <name>**.
+
+| Measure | Details |
+| --- | --- |
+| Flow | Authorization code with **PKCE** (`S256`), as a confidential client (`client_secret_basic`, or `client_secret_post` if that's the only one the provider supports). |
+| `state` and `nonce` | 32 random bytes each. The browser gets the `state` in an `HttpOnly` cookie (`SameSite=Lax`, path `/api/auth/oidc`) and in the provider's URL; the server keeps only its SHA-256 with the nonce and the verifier, for 10 minutes and **single use**. A callback whose `state` doesn't match this browser's cookie is refused (login CSRF). |
+| ID token | Signature checked with the provider's **JWKS** (RS256/384/512, PS256/384/512, ES256/384 or EdDSA; never `none` or HMAC), and `iss`, `aud`/`azp`, `exp`, `iat` and `nonce`. Discovery and keys are cached for an hour; an unknown `kid` fetches the keys again once (rotation). |
+| URLs | Issuer and endpoints must be `https://` (`http://` only towards the same machine, for development). Redirects aren't followed and answers are limited to 1 MB. |
+| Secret | Stored encrypted at rest like every other secret (`oidc` setting), never returned by the API; leaving the field empty keeps it. Changing the issuer or client ID without a new secret forgets it. |
+| Which account | The one already linked to that provider identity (`iss` + `sub`). Otherwise the account with the same email, **only if the provider says it's verified** and its domain is allowed (by default the organization's domains, or the list you set). Otherwise, if **Create the account on the first sign-in** is on, a new account (never in a domain the organization doesn't have). Deactivated accounts can't sign in. |
+| Two-step verification | Still applies: after the provider, an account with two-step verification is asked for its code, passkey or recovery code (trusted devices are respected). |
+| Errors | The person sees a short reason on the sign-in page (`/login?sso_error=…`); the details go to the server log. Failed exchanges count toward the IP's attempt limit. |
+| What isn't there | SAML; single logout at the provider; provisioning (SCIM). Signing out of RustMail doesn't sign out of the provider. |
+
+Configuring single sign-on is web only: an API key can't read or change it.
+
+## Password recovery by email
+
+Each person can add a **recovery email** in **Account settings → Security** (an address outside the account; it asks for the current password and leaves a notice in the mailbox when it changes). On the sign-in page, **Forgot your password?** asks for the account's email:
+
+- The answer is always the same, whether or not the account exists, is deactivated or has a recovery email, and the email is sent in the background so the response time doesn't reveal it either.
+- The link (`/reset-password#<token>`) carries 32 random bytes in the fragment (it never reaches server logs or a `Referer`); the database stores only its **SHA-256**. It lasts **30 minutes**, works **once**, and a new request or a change of recovery email cancels the previous one.
+- Resetting the password **closes every session**, forgets trusted devices and pending sign-ins and leaves a notice in the mailbox. Two-step verification still applies on the next sign-in. As with a reset by an administrator, a Vault key wrapped with the old password needs the Vault's recovery key.
+- Requests are limited to 3 an hour per account (silently) and 10 an hour per IP (`429`); wrong links count toward the IP's attempt limit.
+
+## Audit log
+
+**Admin → Audit log** records every change made as an administrator: any request other than `GET` authorised as an admin that succeeded, from the web app, an API key or the assistant, plus the `rustmail promote` and `demote` commands. Each entry has who, how, when, from which IP, the route (`PATCH /admin/users/{id}`), the target (the user's email or the domain when the route names one) and the names of the fields sent, with their values only when they're flags, numbers or harmless identifiers: passwords, keys, tokens and secrets are recorded as `[hidden]`, free text as `…`.
+
+It can be filtered by who, action, target, IP and dates, and exported as CSV (spreadsheet formulas are neutralised). Entries are kept for 365 days by default (7–3,650, set on the same page; changing it is web only) and an hourly task deletes older ones; their IPs follow the IP retention below.
+
+## Administrators from the command line
+
+`rustmail promote <email>` and `rustmail demote <email>` give or remove the administrator role from the server, without the web app (for example, if the only administrator lost access). `demote` never leaves the installation without an active administrator. Both are recorded in the audit log as the server's command line (with the system user).
 
 ## API keys
 
@@ -96,7 +137,8 @@ RustMail stores these IP addresses:
 | Open sessions | Showing in **Account settings** where each session is open from. |
 | Security events | Sign-ins, two-step verification, passkeys and new-device alerts. |
 | Received mail | The IP of the server that delivered the message, to check SPF. |
-| Failed-attempt counters | Only during the 15-minute window of the attempt limit. |
+| Failed-attempt records | Only during the window of the attempt limit (15 minutes; one hour for password recovery requests). |
+| Audit log | Which IP each administrative change came from; it follows the IP retention below. |
 
 **Admin → Privacy → IP retention**: 7, 30 (default) or 90 days; an hourly task deletes older IPs from sessions, security events, received mail and finished inbound jobs. **Don't log IPs** (0) stores none (SPF is still checked with the IP in memory) and deletes those already stored. In that mode, the "new device" alert only distinguishes by browser. The server log may include the IP of an SMTP connection in exceptional warnings (for example, plain-text data after `STARTTLS`) and, with `RUST_LOG=debug`, in the details of each connection; how long it is kept depends on where the log is stored (journald, Docker).
 

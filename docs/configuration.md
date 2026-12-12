@@ -262,6 +262,7 @@ Besides `serve`, the server binary has some maintenance subcommands. They read t
 | --- | --- |
 | `rustmail` or `rustmail serve` | Starts the server (SMTP, web, API and jobs). Applies pending migrations. |
 | `rustmail add-user <email> <name> <password>` | Creates a user with their mailbox, and the domain if it didn't exist. Only the **first** user of the installation is an administrator. |
+| `rustmail promote <email>` / `rustmail demote <email>` | Gives or removes the administrator role of an existing user, without the web app. `demote` never removes the last active administrator. Both are recorded in the audit log. |
 | `rustmail add-mailbox <email>` | Creates a mailbox (and its domain) without a user. Useful for tests: it can receive mail, but nobody can sign in to it. |
 | `rustmail inbox <email>` | Lists the 50 most recent conversations of a mailbox. |
 | `rustmail direct-check [--domain D]… [--hostname H] [--mx] [--no-probe] [--json]` | "Can this server send mail?": outbound port 25, PTR, blocklists, SPF, DKIM and DMARC, with the exact DNS records. Without `--domain`, all domains. Creates missing DKIM keys. The installer runs it when direct delivery is chosen. |

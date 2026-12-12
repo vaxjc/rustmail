@@ -140,6 +140,14 @@
     {
       "name": "Operations",
       "description": "Bounces and complaints, the suppression list, storage cleanup, and the health and metrics endpoints outside `/api`. See docs/sending-mail.md and docs/administration.md."
+    },
+    {
+      "name": "Single sign-on",
+      "description": "Sign-in with the organization's OpenID Connect provider (authorization code with PKCE, `state` and `nonce`) and its configuration (Admin → Sign-in). The configuration is web only. See docs/security.md#single-sign-on-openid-connect."
+    },
+    {
+      "name": "Audit log",
+      "description": "Changes made as an admin (web app, API keys, the assistant and `rustmail promote`/`demote`): list with filters, CSV export and retention. Admins only; changing the retention is web only."
     }
   ],
   "paths": {
@@ -149,7 +157,7 @@
           "Authentication"
         ],
         "summary": "Sign in",
-        "description": "Checks email and password and returns the `sid` session cookie (HttpOnly). Meant for the web app; for scripts use an API key. After 10 failed attempts in 15 minutes it responds `429`. If the account has two-step verification, see “Account security”.\n\nPublic: no authentication needed.",
+        "description": "Checks email and password and returns the `sid` session cookie (HttpOnly). Meant for the web app; for scripts use an API key. After 10 failed attempts on the account, or 50 from the IP, in 15 minutes (sliding window stored in PostgreSQL) it responds `429` until they age out or an admin unblocks them. If the account has two-step verification, see “Account security”.\n\nPublic: no authentication needed.",
         "operationId": "login",
         "x-rustmail-scope": "public",
         "security": [],
@@ -32191,6 +32199,1117 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/auth/sso": {
+      "get": {
+        "tags": [
+          "Single sign-on"
+        ],
+        "summary": "Single sign-on on the sign-in page",
+        "description": "Whether there's a provider turned on, and its name for the “Sign in with …” button.\n\nPublic: no authentication needed.",
+        "operationId": "getSsoInfo",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "enabled": true,
+                  "provider_name": "Acme ID"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/start": {
+      "post": {
+        "tags": [
+          "Single sign-on"
+        ],
+        "summary": "Start single sign-on",
+        "description": "Creates a sign-in at the provider (random `state`, `nonce` and PKCE verifier; the server keeps only the SHA-256 of the `state`, for 10 minutes and single use), sets the `oidc_state` cookie (HttpOnly, SameSite=Lax, path `/api/auth/oidc`) and returns the provider's authorization URL. `next` is where to go afterwards (internal paths only).\n\nPublic: no authentication needed.",
+        "operationId": "startOidc",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "next": {
+                    "type": "string",
+                    "example": "/mail/inbox"
+                  }
+                },
+                "required": []
+              },
+              "example": {
+                "next": "/mail/inbox"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Go to `url`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "url": "https://id.empresa.com/authorize?response_type=code&client_id=rustmail&…&code_challenge_method=S256"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/api/auth/oidc/callback": {
+      "get": {
+        "tags": [
+          "Single sign-on"
+        ],
+        "summary": "Provider callback",
+        "description": "The provider redirects the browser here. The `state` must match the `oidc_state` cookie (login CSRF), the code is exchanged with the PKCE verifier and the client secret, and the ID token is validated (signature with the provider's JWKS — RS/PS/ES/EdDSA, never `none` or HMAC —, `iss`, `aud`/`azp`, `exp`, `iat`, `nonce`). The account is the one linked to that `iss`+`sub`; otherwise the one with the same email if the provider says it's verified and its domain is allowed; otherwise a new one if the admin allows it. Answers with a redirect: to `next` with the session cookie; to `/login?sso=mfa&next=…` with the pending sign-in cookie if the account has two-step verification (finish with `/api/auth/mfa/*`); or to `/login?sso_error=<code>` (`state`, `denied`, `unverified`, `domain`, `no_account`, `disabled`, `off`, `too_many`, `failed`). Failed exchanges count toward the IP's attempt limit.\n\nPublic: no authentication needed.",
+        "operationId": "oidcCallback",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect (see above)."
+          }
+        }
+      }
+    },
+    "/api/auth/mfa/pending": {
+      "get": {
+        "tags": [
+          "Account security"
+        ],
+        "summary": "Pending sign-in",
+        "description": "After single sign-on, the second-step methods of this browser's pending sign-in (cookie `opl`) and the account's email.\n\nPublic: no authentication needed.",
+        "operationId": "getPendingSignIn",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Pending sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "mfa_required": true,
+                  "methods": [
+                    "totp",
+                    "recovery"
+                  ],
+                  "email": "ana@empresa.com"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/auth/password/forgot": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Forgot password",
+        "description": "Sends a reset link (30 minutes, single use; only its SHA-256 is stored) to the account's recovery email. Always the same answer whether or not the account exists or has a recovery email, and the email is sent in the background. At most 3 requests an hour per account (silently) and 10 per IP (`429`).\n\nPublic: no authentication needed.",
+        "operationId": "forgotPassword",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              },
+              "example": {
+                "email": "ana@empresa.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Always.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/auth/password/check": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Check a reset link",
+        "description": "Whether the token of a reset link is still valid (without using it).\n\nPublic: no authentication needed.",
+        "operationId": "checkResetToken",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              },
+              "example": {
+                "token": "9f2c…"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "valid": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/password/reset": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Reset the password",
+        "description": "Sets a new password with the link's token (single use). Closes every session, forgets trusted devices and pending sign-ins, and leaves a notice in the mailbox; two-step verification still applies on the next sign-in. Invalid tokens count toward the IP's attempt limit.\n\nPublic: no authentication needed.",
+        "operationId": "resetPassword",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              },
+              "example": {
+                "token": "9f2c…",
+                "password": "••••••••"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "ok": true,
+                  "email": "ana@empresa.com"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/account/recovery-email": {
+      "put": {
+        "tags": [
+          "Account security"
+        ],
+        "summary": "Set the recovery email",
+        "description": "Saves (or with `null` removes) the address where password reset links are sent. Asks for the current password; it can't be the account's own address. Cancels pending links and leaves a notice in the mailbox.\n\nWeb session only: API keys not accepted.",
+        "operationId": "setRecoveryEmail",
+        "x-rustmail-scope": "web-only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              },
+              "example": {
+                "email": "ana.personal@example.org",
+                "password": "••••••••"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "ok": true,
+                  "recovery_email": "ana.personal@example.org"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WebOnly"
+          }
+        }
+      }
+    },
+    "/api/admin/sso": {
+      "get": {
+        "tags": [
+          "Single sign-on"
+        ],
+        "summary": "Single sign-on configuration",
+        "description": "The provider's configuration (never the secret: only `has_secret`), the redirect URI to register at the provider and how many accounts are linked. Admins only.\n\nWeb session only: API keys not accepted.",
+        "operationId": "getAdminSso",
+        "x-rustmail-scope": "web-only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "config": {
+                    "enabled": true,
+                    "provider_name": "Acme ID",
+                    "issuer": "https://id.empresa.com",
+                    "client_id": "rustmail",
+                    "has_secret": true,
+                    "allowed_domains": [
+                      "empresa.com"
+                    ],
+                    "auto_create": false,
+                    "redirect_uri": "https://mail.empresa.com/api/auth/oidc/callback"
+                  },
+                  "linked_accounts": 12
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WebOnly"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Single sign-on"
+        ],
+        "summary": "Save single sign-on",
+        "description": "Saves the configuration (the secret is stored encrypted). Turning it on checks the provider first (discovery and keys): `400` if it can't be used. Issuer and endpoints must be `https://` (or `http://` to this same machine). Allowed domains empty: the organization's domains. `auto_create` creates accounts only in the organization's domains. Admins only.\n\nWeb session only: API keys not accepted.",
+        "operationId": "putAdminSso",
+        "x-rustmail-scope": "web-only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "provider_name": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "client_secret": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Empty or absent: keep the saved one (only while the issuer and client ID don't change). Never returned."
+                  },
+                  "allowed_domains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "auto_create": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "example": {
+                "enabled": true,
+                "provider_name": "Acme ID",
+                "issuer": "https://id.empresa.com",
+                "client_id": "rustmail",
+                "client_secret": "••••••••",
+                "allowed_domains": [
+                  "empresa.com"
+                ],
+                "auto_create": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "config": {
+                    "enabled": true,
+                    "provider_name": "Acme ID",
+                    "issuer": "https://id.empresa.com",
+                    "client_id": "rustmail",
+                    "has_secret": true,
+                    "allowed_domains": [
+                      "empresa.com"
+                    ],
+                    "auto_create": false,
+                    "redirect_uri": "https://mail.empresa.com/api/auth/oidc/callback"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WebOnly"
+          }
+        }
+      }
+    },
+    "/api/admin/sso/test": {
+      "post": {
+        "tags": [
+          "Single sign-on"
+        ],
+        "summary": "Test the provider",
+        "description": "Fetches the discovery document and the signing keys with the data sent (empty secret: the saved one). Admins only.\n\nWeb session only: API keys not accepted.",
+        "operationId": "testAdminSso",
+        "x-rustmail-scope": "web-only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "provider_name": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "client_secret": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Empty or absent: keep the saved one (only while the issuer and client ID don't change). Never returned."
+                  },
+                  "allowed_domains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "auto_create": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "example": {
+                "enabled": true,
+                "provider_name": "Acme ID",
+                "issuer": "https://id.empresa.com",
+                "client_id": "rustmail",
+                "client_secret": "••••••••",
+                "allowed_domains": [
+                  "empresa.com"
+                ],
+                "auto_create": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result (`ok: false` with `error` if it failed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "ok": true,
+                  "provider": {
+                    "issuer": "https://id.empresa.com",
+                    "authorization_endpoint": "https://id.empresa.com/authorize",
+                    "token_endpoint": "https://id.empresa.com/token",
+                    "keys": 2
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WebOnly"
+          }
+        }
+      }
+    },
+    "/api/admin/security/failures": {
+      "get": {
+        "tags": [
+          "Account security"
+        ],
+        "summary": "Failed sign-ins",
+        "description": "IPs and accounts with failed sign-ins in the current window (15 minutes), paused ones first, with when they resume, and the limits (50 per IP, 10 per account). Stored in PostgreSQL (one row per failure, sliding window): survives restarts and is shared by every server process. Admins only.\n\nWeb session only: API keys not accepted.",
+        "operationId": "getAdminFailures",
+        "x-rustmail-scope": "web-only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entries and limits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "ip",
+                              "account"
+                            ]
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "failures": {
+                            "type": "integer"
+                          },
+                          "limit": {
+                            "type": "integer"
+                          },
+                          "blocked": {
+                            "type": "boolean"
+                          },
+                          "first_at": {
+                            "type": "integer"
+                          },
+                          "last_at": {
+                            "type": "integer"
+                          },
+                          "blocked_until": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "window_secs": {
+                      "type": "integer"
+                    },
+                    "max_ip_failures": {
+                      "type": "integer"
+                    },
+                    "max_account_failures": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "kind": "account",
+                      "value": "bruno@empresa.com",
+                      "failures": 10,
+                      "limit": 10,
+                      "blocked": true,
+                      "first_at": 1796300000,
+                      "last_at": 1796300300,
+                      "blocked_until": 1796300900
+                    }
+                  ],
+                  "window_secs": 900,
+                  "max_ip_failures": 50,
+                  "max_account_failures": 10
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WebOnly"
+          }
+        }
+      }
+    },
+    "/api/admin/security/failures/unblock": {
+      "post": {
+        "tags": [
+          "Account security"
+        ],
+        "summary": "Unblock sign-in",
+        "description": "Clears the failures of an IP or an account so it can sign in again right away. Admins only.\n\nWeb session only: API keys not accepted.",
+        "operationId": "adminUnblock",
+        "x-rustmail-scope": "web-only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ip",
+                      "account"
+                    ]
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ]
+              },
+              "example": {
+                "kind": "account",
+                "value": "bruno@empresa.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cleared.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "ok": true,
+                  "cleared": 10
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WebOnly"
+          }
+        }
+      }
+    },
+    "/api/admin/audit": {
+      "get": {
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "Audit log",
+        "description": "Changes made as an admin, newest first: any request other than GET authorised as an admin that succeeded (who, how — `web`, `api_key`, `assistant` or `cli` —, `METHOD /route/{param}`, the target, the names of the fields sent with their values only when harmless, never passwords or secrets, IP and status), plus `rustmail promote`/`demote`. Pages of up to 200 with `before` (the previous page's `next_before`). The owner of the key or session must be an admin.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "adminAuditLog",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Who made the change (part of the email, case-insensitive)."
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route or command (part of it), e.g. `users` or `cli:promote`."
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Target (part of the user's email or domain name)."
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Part of the IP."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Unix seconds, inclusive."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Unix seconds, exclusive."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Entries with an id lower than this."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "id": 42,
+                      "created_at": 1796300000,
+                      "actor_id": "usr_01jf3k2m4n5p6q7r8s9t0v1w2x",
+                      "actor_email": "ana@empresa.com",
+                      "via": "web",
+                      "action": "PATCH /admin/users/{id}",
+                      "target": "carla@empresa.com",
+                      "details": {
+                        "is_admin": true
+                      },
+                      "ip": "203.0.113.7",
+                      "status": 200
+                    }
+                  ],
+                  "next_before": 41,
+                  "retention_days": 365
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/admin/audit/export": {
+      "get": {
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "Export the audit log",
+        "description": "The filtered entries as CSV (RFC 4180, UTF-8, at most 50,000; spreadsheet formulas neutralised): `id,time,actor,via,action,target,details,ip,status`.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "adminAuditExport",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Who made the change (part of the email, case-insensitive)."
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Route or command (part of it), e.g. `users` or `cli:promote`."
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Target (part of the user's email or domain name)."
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Part of the IP."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Unix seconds, inclusive."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Unix seconds, exclusive."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (`Content-Disposition: attachment`).",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/api/admin/audit/settings": {
+      "put": {
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "Audit log retention",
+        "description": "Days to keep entries (7–3,650; 365 by default). Older ones are deleted now and every hour; their IPs follow the organization's IP retention. Admins only.\n\nWeb session only: API keys not accepted.",
+        "operationId": "putAuditSettings",
+        "x-rustmail-scope": "web-only",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "retention_days": {
+                    "type": "integer",
+                    "minimum": 7,
+                    "maximum": 3650
+                  }
+                },
+                "required": [
+                  "retention_days"
+                ]
+              },
+              "example": {
+                "retention_days": 180
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "retention_days": 180,
+                  "purged": 3
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WebOnly"
           }
         }
       }

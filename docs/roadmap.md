@@ -56,14 +56,13 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 
 ## Accounts and security
 
+Available: single sign-on with OpenID Connect, password recovery by email, `rustmail promote`/`demote`, the admin audit log, persistent attempt limits per IP and per account with manual unblocking, and a strict CSP with security headers (see [Security](security.md#single-sign-on-openid-connect)). Pending:
+
 | Missing | Current situation |
 | --- | --- |
-| Single sign-on (OIDC/SAML) | Not available. |
-| Password recovery by email | An administrator has to reset it (see [Troubleshooting](troubleshooting.md#i-lost-the-administrator-password)). |
-| Promoting to administrator without web access | `rustmail add-user` only creates an administrator if it's the first user. |
-| Audit log | Who made which administrative change isn't recorded. |
-| Per-IP, persistent attempt limit | The sign-in limit is per address and in memory. |
-| Content-Security-Policy for the app | Only email HTML and attachments have a CSP. |
+| SAML | Only OpenID Connect. |
+| Single logout and provisioning (SCIM) | Signing out of RustMail doesn't sign out of the provider; accounts are linked or created on sign-in, not synchronised. |
+| Several identity providers | One provider per installation. |
 | Encryption at rest | Blobs (mail, attachments, Drive, documents), secrets and backups are encrypted ([Data at rest](security.md#encryption-at-rest)). Missing: a real KMS provider for the master key (today only an environment variable or a file), per-organization data keys (today one per installation), encrypting the search index and metadata, which are stored in plain form in PostgreSQL (encrypt the database disk instead), and purging retired data keys once nothing uses them. |
 
 ## Vault and PGP

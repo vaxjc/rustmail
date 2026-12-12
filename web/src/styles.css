@@ -471,6 +471,8 @@ kbd {
 .ef-row { display: flex; align-items: center; gap: 16px; }
 .ef-row > input, .ef-row > textarea { flex: 1; }
 .ef-row .chips { border: 1px solid var(--border); border-radius: 8px; padding: 2px 8px; }
+.adm-chips .chips { border: 1px solid var(--border); border-radius: 8px; padding: 2px 8px; min-height: 38px; background: var(--surface, transparent); }
+.adm-chips .chips:focus-within { border-color: var(--brand); }
 .ef-icon { color: var(--text-2); width: 18px; flex: none; }
 .ef-times { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ef-times input { padding: 6px 8px !important; }

@@ -25,6 +25,8 @@ export type SecurityOverview = {
   enrolment: Enrolment;
   passkeys_supported: boolean;
   events: SecurityEvent[];
+  /** Where password reset links are sent (see src/password_reset.rs). */
+  recovery_email?: string | null;
 };
 export type SessionInfo = {
   id: string;

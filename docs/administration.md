@@ -20,6 +20,8 @@ order: 1
 | **Sending and receiving** | Sending server (SMTP relay) and test; receiving mode and Cloudflare secret; ICE servers for meetings; server details (read-only). | [Sending](sending-mail.md), [Receiving](receiving-mail.md), [Meetings](meetings.md#setting-up-turn) |
 | **Queue** | Outgoing mail and background jobs that haven't finished, with their error and a button to retry failed ones. | [Sending mail](sending-mail.md#queue-and-retries) |
 | **Operations** | The suppression list (search, remove an address), the latest bounces and complaints received, freeing space (last cleanup runs and **Free space now**) and the monitoring addresses. | [Bounces and suppression](sending-mail.md#bounces-complaints-and-the-suppression-list), [Disk space](backups-and-upgrades.md#disk-space), [Health checks](#health-checks-and-metrics) |
+| **Sign-in** | Single sign-on with the organization's OpenID Connect provider; IPs and accounts paused after failed sign-ins, with **Unblock**. | [Security](security.md#single-sign-on-openid-connect) |
+| **Audit log** | Every change made as an administrator (who, when, from where, what), with filters, CSV export and retention. | [Security](security.md#audit-log) |
 
 ## Roles
 
@@ -30,7 +32,7 @@ RustMail has two roles:
 | **User** | Use Mail, Calendar and Meet (in Meet they're a host in any room) and manage their own account. |
 | **Administrator** | All of the above, plus all of Admin. |
 
-The installation's **first user** (the one from the `/setup` wizard or the first one created with `rustmail add-user`) is an administrator. After that, an administrator can grant or remove the role with **Make admin** / **Remove admin**. Nobody can remove their own role, so there's always at least one administrator.
+The installation's **first user** (the one from the `/setup` wizard or the first one created with `rustmail add-user`) is an administrator. After that, an administrator can grant or remove the role with **Make admin** / **Remove admin**. Nobody can remove their own role, so there's always at least one administrator. From the server, without the web app: `rustmail promote <email>` and `rustmail demote <email>` (which never removes the last active administrator); both are recorded in the audit log.
 
 There are no finer-grained roles (for example, "administrator of one domain") and no groups.
 
@@ -63,7 +65,7 @@ When a disabled account tries to sign in, it gets the same message as a wrong pa
 
 ### Reset a password
 
-**Reset password** in the user's row: enter a new one (at least 8 characters) and share it over a secure channel. There's no password recovery by email: if someone forgets theirs, an administrator resets it. If the one who forgot is the only administrator, see [Troubleshooting](troubleshooting.md#i-lost-the-administrator-password).
+**Reset password** in the user's row: enter a new one (at least 8 characters) and share it over a secure channel. People who added a **recovery email** in Account settings can also reset it themselves with **Forgot your password?** on the sign-in page (see [Security](security.md#password-recovery-by-email)). If the one who forgot is the only administrator, use `rustmail promote` on another account or see [Troubleshooting](troubleshooting.md#i-lost-the-administrator-password).
 
 Resetting someone else's password closes all their open sessions. Their API keys, however, keep working: if you suspect the account is compromised, disable it (keys stop working while it's disabled) and ask the person to review and revoke their keys.
 
@@ -102,13 +104,15 @@ Every user manages their own account in **Account settings** (`/settings`, in th
 | **Open sessions** | **Sign out of other sessions**: closes every session except the current one. |
 | **API keys** | Create, view and revoke keys for the [API](api-http.md), the [CLI](cli.md) and [MCP](mcp.md). Web only. |
 
-Sessions last 30 days. After 10 failed sign-in attempts for the same address within 15 minutes, RustMail stops accepting attempts for that address for a while. See [Security](security.md).
+In **Security** each person can also add a **recovery email**, where password reset links are sent.
+
+Sessions last 30 days. After 10 failed sign-in attempts for the same account (or 50 from the same IP) within 15 minutes, RustMail pauses sign-in for it until the failures age out; an administrator can unblock it in **Admin → Sign-in**. See [Security](security.md).
 
 ## Administering without the web app
 
 | Tool | What it covers |
 | --- | --- |
-| `rustmail` (on the server) | `add-user`, `add-mailbox`, `inbox` (lists a mailbox's threads), `seed-demo`. See [Configuration](configuration.md#rustmail-subcommands). |
+| `rustmail` (on the server) | `add-user`, `add-mailbox`, `promote`, `demote`, `inbox` (lists a mailbox's threads), `seed-demo`. See [Configuration](configuration.md#rustmail-subcommands). |
 | [`rustmail-cli` CLI](cli.md) | Domains, DNS, users, aliases, relay and queue with an `admin`-scoped key. |
 | [API](api-http.md) | All of `/api/admin/*`. |
 | [MCP](mcp.md) | Query and create users, domains and aliases; view the queue. It doesn't delete anything or change the sending server. |

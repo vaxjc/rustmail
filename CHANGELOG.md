@@ -69,12 +69,33 @@ follows [Semantic Versioning](https://semver.org/).
 - **Scheduled encrypted backups to a local directory** (`RUSTMAIL_BACKUP_DIR`), as an alternative
   to S3/R2.
 - The DNS check knows Resend's SPF include (`include:amazonses.com`).
+- **Single sign-on with OpenID Connect** (**Admin → Sign-in**): authorization code with PKCE,
+  discovery and JWKS, `state` and `nonce`, the client secret encrypted at rest; accounts are linked
+  by verified email in allowed domains or created on the first sign-in if the admin allows it.
+  The sign-in page shows **Sign in with <provider>**, and two-step verification still applies.
+- **Password recovery by email**: a recovery email in **Account settings → Security** and
+  **Forgot your password?** on the sign-in page. Single-use links that last 30 minutes (only their
+  hash is stored), the same answer whether or not the account exists, and resetting signs out every
+  session.
+- `rustmail promote <email>` and `rustmail demote <email>` to give or remove the administrator role
+  from the server (never the last active administrator).
+- **Audit log** (**Admin → Audit log**): every change made as an admin from the web app, API keys,
+  the assistant or the command line, with filters, CSV export and configurable retention.
+- **Paused sign-ins** in **Admin → Sign-in**: the IPs and accounts with recent failed attempts, when
+  they resume, and **Unblock**.
 
 ### Changed
 
 - Remote images in emails are now **blocked by default** until you press **Show images** or
   **Always show from this sender** (users who already chose an option keep it).
 - Filters apply in their list order instead of creation order (existing filters keep their order).
+- The sign-in attempt limit is now a sliding window stored in PostgreSQL, one row per failure
+  (10 per account and 50 per IP in 15 minutes), shared by every server process.
+- Stricter security headers: `Cross-Origin-Opener-Policy: same-origin` on the app's pages,
+  `X-Permitted-Cross-Domain-Policies: none`, `Origin-Agent-Cluster` and, over HTTPS,
+  `upgrade-insecure-requests` in the app's CSP.
+- Single sign-on settings, the recovery email and the audit log retention are web only: API keys
+  can't change them.
 
 ## [0.1.0] — 2026-12-11
 

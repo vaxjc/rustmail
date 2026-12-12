@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { SourceLink } from "../lib/about";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, KeyRound, LifeBuoy, Smartphone } from "lucide-react";
+import { ChevronDown, KeyRound, LifeBuoy, LogIn, Smartphone } from "lucide-react";
 import { ApiError } from "../api";
 import { useAuth } from "../lib/auth";
 import { secApi, type LoginResult, type MfaMethod } from "../lib/securityApi";
@@ -10,11 +10,13 @@ import { Wordmark } from "../lib/ui";
 import { rememberLoginPassword } from "../vault/store";
 import { LanguageSelect } from "../lib/LanguageSelect";
 import { useT } from "./i18n";
+import { accountsApi, SSO_ERRORS, type SsoError, type SsoInfo } from "../lib/accountsApi";
+import { useT as useAccountsT } from "../lib/accounts.i18n";
 import "./login.css";
 
 const LAST_EMAIL = "rustmail.last-email";
 
-type Step = "email" | "password" | "mfa";
+type Step = "email" | "password" | "mfa" | "forgot";
 
 
 const METHOD_ICON: Record<MfaMethod, ReactElement> = {
@@ -28,6 +30,7 @@ const METHOD_ICON: Record<MfaMethod, ReactElement> = {
  *  exist. You can also sign in with a passkey (button or email autofill). */
 export function Login() {
   const t = useT();
+  const ta = useAccountsT();
   const { user, security, login, accept } = useAuth();
   const [params] = useSearchParams();
   const [step, setStep] = useState<Step>("email");
@@ -42,6 +45,9 @@ export function Login() {
   const [choosing, setChoosing] = useState(false);
   const [code, setCode] = useState("");
   const [remember, setRemember] = useState(false);
+  // Single sign-on (if the admin turned it on) and "Forgot your password?".
+  const [sso, setSso] = useState<SsoInfo | null>(null);
+  const [forgotSent, setForgotSent] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -52,7 +58,43 @@ export function Login() {
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/mail/inbox";
 
   useEffect(() => {
-    if (step === "email") emailRef.current?.focus();
+    let alive = true;
+    accountsApi
+      .ssoInfo()
+      .then((s) => alive && setSso(s))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Back from the provider: an error (`?sso_error=`) or the second step (`?sso=mfa`).
+  const ssoError = params.get("sso_error");
+  const ssoMfa = params.get("sso") === "mfa";
+  useEffect(() => {
+    if (ssoError) setError(ta(`sso.error.${SSO_ERRORS.includes(ssoError as SsoError) ? ssoError : "failed"}` as `sso.error.${SsoError}`));
+  }, [ssoError, ta]);
+  useEffect(() => {
+    if (!ssoMfa) return;
+    let alive = true;
+    accountsApi
+      .pendingSignIn()
+      .then((p) => {
+        if (!alive) return;
+        setEmail(p.email);
+        setMethods(p.methods);
+        setMethod(p.methods[0] ?? "recovery");
+        setChoosing(false);
+        setStep("mfa");
+      })
+      .catch(() => alive && setError(ta("sso.error.state")));
+    return () => {
+      alive = false;
+    };
+  }, [ssoMfa, ta]);
+
+  useEffect(() => {
+    if (step === "email" || step === "forgot") emailRef.current?.focus();
     else if (step === "password") passRef.current?.focus();
     else if (!choosing && method !== "passkey") codeRef.current?.focus();
   }, [step, method, choosing]);
@@ -115,6 +157,46 @@ export function Login() {
     setEmail(v);
     setError(null);
     setStep("password");
+  };
+
+  /** "Sign in with <provider>": to the provider and back (`/api/auth/oidc/callback`). */
+  const ssoLogin = async () => {
+    conditional.current?.abort();
+    setBusy(true);
+    setError(null);
+    try {
+      const { url } = await accountsApi.ssoStart(safeNext);
+      window.location.assign(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : ta("sso.error.failed"));
+      setBusy(false);
+    }
+  };
+
+  const toForgot = () => {
+    setForgotSent(null);
+    setError(null);
+    setPassword("");
+    setStep("forgot");
+  };
+
+  const sendForgot = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+      setError(v ? t("login.emailInvalid") : t("login.emailRequired"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await accountsApi.forgotPassword(v);
+      setForgotSent(v);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("login.failed"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   /** "Sign in with a passkey" button: browser dialog. */
@@ -236,13 +318,19 @@ export function Login() {
         <div className="lg-progress" aria-hidden="true" />
         <div className="lg-head">
           <Wordmark size={36} />
+          {step === "forgot" && (
+            <>
+              <h1>{ta("forgot.title")}</h1>
+              <p>{ta("forgot.lead")}</p>
+            </>
+          )}
           {step === "email" && (
             <>
               <h1>{t("login.title")}</h1>
               <p>{t("login.subtitle")}</p>
             </>
           )}
-          {step !== "email" && (
+          {(step === "password" || step === "mfa") && (
             <>
               <h1>{step === "mfa" ? t("login.twoStep") : t("login.welcome")}</h1>
               <button type="button" className="lg-account" onClick={changeAccount} aria-label={t("login.switchAccount", { email })}>
@@ -284,7 +372,17 @@ export function Login() {
                 {t("login.withPasskey")}
               </button>
             )}
-            <p className="lg-hint">{t("login.cantSignIn")}</p>
+            {sso?.enabled && (
+              <button type="button" className="lg-passkey" onClick={() => void ssoLogin()} disabled={busy}>
+                <LogIn size={18} aria-hidden="true" />
+                {ta("sso.button", { provider: sso.provider_name })}
+              </button>
+            )}
+            <p className="lg-hint">
+              <button type="button" className="lg-link" onClick={toForgot}>
+                {ta("forgot.link")}
+              </button>
+            </p>
             <div className="lg-actions">
               <span />
               <button type="submit" className="btn primary lg-next">
@@ -321,6 +419,11 @@ export function Login() {
               <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
               {t("login.showPassword")}
             </label>
+            <p className="lg-hint">
+              <button type="button" className="lg-link" onClick={toForgot}>
+                {ta("forgot.link")}
+              </button>
+            </p>
             <div className="lg-actions">
               <button type="button" className="btn text" onClick={changeAccount}>
                 {t("login.useAnother")}
@@ -328,6 +431,50 @@ export function Login() {
               <button type="submit" className="btn primary lg-next" disabled={busy}>
                 {busy ? t("login.signingIn") : t("action.next")}
               </button>
+            </div>
+          </form>
+        )}
+
+        {step === "forgot" && (
+          <form className="lg-form" onSubmit={sendForgot} noValidate key="forgot">
+            {forgotSent ? (
+              <p className="lg-lead" role="status">
+                {ta("forgot.sent", { email: forgotSent })}
+              </p>
+            ) : (
+              <>
+                <div className={`lg-field${error ? " invalid" : ""}`}>
+                  <input
+                    ref={emailRef}
+                    id="lg-forgot-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="username"
+                    placeholder=" "
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setError(null);
+                    }}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? "lg-error" : undefined}
+                    disabled={busy}
+                  />
+                  <label htmlFor="lg-forgot-email">{t("login.email")}</label>
+                </div>
+                {errorBox}
+              </>
+            )}
+            <p className="lg-hint">{ta("forgot.noRecovery")}</p>
+            <div className="lg-actions">
+              <button type="button" className="btn text" onClick={changeAccount}>
+                {ta("forgot.backToSignIn")}
+              </button>
+              {!forgotSent && (
+                <button type="submit" className="btn primary lg-next" disabled={busy}>
+                  {busy ? ta("forgot.sending") : ta("forgot.send")}
+                </button>
+              )}
             </div>
           </form>
         )}

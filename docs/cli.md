@@ -235,6 +235,10 @@ rustmail-cli admin cloudflare send example.com --set-relay
 rustmail-cli admin cloudflare check example.com
 ```
 
+### Administrators (on the server)
+
+Giving or removing the administrator role doesn't need a key: on the server, `rustmail promote EMAIL` and `rustmail demote EMAIL` (the latter never removes the last active administrator). Both are recorded in the audit log (see [Configuration](configuration.md#rustmail-subcommands)). The audit log itself can be read with an admin key: `GET /api/admin/audit` and `GET /api/admin/audit/export` (CSV).
+
 ### Encryption at rest and backups (on the server)
 
 These commands don't use the API or an API key: they work directly with the database, the blobs and the master key of the machine they run on, using the same variables as the server (`RUSTMAIL_DATABASE_URL`, `RUSTMAIL_BLOB_DIR`, `RUSTMAIL_MASTER_KEY`, `RUSTMAIL_MASTER_KEY_FILE`). They also exist as `rustmail keys …` and `rustmail backup …`. With Docker: `docker compose exec rustmail rustmail keys status`.
