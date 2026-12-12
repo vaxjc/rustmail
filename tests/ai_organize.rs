@@ -404,7 +404,8 @@ async fn digest_is_delivered_internally_once_per_day() {
     let now = util::now();
     assert_eq!(ai_triage::tick(&app.db, now, false).await.unwrap(), 1);
     app.drain().await;
-    assert_eq!(ai_triage::tick(&app.db, now + 60, false).await.unwrap(), 0, "once a day");
+    // Same timestamp: `now + 60` could fall on the next day if the test runs just before midnight.
+    assert_eq!(ai_triage::tick(&app.db, now, false).await.unwrap(), 0, "once a day");
     app.drain().await;
 
     let rows: Vec<(String, Option<String>, String)> = sqlx::query_as("SELECT m.from_addr, m.from_name, m.folder FROM messages m JOIN users u ON u.mailbox_id = m.mailbox_id WHERE u.email = 'ana@rustmail.test' AND m.subject LIKE 'Your daily summary%'")
