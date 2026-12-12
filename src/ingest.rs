@@ -47,6 +47,8 @@ pub struct Ingestor {
     pub events: Events,
     /// `smtp://user:password@host:587` for outbound mail. Without it, external mail doesn't go out.
     pub relay_url: Option<String>,
+    /// Mail server name (`RUSTMAIL_HOSTNAME`): reporting MTA of the non-delivery notices.
+    pub hostname: String,
 }
 
 /// Where and how a copy is stored in a mailbox.
@@ -180,7 +182,7 @@ fn addresses(a: Option<&Address<'_>>) -> Vec<String> {
 
 impl Ingestor {
     pub fn new(db: Db, blobs: Arc<dyn BlobStore>, auth: Arc<dyn Authenticator>, events: Events) -> Self {
-        Self { db, blobs, auth, events, relay_url: None }
+        Self { db, blobs, auth, events, relay_url: None, hostname: "localhost".into() }
     }
 
     pub async fn process(&self, job: &InboundJob) -> Result<(), IngestError> {
@@ -208,12 +210,24 @@ impl Ingestor {
                 }
                 continue;
             }
+            if rcpt.mailbox_id == crate::srs::MAILBOX {
+                // Bounce of a forwarded message: back to the original sender (see crate::srs).
+                crate::srs::deliver_reversed(self, &rcpt.address, &raw).await.map_err(IngestError::Temporary)?;
+                continue;
+            }
+            if rcpt.mailbox_id == crate::bounces::MAILBOX {
+                // The bounce address of auto-replies: the report is recorded, nothing is delivered.
+                crate::bounces::observe(&self.db, None, &job.blob_key, &raw).await;
+                continue;
+            }
             // The mailbox user's filters, blocks, forwarding and auto-reply.
             crate::rules::deliver(self, job, rcpt, &parsed, &verdict, &raw).await?;
             // A guest's calendar answering one of the mailbox owner's invitations.
             if verdict.dmarc == "pass" {
                 self.calendar_reply(&rcpt.mailbox_id, &parsed.from_addr, &raw).await;
             }
+            // Bounces and complaints about what this mailbox sent (they're also delivered, as usual).
+            crate::bounces::observe(&self.db, Some(&rcpt.mailbox_id), &job.blob_key, &raw).await;
         }
         if let Some(t) = tls {
             sqlx::query("UPDATE messages SET tls_version = $1, tls_cipher = $2 WHERE blob_key = $3")
@@ -432,12 +446,9 @@ pub async fn run_once(queue: &Queue, ingestor: &Ingestor) -> anyhow::Result<bool
 
 async fn handle_job(queue: &Queue, ingestor: &Ingestor, job: &Job) -> anyhow::Result<()> {
     if job.kind == send::OUTBOUND_JOB {
-        let result = match job.decode::<send::OutboundJob>() {
-            Ok(p) => send::deliver_remote(ingestor, &p).await.map_err(IngestError::Temporary),
-            Err(e) => Err(IngestError::Permanent(e)),
-        };
+        // Relay delivery has its own retry policy (5 days) and non-delivery notices: see crate::outbound.
+        crate::outbound::run_job(queue, ingestor, job).await?;
         let key = job.decode::<send::OutboundJob>().ok().map(|p| p.blob_key);
-        settle(queue, job, result).await?;
         if let Some(k) = key {
             crate::vault::after_inbound_job(ingestor, &k).await;
         }

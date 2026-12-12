@@ -116,7 +116,7 @@ HTML is not stored sanitised: it is sanitised every time it is served, so an imp
 ## Storage
 
 - **PostgreSQL** (16 or later, 19 recommended), through a connection pool. The migrations in `migrations/` are embedded in the binary and applied at startup (`sqlx migrate`); they only go forward. The database needs ICU support and the `unaccent` extension (see [Database schema](#database-schema)).
-- **Blobs**: one file per message, with the exact MIME received or sent, encrypted at rest. Attachments are extracted from it when downloaded. They are never deleted.
+- **Blobs**: one file per message, with the exact MIME received or sent, encrypted at rest. Attachments are extracted from it when downloaded. A periodic cleanup deletes the ones nothing refers to anymore (see [Disk space](backups-and-upgrades.md#disk-space)).
 - **Memory**: the state of meetings in progress (participants, waiting room, breakout rooms, move permissions) and the per-key request counters. Lost on restart.
 
 ## Real time

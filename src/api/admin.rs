@@ -604,7 +604,9 @@ pub async fn queue(State(st): State<AppState>, _a: AdminUser) -> ApiResult<Json<
 
 pub async fn retry_job(State(st): State<AppState>, _a: AdminUser, Path(id): Path<String>) -> ApiResult<Json<Value>> {
     let n =
-        sqlx::query("UPDATE jobs SET status = 'queued', attempts = 0, run_at = $1, locked_until = NULL WHERE id = $2 AND status = 'dead'")
+        sqlx::query(
+            "UPDATE jobs SET status = 'queued', attempts = 0, run_at = $1, locked_until = NULL, expires_at = NULL WHERE id = $2 AND status = 'dead'",
+        )
             .bind(util::now())
             .bind(&id)
             .execute(&st.db)

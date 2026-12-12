@@ -19,6 +19,7 @@ pub struct Job {
     pub kind: String,
     pub payload: String,
     pub attempts: i64,
+    pub created_at: i64,
 }
 
 impl Job {
@@ -67,7 +68,7 @@ impl Queue {
     /// Atomically claims the next ready job (a single UPDATE ... RETURNING).
     pub async fn claim(&self) -> anyhow::Result<Option<Job>> {
         let now = util::now();
-        let row: Option<(String, String, String, i64)> = sqlx::query_as(
+        let row: Option<(String, String, String, i64, i64)> = sqlx::query_as(
             "UPDATE jobs SET locked_until = $1 + $2, attempts = attempts + 1
              WHERE id = (
                  SELECT id FROM jobs
@@ -75,13 +76,13 @@ impl Queue {
                  ORDER BY run_at LIMIT 1
                  FOR UPDATE SKIP LOCKED
              )
-             RETURNING id, kind, payload, attempts",
+             RETURNING id, kind, payload, attempts, created_at",
         )
         .bind(now)
         .bind(LEASE_SECS)
         .fetch_optional(&self.db)
         .await?;
-        Ok(row.map(|(id, kind, payload, attempts)| Job { id, kind, payload, attempts }))
+        Ok(row.map(|(id, kind, payload, attempts, created_at)| Job { id, kind, payload, attempts, created_at }))
     }
 
     /// Renews the lease of a long job that is still working (e.g. an mbox import), so another worker
@@ -102,6 +103,37 @@ impl Queue {
             .execute(&self.db)
             .await?;
         Ok(())
+    }
+
+    /// Puts the job back in the queue to run at `run_at`, whatever its attempts (for kinds with their own
+    /// retry policy, such as relay delivery: see `crate::outbound`).
+    pub async fn retry_at(&self, job: &Job, error: &str, run_at: i64) -> anyhow::Result<()> {
+        sqlx::query("UPDATE jobs SET status = 'queued', run_at = $2, locked_until = NULL, last_error = $3 WHERE id = $1")
+            .bind(&job.id)
+            .bind(run_at)
+            .bind(util::truncate_chars(error, 2000))
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
+    /// Gives up on the job: `dead`, visible in Admin → Queue and retryable by hand.
+    pub async fn bury(&self, job: &Job, error: &str) -> anyhow::Result<()> {
+        sqlx::query("UPDATE jobs SET status = 'dead', locked_until = NULL, last_error = $2 WHERE id = $1")
+            .bind(&job.id)
+            .bind(util::truncate_chars(error, 2000))
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
+    /// The job's deadline (`expires_at`), setting it to `default` if it doesn't have one yet.
+    pub async fn deadline(&self, job: &Job, default: i64) -> anyhow::Result<i64> {
+        Ok(sqlx::query_scalar("UPDATE jobs SET expires_at = COALESCE(expires_at, $2) WHERE id = $1 RETURNING expires_at")
+            .bind(&job.id)
+            .bind(default)
+            .fetch_one(&self.db)
+            .await?)
     }
 
     /// Failure: retry with backoff (2^n seconds, max 1 h) or `dead` if attempts are exhausted.

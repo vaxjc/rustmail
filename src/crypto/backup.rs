@@ -1,4 +1,5 @@
-//! Encrypted backups (`rustmail-cli backup create|restore` and scheduled backups to S3/R2).
+//! Encrypted backups (`rustmail-cli backup create|restore` and scheduled backups to S3/R2 or to a
+//! local directory, `RUSTMAIL_BACKUP_DIR`).
 //!
 //! `.obk` file:
 //! ```text
@@ -356,11 +357,36 @@ pub struct Schedule {
     pub retention: u32,
     /// Include the on-disk blobs (mail and files). Without them only the DB goes.
     pub include_blobs: bool,
+    /// Where they go: `s3` (the S3/R2 bucket configured for Drive) or `local` (`RUSTMAIL_BACKUP_DIR`).
+    pub destination: String,
 }
 
 impl Default for Schedule {
     fn default() -> Self {
-        Self { enabled: false, interval_hours: 24, retention: 7, include_blobs: true }
+        Self { enabled: false, interval_hours: 24, retention: 7, include_blobs: true, destination: DEST_S3.into() }
+    }
+}
+
+pub const DEST_S3: &str = "s3";
+pub const DEST_LOCAL: &str = "local";
+
+/// Directory for scheduled backups on this machine (`RUSTMAIL_BACKUP_DIR`), if configured. It's set by
+/// whoever runs the server, never from the web app: an administrator can't write files anywhere else.
+pub fn local_dir() -> Option<PathBuf> {
+    crate::envvar::non_empty("RUSTMAIL_BACKUP_DIR").map(|v| PathBuf::from(v.trim()))
+}
+
+/// Is the schedule's destination usable? `Err` with the reason to show.
+pub async fn destination_ready(db: &Db, destination: &str) -> Result<(), String> {
+    match destination {
+        DEST_LOCAL if local_dir().is_some() => Ok(()),
+        DEST_LOCAL => Err("Set RUSTMAIL_BACKUP_DIR on the server to back up to a local directory".into()),
+        DEST_S3 => match crate::drive::storage::load(db).await {
+            Ok(c) if c.s3.is_some() => Ok(()),
+            Ok(_) => Err("Set up S3/R2 storage first in Admin → Storage".into()),
+            Err(e) => Err(e.to_string()),
+        },
+        _ => Err("Destination: \"s3\" or \"local\"".into()),
     }
 }
 
@@ -401,7 +427,8 @@ fn file_stream(path: PathBuf) -> ByteStream {
     }))
 }
 
-/// Makes a backup and uploads it to the S3/R2 bucket configured in Drive (`backups/` prefix); applies retention.
+/// Makes a backup and stores it at the schedule's destination: the S3/R2 bucket configured in Drive
+/// (`backups/` prefix) or `RUSTMAIL_BACKUP_DIR`; then applies retention there.
 pub async fn run_scheduled_once(
     db: &Db,
     database_url: &str,
@@ -410,6 +437,10 @@ pub async fn run_scheduled_once(
     work_dir: &Path,
 ) -> anyhow::Result<Value> {
     let sched = load_schedule(db).await?;
+    if sched.destination == DEST_LOCAL {
+        let dir = local_dir().ok_or_else(|| anyhow::anyhow!("Set RUSTMAIL_BACKUP_DIR on the server to back up to a local directory"))?;
+        return run_local(db, database_url, master, blob_root, &dir, &sched).await;
+    }
     let cfg = crate::drive::storage::load(db)
         .await?
         .s3
@@ -445,7 +476,69 @@ pub async fn run_scheduled_once(
         store.delete(&key).await?;
         sqlx::query("DELETE FROM enc_backups WHERE id = $1").bind(&id).execute(db).await?;
     }
-    Ok(json!({"key": stored.key, "size": rep.size, "blobs": rep.blobs}))
+    Ok(json!({"destination": DEST_S3, "key": stored.key, "size": rep.size, "blobs": rep.blobs}))
+}
+
+/// File name of a scheduled backup in the local directory (also what `enc_backups.key` holds).
+fn local_name(created_at: i64) -> String {
+    let date = chrono::DateTime::from_timestamp(created_at, 0).unwrap_or_default().format("%Y%m%d-%H%M%S");
+    format!("rustmail-backup-{date}-{}.obk", &ulid::Ulid::generate().to_string().to_lowercase()[20..])
+}
+
+/// A local name we created (never a path: retention only deletes inside the directory).
+fn is_local_name(name: &str) -> bool {
+    name.starts_with("rustmail-backup-") && name.ends_with(".obk") && !name.contains(['/', '\\']) && !name.contains("..")
+}
+
+/// Scheduled backup into `dir`: written to a hidden temp file and renamed when complete, readable only by
+/// the server's user. Same format and encryption as `backup create`.
+pub async fn run_local(
+    db: &Db,
+    database_url: &str,
+    master: &MasterKey,
+    blob_root: &Path,
+    dir: &Path,
+    sched: &Schedule,
+) -> anyhow::Result<Value> {
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!(".rustmail-backup-{}.obk.part", ulid::Ulid::generate().to_string().to_lowercase()));
+    let rep = match create(db, database_url, master.provider.as_ref(), sched.include_blobs.then_some(blob_root), &tmp).await {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
+    let name = local_name(rep.created_at);
+    std::fs::rename(&tmp, dir.join(&name))?;
+    sqlx::query("INSERT INTO enc_backups (id, location, key, size, created_at) VALUES ($1, 'local', $2, $3, $4)")
+        .bind(format!("bak_{}", ulid::Ulid::generate().to_string().to_lowercase()))
+        .bind(&name)
+        .bind(rep.size as i64)
+        .bind(rep.created_at)
+        .execute(db)
+        .await?;
+    let old: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, key FROM enc_backups WHERE location = 'local' ORDER BY created_at DESC, id DESC OFFSET $1")
+            .bind(sched.retention.max(1) as i64)
+            .fetch_all(db)
+            .await?;
+    for (id, key) in old {
+        if is_local_name(&key) {
+            match std::fs::remove_file(dir.join(&key)) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        sqlx::query("DELETE FROM enc_backups WHERE id = $1").bind(&id).execute(db).await?;
+    }
+    Ok(json!({"destination": DEST_LOCAL, "key": name, "size": rep.size, "blobs": rep.blobs}))
 }
 
 fn trigger_notify() -> &'static Notify {
@@ -500,7 +593,7 @@ pub async fn run_scheduler(
             Ok(true) => {
                 let res = run_scheduled_once(&db, &database_url, &master, &blob_root, &work_dir).await;
                 match &res {
-                    Ok(_) => tracing::info!("encrypted backup uploaded to S3/R2 storage"),
+                    Ok(v) => tracing::info!(destination = v["destination"].as_str().unwrap_or(""), "encrypted backup made"),
                     Err(e) => tracing::warn!(error = %e, "the scheduled backup failed"),
                 }
                 record(&db, &res).await;

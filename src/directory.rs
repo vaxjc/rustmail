@@ -83,6 +83,23 @@ impl Directory {
                 return Ok(RcptCheck::Accept(vec![crate::mail_tls::tlsrpt::MAILBOX.to_string()]));
             }
         }
+        // SRS addresses (bounces of forwarded mail) and the bounce address of auto-replies: no mailbox,
+        // handled by the inbound worker (see crate::srs and crate::bounces).
+        let local = addr.rsplit_once('@').map(|(l, _)| l).unwrap_or("");
+        if crate::srs::is_srs(local) || crate::srs::is_bounce_local(local) {
+            let ours: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM domains WHERE name = $1)").bind(&domain).fetch_one(&self.db).await?;
+            if ours {
+                if crate::srs::is_bounce_local(local) {
+                    return Ok(RcptCheck::Accept(vec![crate::bounces::MAILBOX.to_string()]));
+                }
+                let key = crate::srs::key(&self.db).await?;
+                return Ok(match crate::srs::reverse(&key, &addr, util::now()) {
+                    Some(_) => RcptCheck::Accept(vec![crate::srs::MAILBOX.to_string()]),
+                    None => RcptCheck::UnknownUser,
+                });
+            }
+        }
         let ours: Option<(String, Option<String>)> =
             sqlx::query_as("SELECT d.id, u.mailbox_id FROM domains d LEFT JOIN users u ON u.id = d.catch_all_user_id WHERE d.name = $1")
                 .bind(&domain)

@@ -49,8 +49,8 @@ pub async fn status(State(st): State<AppState>, AdminUser(_a): AdminUser) -> Api
     } else {
         (ok * 100 / job.total.max(1)).min(100)
     };
-    let backups: Vec<(String, i64, i64)> =
-        sqlx::query_as("SELECT key, size, created_at FROM enc_backups ORDER BY created_at DESC LIMIT 20").fetch_all(db).await?;
+    let backups: Vec<(String, String, i64, i64)> =
+        sqlx::query_as("SELECT location, key, size, created_at FROM enc_backups ORDER BY created_at DESC LIMIT 20").fetch_all(db).await?;
     let s3 = crate::drive::storage::load(db).await?.s3.is_some();
     Ok(Json(json!({
         "enabled": true,
@@ -78,7 +78,9 @@ pub async fn status(State(st): State<AppState>, AdminUser(_a): AdminUser) -> Api
             "schedule": backup::load_schedule(db).await?,
             "last": backup::last_run(db).await?,
             "s3_configured": s3,
-            "items": backups.iter().map(|(k, size, at)| json!({"key": k, "size": size, "created_at": at})).collect::<Vec<_>>(),
+            // Local directory for scheduled backups (RUSTMAIL_BACKUP_DIR), if the server has one.
+            "local_dir": backup::local_dir().map(|p| p.display().to_string()),
+            "items": backups.iter().map(|(loc, k, size, at)| json!({"location": loc, "key": k, "size": size, "created_at": at})).collect::<Vec<_>>(),
         },
     })))
 }
@@ -113,6 +115,7 @@ pub struct SchedulePatch {
     interval_hours: Option<u32>,
     retention: Option<u32>,
     include_blobs: Option<bool>,
+    destination: Option<String>,
 }
 
 pub async fn put_backups(State(st): State<AppState>, AdminUser(_a): AdminUser, Json(p): Json<SchedulePatch>) -> ApiResult<Json<Value>> {
@@ -130,14 +133,20 @@ pub async fn put_backups(State(st): State<AppState>, AdminUser(_a): AdminUser, J
     if let Some(v) = p.include_blobs {
         b.include_blobs = v;
     }
+    if let Some(v) = p.destination {
+        if v != backup::DEST_S3 && v != backup::DEST_LOCAL {
+            return Err(bad("Destination: \"s3\" or \"local\""));
+        }
+        b.destination = v;
+    }
     if !(1..=168).contains(&b.interval_hours) {
         return Err(bad("Frequency: between 1 and 168 hours"));
     }
     if !(1..=365).contains(&b.retention) {
         return Err(bad("Backups to keep: between 1 and 365"));
     }
-    if b.enabled && crate::drive::storage::load(&st.db).await?.s3.is_none() {
-        return Err(bad("Set up S3/R2 storage first in Admin → Storage"));
+    if b.enabled {
+        backup::destination_ready(&st.db, &b.destination).await.map_err(bad)?;
     }
     backup::save_schedule(&st.db, &b).await?;
     Ok(Json(json!({"schedule": b})))
@@ -145,9 +154,8 @@ pub async fn put_backups(State(st): State<AppState>, AdminUser(_a): AdminUser, J
 
 pub async fn run_backup(State(st): State<AppState>, AdminUser(_a): AdminUser) -> ApiResult<Json<Value>> {
     keyring(&st)?;
-    if crate::drive::storage::load(&st.db).await?.s3.is_none() {
-        return Err(bad("Set up S3/R2 storage first in Admin → Storage"));
-    }
+    let dest = backup::load_schedule(&st.db).await?.destination;
+    backup::destination_ready(&st.db, &dest).await.map_err(bad)?;
     backup::trigger();
     Ok(Json(json!({"ok": true})))
 }

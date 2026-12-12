@@ -254,7 +254,7 @@ nc -v mx.example.com 25
 # 220 mx.example.com ...
 ```
 
-The Docker image includes a `HEALTHCHECK` that queries `/api/setup` every 30 seconds; `docker compose ps` shows `healthy` when the server is ready. If RustMail can't reach the database or a migration fails, it exits and the reason is in `docker compose logs rustmail` (or `journalctl -u rustmail`).
+The Docker image includes a `HEALTHCHECK` that queries `/healthz` every 30 seconds; `docker compose ps` shows `healthy` when the server is up. `/readyz` also checks the database (see [Health checks and metrics](administration.md#health-checks-and-metrics)). If RustMail can't reach the database or a migration fails, it exits and the reason is in `docker compose logs rustmail` (or `journalctl -u rustmail`).
 
 ## Next step
 

@@ -79,6 +79,7 @@ pub async fn receive(State(st): State<AppState>, headers: HeaderMap, body: Bytes
     let job =
         InboundJob { blob_key, size: body.len(), remote_ip, helo, envelope_from, recipients, received_at: util::now(), trusted: false };
     st.queue.enqueue(INBOUND_JOB, &job).await?;
+    crate::metrics::count_received("http");
     tracing::info!(size = job.size, rcpts = job.recipients.len(), "message received over HTTP (Cloudflare)");
     Ok((StatusCode::ACCEPTED, Json(json!({"ok": true, "rejected": rejected}))))
 }

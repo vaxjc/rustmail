@@ -249,7 +249,9 @@ impl Hosts {
 
 /// Routes served with any `Host`: MTA-STS (`mta-sts.<domain>`), ACME challenges and WKD.
 fn host_exempt(path: &str) -> bool {
-    path.starts_with("/.well-known/") || path == "/healthz"
+    // Health checks and metrics come from Docker, a load balancer or Prometheus under any name; they
+    // reveal nothing without the metrics token or an administrator's session (see api/ops.rs).
+    path.starts_with("/.well-known/") || matches!(path, "/healthz" | "/readyz" | "/metrics")
 }
 
 /// Rejects (400) requests with a `Host` that isn't RustMail's.
