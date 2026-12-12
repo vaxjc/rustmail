@@ -22,6 +22,13 @@
 .ef-ends input[type="date"] { padding: 6px 8px !important; }
 .ef-reminders { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0; }
 .ef-reminder { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* On a phone: how (notification or email) on its own line, then "10 minutes ×" together. */
+@media (max-width: 480px) {
+  .ef-reminder { width: 100%; }
+  .ef-reminder > select:first-child { flex: 1 1 100%; }
+  .ef-reminder > input.num { flex: 0 0 72px; width: 72px; }
+  .ef-reminder > select:nth-of-type(2) { flex: 1 1 auto; min-width: 0; }
+}
 .scope-options { display: flex; flex-direction: column; gap: 12px; }
 .scope-options .ef-check { padding-left: 0; }
 
