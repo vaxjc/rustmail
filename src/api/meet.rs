@@ -180,6 +180,7 @@ async fn run_socket(
                             && let Some(ended) = st.meet.stop_transcript(&code)
                         {
                             crate::meet_ai::finish(&st.db, &st.queue, &ended.id, &ended.attendees).await;
+                            st.meet.announce_stopped(&code);
                         }
                         continue;
                     }

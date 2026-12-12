@@ -1339,7 +1339,11 @@ mod tests {
             "highlights": [{"at": "0:30", "speaker": "Ana", "quote": "We ship Friday"}]
         });
         let c = clean_analysis(&v, &tpl);
-        assert_eq!(c["sections"], json!([{"key": "updates", "items": []}, {"key": "blockers", "items": ["CI is red"]}]));
+        let titles: Vec<&str> = tpl.sections.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(
+            c["sections"],
+            json!([{"key": "updates", "title": titles[0], "items": []}, {"key": "blockers", "title": titles[1], "items": ["CI is red"]}])
+        );
         assert_eq!(c["action_items"][0]["due"], "2026-12-14");
         assert_eq!(c["action_items"][1], json!({"text": "Ask", "owner": null, "due": null}));
         assert_eq!(c["topics"], json!([{"name": "CI", "start_ms": 10_000, "end_ms": 60_000}]));

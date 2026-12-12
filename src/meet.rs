@@ -340,12 +340,22 @@ impl MeetHub {
         let room = rooms.get_mut(code)?;
         let ended = end(room.transcript.take()?);
         self.expire_grants(|g| g.transcript_id == ended.id);
+        Some(ended)
+    }
+
+    /// Tells the room the transcription stopped. Called once the transcript is saved as finished, so
+    /// whoever opens the transcripts right away already finds it.
+    pub fn announce_stopped(&self, code: &str) {
+        let mut rooms = self.rooms.lock().expect("healthy mutex");
+        let Some(room) = rooms.get_mut(code) else { return };
+        if room.transcript.is_some() {
+            return; // a new one already started
+        }
         let msg = json!({"type": "transcript", "active": false});
         for p in joined(room) {
             send(p, &msg);
         }
         sync(room);
-        Some(ended)
     }
 
     /// The grant behind an upload token, if it's still valid.
