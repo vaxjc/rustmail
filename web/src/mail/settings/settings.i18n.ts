@@ -20,7 +20,6 @@ const en = {
   "tab.ai": "AI",
   "tab.privacy": "Privacy",
   "tab.aliases": "Aliases",
-  "tab.contacts": "Contacts",
   "tab.storage": "Storage and import",
 
   // Shared
@@ -496,7 +495,6 @@ const es: Translations<typeof en> = {
   "tab.ai": "IA",
   "tab.privacy": "Privacidad",
   "tab.aliases": "Alias",
-  "tab.contacts": "Contactos",
   "tab.storage": "Almacenamiento e importación",
 
   "status.saving": "Guardando…",

@@ -252,6 +252,13 @@ In **Settings → Encryption** each person can create their OpenPGP key (generat
 
 The **Vault** stores your mail encrypted with your key as soon as it arrives: the server only keeps sender, recipients, date, size, folder and flags. In exchange, content search runs in your browser, filters only use sender, recipient, attachments and size, AI doesn't read your mail and notifications don't show the subject. You can move your existing mail into the Vault and leave it whenever you want. What you send without the padlock goes out in the clear like any mail; only your Sent copy is encrypted. Details and limits: [Security → Vault and PGP](security.md#vault-and-pgp).
 
+## Contacts
+
+Your **address book** has its own page, **Contacts** (`/contacts`), opened from the apps grid in the header or from the link under the folders in the mail sidebar (the old **Settings → Contacts** address takes you there). Each contact has a name, addresses (up to 10), phones, company, notes and favorite. Search them, filter by **All contacts** or **Favorites** in the sidebar, and create or edit them in a dialog (a sheet from the bottom on a phone); the star marks a favorite. You can also use **More actions → Save contact** in a conversation to save its sender. When you type a recipient, saved contacts (favorites first) are suggested before people in your organization and before addresses you've written to.
+
+- **Import**: a vCard file (`.vcf`, versions 2.1, 3.0 and 4.0, several cards per file) or CSV with a header line (columns such as *Name*, *First Name*/*Last Name*, *E-mail Address*, *Phone*, *Company*, *Notes*, as exported by most address books). A contact whose address is already saved is skipped; cards without a name or a valid address are counted as skipped. Up to 5 MB per file and 10,000 contacts.
+- **Export**: the whole address book as vCard 3.0 (or 4.0 through the API) or CSV.
+
 ## Mail settings
 
 The gear icon in the mail header opens **Quick settings** (density, inbox type, reading pane and conversation view) and the **See all settings** link (`/mail/settings`). Preferences are saved to your account and apply in any browser. Tabs:
@@ -364,13 +371,6 @@ While it's active, a banner above the inbox reminds you, with **End now**. How i
 ### Compose
 
 Signatures and default signature, **Undo send** delay and templates. See [Signatures](#signatures), [Undo send](#undo-send) and [Templates](#templates).
-
-### Contacts
-
-Your **address book**: name, addresses (up to 10), phones, company, notes and favorite. Search, create, edit and delete them here, or use **More actions → Save contact** in a conversation to save its sender. When you type a recipient, saved contacts (favorites first) are suggested before people in your organization and before addresses you've written to.
-
-- **Import**: a vCard file (`.vcf`, versions 2.1, 3.0 and 4.0, several cards per file) or CSV with a header line (columns such as *Name*, *First Name*/*Last Name*, *E-mail Address*, *Phone*, *Company*, *Notes*, as exported by most address books). A contact whose address is already saved is skipped; cards without a name or a valid address are counted as skipped. Up to 5 MB per file and 10,000 contacts.
-- **Export**: the whole address book as vCard 3.0 (or 4.0 through the API) or CSV.
 
 ### Storage and import
 

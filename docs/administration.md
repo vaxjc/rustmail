@@ -80,10 +80,10 @@ If you want to keep their mail, disable the account instead of deleting it, or r
 
 ### Mail storage quotas
 
-At the bottom of **Users**, **Mail storage** shows how much mail each mailbox uses (every folder, Trash and Spam included; Drive counts separately) and its limit:
+Usage counts every folder of a mailbox, Trash and Spam included; Drive counts separately.
 
-- **Default limit for everyone**, in GB: applies to every user without their own. Empty means no limit (the default after installing).
-- **Own limit** per user (pencil button): a different value, or no limit for that person; **Use the default limit** goes back to the general one.
+- **Default limit for everyone**: the **Mail storage** card at the bottom of **Users**, in GB. It applies to every user without their own limit; empty means no limit (the default after installing). The card also shows the total used, how many people have their own limit and how many mailboxes are full.
+- **One person's limit**: in their row's **⋮** menu, **Mail storage…** opens a dialog with their usage and messages, and the choice **Use the default limit**, **Own limit** (in GB) or **No limit**.
 
 A full mailbox refuses new mail at `RCPT TO` with `452 4.2.2` (temporary: the sending server keeps retrying for days while the user frees space); a message whose declared size (`SIZE`) is larger than the whole limit gets `552 5.2.2` (permanent). In a list or alias with several members, only the full mailboxes are skipped. Inbound mail through Cloudflare gets `507` when every recipient is full. Since the check happens before the message is received, a mailbox can go over its limit by a few messages. Users see a notice from 90 % and their usage in **Settings → Storage and import**; an mbox import stops when the mailbox fills up.
 

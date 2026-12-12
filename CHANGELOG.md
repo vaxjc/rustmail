@@ -22,8 +22,8 @@ follows [Semantic Versioning](https://semver.org/).
   turns, words per minute, questions and interruptions. Action items become Tasks, the summary
   can be emailed from Mail, and it downloads as Markdown or text.
 - New AI feature switch `meetings` and a monthly minutes limit per person.
-- **Contacts** in Mail (**Settings → Contacts**): a personal address book with names, several
-  addresses and phones, company, notes and favorites; **Save contact** from a conversation; import
+- **Contacts**, a page of its own (`/contacts`, from the apps grid and the mail sidebar): a
+  personal address book with names, several addresses and phones, company, notes and favorites; **Save contact** from a conversation; import
   vCard (2.1, 3.0, 4.0) and CSV, export vCard or CSV. Saved contacts come first in the recipient
   autocomplete. API under `/api/contacts`.
 - **Move conversations between Inbox tabs** (Primary, Promotions, Notifications) from **More
