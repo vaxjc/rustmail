@@ -19,6 +19,8 @@
   "ai.feature.digest.help": "每天早上生成邮件摘要。",
   "ai.feature.assistant": "助手",
   "ai.feature.assistant.help": "可查询和管理邮件与日历的对话助手。",
+  "ai.feature.meetings": "会议转写",
+  "ai.feature.meetings.help": "经参与者同意后转写通话，并按模板进行总结和分析。",
   "ai.toast.enabled": "AI 已开启。",
   "ai.toast.disabled": "AI 已关闭。",
   "ai.status.on": "已开启",

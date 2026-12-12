@@ -28861,6 +28861,705 @@
           }
         }
       }
+    },
+    "/api/meet/transcription/status": {
+      "get": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Transcription availability",
+        "description": "Whether the user can transcribe calls, the minutes used this month and the analysis templates they can use.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getTranscriptionStatus",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "minutes_used": {
+                      "type": "integer"
+                    },
+                    "minutes_limit": {
+                      "type": "integer"
+                    },
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/transcription/chunk": {
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Upload a piece of audio",
+        "description": "A piece of a participant's own microphone during a transcribed call (raw audio body: `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg` or `audio/wav`; at most 2 minutes and 8 MB). The `token` is the grant the call gives each participant who agrees to be transcribed; `403` once it has expired.\n\nPublic: no session needed.",
+        "operationId": "uploadTranscriptChunk",
+        "x-rustmail-scope": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "description": "Upload grant from the call.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "description": "Milliseconds since the transcription started.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "duration",
+            "in": "query",
+            "required": true,
+            "description": "Length of the piece in milliseconds.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "talk",
+            "in": "query",
+            "required": true,
+            "description": "Moments with speech, relative to the piece: `0-1200,3400-5100`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "audio/webm": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid times, format or no speech.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The grant isn't valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/transcripts": {
+      "get": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "List transcripts",
+        "description": "Transcripts of the calls the user took part in (or whose room they own), newest first.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "listTranscripts",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transcripts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/transcripts/{id}": {
+      "get": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Read a transcript",
+        "description": "Everything about one transcript: speakers, segments (who said what and when), talk intervals, talk-time statistics and the AI analysis.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getTranscript",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Transcript id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Doesn't exist or no access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Rename a transcript",
+        "description": "Changes the title.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "renameTranscript",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Transcript id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Delete a transcript",
+        "description": "Whoever started it or the room owner; `409` while the call is still being transcribed.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "deleteTranscript",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Transcript id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Still live.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/transcripts/{id}/analyze": {
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Analyse again",
+        "description": "Queues a new AI analysis, optionally with another template. Each template keeps its own analysis (listed in `analyses` when reading the transcript); analysing again with the same template replaces it. Uses the requester's AI.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "analyzeTranscript",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Transcript id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "template_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/templates": {
+      "get": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "List analysis templates",
+        "description": "Built-in, the organization's and the user's own.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "listMeetingTemplates",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Create an analysis template",
+        "description": "Up to 12 sections; `org: true` is for admins.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "createMeetingTemplate",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": "string"
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  },
+                  "org": {
+                    "type": "boolean",
+                    "description": "Share with the whole organization (admins only)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "sections"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/templates/{id}": {
+      "put": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Edit an analysis template",
+        "description": "Own templates, or the organization's for admins.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "updateMeetingTemplate",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Template id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": "string"
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  },
+                  "org": {
+                    "type": "boolean",
+                    "description": "Share with the whole organization (admins only)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "sections"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Delete an analysis template",
+        "description": "Own templates, or the organization's for admins.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "deleteMeetingTemplate",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Template id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai/transcription/test": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Test transcription",
+        "description": "Transcribes a second of audio with the saved transcription settings.\n\nWith an API key: minimum scope `admin`.",
+        "operationId": "testTranscription",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

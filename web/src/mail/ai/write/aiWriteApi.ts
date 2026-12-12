@@ -7,7 +7,7 @@ import { t } from "../ai.i18n";
 
 // ---------- AI status for the user ----------
 
-export type AiFeatures = { writing: boolean; triage: boolean; digest: boolean; assistant: boolean };
+export type AiFeatures = { writing: boolean; triage: boolean; digest: boolean; assistant: boolean; meetings: boolean };
 export type AiStatus = {
   available: boolean;
   reason?: string;
@@ -27,7 +27,7 @@ export function loadAiStatus(): Promise<AiStatus> {
   if (!statusPromise) {
     statusPromise = req<AiStatus>("GET", "/api/ai/status").catch(() => {
       statusPromise = null;
-      return { available: false, reason: t("status.checkFailed"), features: { writing: false, triage: false, digest: false, assistant: false }, month_tokens: 0 };
+      return { available: false, reason: t("status.checkFailed"), features: { writing: false, triage: false, digest: false, assistant: false, meetings: false }, month_tokens: 0 };
     });
   }
   return statusPromise;
@@ -227,6 +227,7 @@ export type AdminAi = {
   monthly_tokens_per_user: number;
   org_instructions: string;
   providers: ProviderCatalogItem[];
+  transcription: TranscriptionView;
   usage: {
     since: number;
     users: { email: string; name: string; input_tokens: number; output_tokens: number; requests: number }[];
@@ -241,7 +242,19 @@ export type AdminAiUpdate = {
   allow_user_keys?: boolean;
   monthly_tokens_per_user?: number;
   org_instructions?: string;
+  transcription?: TranscriptionInput;
 };
+/** Speech-to-text service for meeting transcripts (any OpenAI-compatible `/audio/transcriptions`). */
+export type TranscriptionView = {
+  enabled: boolean;
+  base_url: string;
+  model: string;
+  has_key: boolean;
+  key_hint: string;
+  monthly_minutes_per_user: number;
+  problem: string | null;
+};
+export type TranscriptionInput = Partial<{ enabled: boolean; base_url: string; api_key: string; clear_key: boolean; model: string; monthly_minutes_per_user: number }>;
 export type ProviderTest = { ok: boolean; reply?: string; model?: string; error?: string; models: string[] };
 
 export const adminAi = {
@@ -249,4 +262,6 @@ export const adminAi = {
   put: (b: AdminAiUpdate) => req<AdminAi>("PUT", "/api/admin/ai", b),
   test: (p: ProviderInput) => req<ProviderTest>("POST", "/api/admin/ai/test", p),
   models: (p: ProviderInput) => req<{ models: { id: string; name?: string }[] }>("POST", "/api/admin/ai/models", p),
+  /** Transcribes a second of audio with the saved transcription settings. */
+  testTranscription: () => req<{ ok: boolean; error?: string }>("POST", "/api/admin/ai/transcription/test"),
 };

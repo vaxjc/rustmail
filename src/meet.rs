@@ -7,17 +7,26 @@
 //! Breakout rooms: within the same call, hosts create breakout rooms and assign people.
 //! Each person is in the main room or in a breakout room ("space"); audio, video and chat are only
 //! shared within the same space. Hosts see everyone in every breakout room.
+//!
+//! Transcription: a host starts it (the transcript row is created by `meet_ai`); everyone admitted is
+//! told and asked for consent. Whoever agrees gets a single-use upload grant ([`Grant`]) to send their
+//! own microphone's audio to `/api/meet/transcription/chunk`; whoever doesn't isn't recorded.
 
 use crate::util;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Mutex,
+};
 use tokio::sync::mpsc;
 
 const TRANSFER_TTL_SECS: i64 = 120;
 const MAX_NAME: usize = 60;
 const MAX_CHAT: usize = 2000;
 const MAX_BREAKOUTS: usize = 50;
+/// Upload grants stay valid this long after their holder leaves or the transcription stops (last chunk).
+const GRANT_GRACE_SECS: i64 = 300;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -53,6 +62,8 @@ struct Participant {
     space: Option<String>,
     /// Profile photo (account users only). Only sent to those with a session (hosts).
     avatar_url: Option<String>,
+    /// Account of a signed-in participant (`None` for guests).
+    user_id: Option<String>,
 }
 
 struct Breakout {
@@ -64,6 +75,43 @@ struct Breakout {
 struct Room {
     participants: HashMap<String, Participant>,
     breakouts: Vec<Breakout>,
+    transcript: Option<Live>,
+}
+
+/// Transcription in progress in a room.
+struct Live {
+    id: String,
+    /// Epoch milliseconds.
+    started_at: i64,
+    /// Name of the host who started it.
+    by: String,
+    /// Accounts admitted while it was running (they'll be able to read it).
+    attendees: HashSet<String>,
+    /// Participant id → whether they agreed to be transcribed.
+    consent: HashMap<String, bool>,
+}
+
+/// Permission to upload one's own audio to a transcript.
+#[derive(Debug, Clone)]
+pub struct Grant {
+    pub code: String,
+    pub participant: String,
+    pub transcript_id: String,
+    /// `u:<user id>` or `g:<name>`.
+    pub speaker_key: String,
+    pub name: String,
+    pub user_id: Option<String>,
+    /// Epoch milliseconds when the transcription started.
+    pub started_at: i64,
+    /// Set when the holder leaves or the transcription stops (epoch seconds).
+    pub expires_at: Option<i64>,
+}
+
+/// A transcription that ended (stopped by a host or everyone left).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ended {
+    pub id: String,
+    pub attendees: Vec<String>,
 }
 
 struct Transfer {
@@ -75,6 +123,8 @@ struct Transfer {
 pub struct MeetHub {
     rooms: Mutex<HashMap<String, Room>>,
     transfers: Mutex<HashMap<String, Transfer>>,
+    /// Upload token → grant. Always locked after `rooms`, never the other way round.
+    grants: Mutex<HashMap<String, Grant>>,
 }
 
 /// Messages the server accepts.
@@ -138,6 +188,19 @@ pub enum ClientMsg {
     Announce {
         text: String,
     },
+    /// Starts transcribing (handled by the socket, which creates the transcript first).
+    StartTranscript {
+        #[serde(default)]
+        template: String,
+        #[serde(default)]
+        language: String,
+    },
+    /// Stops transcribing (handled by the socket).
+    StopTranscript {},
+    /// A participant agrees (or not) to have their voice transcribed.
+    TranscriptConsent {
+        allow: bool,
+    },
 }
 
 pub struct JoinRequest<'a> {
@@ -150,6 +213,8 @@ pub struct JoinRequest<'a> {
     pub transferred: bool,
     /// Profile photo of the signed-in user (`None` for guests).
     pub avatar_url: Option<String>,
+    /// Account of the signed-in user (`None` for guests).
+    pub user_id: Option<String>,
 }
 
 pub fn clean_name(name: &str) -> String {
@@ -181,6 +246,7 @@ impl MeetHub {
             screen: false,
             space: None,
             avatar_url: req.avatar_url,
+            user_id: req.user_id,
         };
         send(
             &p,
@@ -192,6 +258,7 @@ impl MeetHub {
         );
         room.participants.insert(id.clone(), p);
         if state == State::Joined {
+            on_admitted(room, &id);
             send_space(room, &id);
             sync(room);
         }
@@ -201,10 +268,11 @@ impl MeetHub {
         (id, rx)
     }
 
-    /// Leaves (disconnection). Idempotent.
-    pub fn leave(&self, code: &str, id: &str) {
+    /// Leaves (disconnection). Idempotent. If the room is left empty while transcribing, the
+    /// transcription ends: the caller closes it.
+    pub fn leave(&self, code: &str, id: &str) -> Option<Ended> {
         let mut rooms = self.rooms.lock().expect("healthy mutex");
-        let Some(room) = rooms.get_mut(code) else { return };
+        let room = rooms.get_mut(code)?;
         if let Some(p) = room.participants.remove(id) {
             match p.state {
                 State::Joined => {
@@ -214,9 +282,120 @@ impl MeetHub {
                 State::Waiting => broadcast_lobby(room),
             }
         }
+        self.expire_grants(|g| g.code == code && g.participant == id);
         if room.participants.is_empty() {
+            let ended = room.transcript.take().map(end);
+            if let Some(e) = &ended {
+                self.expire_grants(|g| g.transcript_id == e.id);
+            }
             rooms.remove(code);
+            return ended;
         }
+        None
+    }
+
+    /// Sends a raw message to one participant.
+    pub fn send_to(&self, code: &str, id: &str, msg: &str) {
+        let rooms = self.rooms.lock().expect("healthy mutex");
+        if let Some(p) = rooms.get(code).and_then(|r| r.participants.get(id)) {
+            let _ = p.tx.send(msg.to_string());
+        }
+    }
+
+    /// Whether `id` is an admitted host (only they start and stop transcriptions).
+    pub fn is_host(&self, code: &str, id: &str) -> bool {
+        let rooms = self.rooms.lock().expect("healthy mutex");
+        rooms.get(code).and_then(|r| r.participants.get(id)).is_some_and(|p| p.role == Role::Host && p.state == State::Joined)
+    }
+
+    /// Transcript being recorded in the room, if any.
+    pub fn transcript_id(&self, code: &str) -> Option<String> {
+        let rooms = self.rooms.lock().expect("healthy mutex");
+        rooms.get(code).and_then(|r| r.transcript.as_ref()).map(|t| t.id.clone())
+    }
+
+    /// Marks the room as transcribing (the transcript `id` already exists). `false` if it can't be
+    /// done (not a host, or another transcription is already running): the caller discards `id`.
+    pub fn start_transcript(&self, code: &str, from: &str, id: &str, started_at: i64) -> bool {
+        let mut rooms = self.rooms.lock().expect("healthy mutex");
+        let Some(room) = rooms.get_mut(code) else { return false };
+        let Some(me) = room.participants.get(from).filter(|p| p.role == Role::Host && p.state == State::Joined) else { return false };
+        if room.transcript.is_some() {
+            return false;
+        }
+        let by = me.name.clone();
+        let attendees = joined(room).filter_map(|p| p.user_id.clone()).collect();
+        room.transcript = Some(Live { id: id.to_string(), started_at, by, attendees, consent: HashMap::new() });
+        let ids: Vec<String> = room.participants.iter().filter(|(_, p)| p.state == State::Joined).map(|(k, _)| k.clone()).collect();
+        for pid in ids {
+            send_transcript_state(room, &pid);
+        }
+        sync(room);
+        true
+    }
+
+    /// Stops the room's transcription (the caller closes it).
+    pub fn stop_transcript(&self, code: &str) -> Option<Ended> {
+        let mut rooms = self.rooms.lock().expect("healthy mutex");
+        let room = rooms.get_mut(code)?;
+        let ended = end(room.transcript.take()?);
+        self.expire_grants(|g| g.transcript_id == ended.id);
+        let msg = json!({"type": "transcript", "active": false});
+        for p in joined(room) {
+            send(p, &msg);
+        }
+        sync(room);
+        Some(ended)
+    }
+
+    /// The grant behind an upload token, if it's still valid.
+    pub fn grant(&self, token: &str) -> Option<Grant> {
+        let mut grants = self.grants.lock().expect("healthy mutex");
+        let now = util::now();
+        grants.retain(|_, g| g.expires_at.is_none_or(|e| e > now));
+        grants.get(token).cloned()
+    }
+
+    fn expire_grants(&self, which: impl Fn(&Grant) -> bool) {
+        let at = util::now() + GRANT_GRACE_SECS;
+        for g in self.grants.lock().expect("healthy mutex").values_mut().filter(|g| which(g)) {
+            g.expires_at = Some(g.expires_at.map_or(at, |e| e.min(at)));
+        }
+    }
+
+    fn consent(&self, room: &mut Room, code: &str, from: &str, allow: bool) {
+        let Some(live) = room.transcript.as_mut() else { return };
+        let Some(p) = room.participants.get(from).filter(|p| p.state == State::Joined) else { return };
+        live.consent.insert(from.to_string(), allow);
+        if allow {
+            let token = hex::encode(rand::random::<[u8; 16]>());
+            let speaker_key = match &p.user_id {
+                Some(u) => format!("u:{u}"),
+                None => format!("g:{}", p.name),
+            };
+            let grant = Grant {
+                code: code.to_string(),
+                participant: from.to_string(),
+                transcript_id: live.id.clone(),
+                speaker_key,
+                name: p.name.clone(),
+                user_id: p.user_id.clone(),
+                started_at: live.started_at,
+                expires_at: None,
+            };
+            send(
+                p,
+                &json!({"type": "transcript_grant", "id": live.id, "token": token, "started_at": live.started_at, "server_now": chrono::Utc::now().timestamp_millis()}),
+            );
+            self.grants.lock().expect("healthy mutex").insert(token, grant);
+        } else {
+            let id = live.id.clone();
+            let now = util::now();
+            for g in self.grants.lock().expect("healthy mutex").values_mut().filter(|g| g.participant == from && g.transcript_id == id) {
+                g.expires_at = Some(now);
+            }
+        }
+        sync(room);
     }
 
     /// (in the room, waiting)
@@ -290,6 +469,9 @@ impl MeetHub {
                     sync(room);
                 }
             }
+            ClientMsg::TranscriptConsent { allow } => self.consent(room, code, from, allow),
+            // The socket handles them before they get here (they need the database).
+            ClientMsg::StartTranscript { .. } | ClientMsg::StopTranscript {} => {}
             _ if !is_host => {
                 send(&room.participants[from], &json!({"type": "error", "message": "Only a host can do that"}));
             }
@@ -320,6 +502,7 @@ impl MeetHub {
                     return;
                 }
                 if let Some(p) = room.participants.remove(&id) {
+                    self.expire_grants(|g| g.code == code && g.participant == id);
                     send(&p, &json!({"type": "kicked"}));
                     peer_left(room, &id, &p.space);
                     sync(room);
@@ -335,6 +518,7 @@ impl MeetHub {
                     return;
                 }
                 let Some(p) = room.participants.remove(&id) else { return };
+                self.expire_grants(|g| g.code == code && g.participant == id);
                 drop(rooms); // the token is created under another lock; don't nest them
                 let token = self.create_transfer(&target);
                 send(&p, &json!({"type": "moved", "code": target, "token": token}));
@@ -472,13 +656,44 @@ fn admit(room: &mut Room, id: &str) {
     if let Some(p) = room.participants.get_mut(id).filter(|p| p.state == State::Waiting) {
         p.state = State::Joined;
         send(p, &json!({"type": "admitted"}));
+        on_admitted(room, id);
     }
+}
+
+/// Someone has just been admitted: if the room is transcribing, they're told (and asked) and,
+/// with an account, they'll be able to read the transcript.
+fn on_admitted(room: &mut Room, id: &str) {
+    let Some(user) = room.participants.get(id).map(|p| p.user_id.clone()) else { return };
+    let Some(live) = room.transcript.as_mut() else { return };
+    if let Some(u) = user {
+        live.attendees.insert(u);
+    }
+    send_transcript_state(room, id);
+}
+
+fn send_transcript_state(room: &Room, id: &str) {
+    let (Some(live), Some(p)) = (room.transcript.as_ref(), room.participants.get(id)) else { return };
+    send(
+        p,
+        &json!({
+            "type": "transcript", "active": true, "id": live.id, "started_at": live.started_at, "by": live.by,
+            "server_now": chrono::Utc::now().timestamp_millis(),
+        }),
+    );
+}
+
+fn end(live: Live) -> Ended {
+    let mut attendees: Vec<String> = live.attendees.into_iter().collect();
+    attendees.sort();
+    Ended { id: live.id, attendees }
 }
 
 /// Sends each admitted participant the list of their own space (for the WebRTC mesh) and the hosts the full
 /// breakout room map. Guests don't see who's in other breakout rooms (they may be other customers).
 fn sync(room: &Room) {
-    let entry = |id: &String, p: &Participant| json!({"id": id, "name": p.name, "role": p.role.as_str(), "mic": p.mic, "cam": p.cam, "screen": p.screen, "breakout": p.space});
+    // `rec`: agreed to be transcribed (everyone sees it).
+    let rec = |id: &String| room.transcript.as_ref().is_some_and(|t| t.consent.get(id) == Some(&true));
+    let entry = |id: &String, p: &Participant| json!({"id": id, "name": p.name, "role": p.role.as_str(), "mic": p.mic, "cam": p.cam, "screen": p.screen, "breakout": p.space, "rec": rec(id)});
     // Profile photos are only seen by those with a session (guests see initials).
     let with_avatar = |id: &String, p: &Participant| {
         let mut v = entry(id, p);
@@ -538,7 +753,7 @@ mod tests {
     }
 
     fn req<'a>(code: &'a str, name: &'a str, role: Role) -> JoinRequest<'a> {
-        JoinRequest { code, room_name: "Ventas", name, role, lobby_enabled: true, transferred: false, avatar_url: None }
+        JoinRequest { code, room_name: "Ventas", name, role, lobby_enabled: true, transferred: false, avatar_url: None, user_id: None }
     }
 
     #[test]
@@ -606,6 +821,7 @@ mod tests {
             lobby_enabled: false,
             transferred: false,
             avatar_url: None,
+            user_id: None,
         };
         let (ana, mut arx) = hub.join(open("Ana", Role::Host));
         let (luis, mut lrx) = hub.join(open("Luis", Role::Host));

@@ -17,6 +17,8 @@ import { PublicView as DrivePublicView } from "./drive/PublicView";
 import { ProtectedReader } from "./mail/protected/ProtectedReader";
 import { MeetHome } from "./meet/MeetHome";
 import { MeetRoom } from "./meet/MeetRoom";
+import { TranscriptsPage } from "./meet/TranscriptsPage";
+import { TranscriptView } from "./meet/TranscriptView";
 import { SetupWizard } from "./setup/SetupWizard";
 import { AccountSettings } from "./account/AccountSettings";
 import { AdminApp } from "./admin/AdminApp";
@@ -91,6 +93,8 @@ function Routed() {
         <Route path="/meet/:code" element={<MeetRoom />} />
         <Route path="/developers" element={<DevelopersPage />} />
         <Route path="/meet" element={<RequireAuth><MeetHome /></RequireAuth>} />
+        <Route path="/meet/transcripts" element={<RequireAuth><TranscriptsPage /></RequireAuth>} />
+        <Route path="/meet/transcripts/:id" element={<RequireAuth><TranscriptView /></RequireAuth>} />
         <Route path="/calendar" element={<RequireAuth><CalendarApp /></RequireAuth>} />
         <Route path="/tasks" element={<RequireAuth><TasksApp /></RequireAuth>} />
         <Route path="/drive/*" element={<RequireAuth><DriveApp /></RequireAuth>} />

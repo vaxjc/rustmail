@@ -95,6 +95,30 @@ In the chat, hosts have a **Send as an announcement to all breakout rooms** chec
 - **Remove** (hosts only): takes a person out of the call. It doesn't block them: if the room has no waiting room, they can rejoin with the link.
 - **Leave call**: the red button. You can **Rejoin** from the exit screen.
 
+## Transcription and analysis
+
+With transcription set up by an administrator (**Admin → AI → Meeting transcription**) and the AI feature `meetings` on, a host can click **Transcribe the call** in the call bar, choose an **analysis template** and the language, and start.
+
+- **Consent, person by person.** Everyone in the call, guests included, is asked whether their voice can be included; people who arrive later are asked when they join. Only the voices of those who agree are transcribed. Anyone can change their mind during the call (**Stop including my voice** / **Include my voice** in the banner).
+- **Always visible.** While it runs, everyone sees a red banner with who started it and how many voices are included, and the people panel marks whose voice is being transcribed.
+- **How it works.** Each browser records **only its own microphone** and uploads it in short pieces, cut at pauses, and only when the person actually spoke (nothing is uploaded while muted or silent). So every sentence already knows who said it, and talk time is exact even when people talk over each other. Breakout rooms aren't transcribed.
+- **The service.** The audio goes to the speech-to-text service the administrator chose: any service compatible with OpenAI's `/audio/transcriptions` (OpenAI, Groq, or a Whisper server you run yourself). It's deleted from RustMail as soon as it's transcribed; the text stays in RustMail.
+- **When it ends.** A host clicks **Stop transcribing**, or the last person leaves. A few minutes later the transcript is ready under **Meet → Transcripts** (`/meet/transcripts`) for everyone who took part (members, not guests) and the room owner.
+
+Each transcript has three tabs:
+
+| Tab | What's there |
+| --- | --- |
+| **Summary** | Written by the configured AI with the chosen template: a summary, the template's sections, decisions, **action items** (with owner and due date when they were said; tick them and click **Create tasks** to add them to RustMail Tasks), highlights with the minute, and the tone of each person. Once the call has ended, **Analyse with another template** at any time: each template keeps its own analysis, shown as tabs above the summary, so switching between them costs nothing; analysing again with the same template replaces only that one. Email and downloads use the analysis on screen. |
+| **Transcript** | The text with who said what and when, with search. |
+| **Analytics** | Duration, talk time, silence, talking over, turns and balance; talk time per person (bars) and share (donut); **who spoke when** (one lane per person, with the topics the AI found); talking over time; and a table per person with turns, longest turn, words per minute, questions and interruptions. |
+
+From the transcript you can also **email the summary** (it opens a message in Mail addressed to the members who took part), download it as **Markdown** or **text**, rename it, and delete it (whoever started it or the room owner).
+
+**Templates.** Eight come built in (meeting notes, sales call, job interview, retrospective, one-on-one, stand-up, customer support, class or talk). Anyone can create their own under **Meet → Transcripts → Analysis templates**: a description of the kind of call and up to 12 sections; administrators can share a template with the whole organization.
+
+**Limits.** The administrator can set the minutes per person per month (`0` = no limit). Each call can be transcribed for as long as it lasts; an uploaded piece can't be longer than 2 minutes or 8 MB.
+
 ## Privacy: who sees what
 
 | Person | What they see |
@@ -102,8 +126,9 @@ In the chat, hosts have a **Send as an announcement to all breakout rooms** chec
 | Guest in the waiting room | Nothing of the call. They only know they're waiting. |
 | Admitted guest | The people in **their own space** (main room or breakout room), with their names and whether their microphone, camera or screen share is on. They don't see who is in other breakout rooms or who is waiting. |
 | Host | Everyone in every space, the waiting room and the breakout room layout. |
+| Transcript readers | Members who took part in a transcribed call (and the room owner) can read its transcript and analysis afterwards. Guests can't. |
 
-Audio and video travel encrypted (WebRTC uses DTLS-SRTP) **directly between browsers**, or through the TURN server when needed; they never pass through the RustMail server, which only relays the signalling. The RustMail server can't record calls, and RustMail doesn't offer recording.
+Audio and video travel encrypted (WebRTC uses DTLS-SRTP) **directly between browsers**, or through the TURN server when needed; they never pass through the RustMail server, which only relays the signalling. RustMail doesn't record calls. If someone starts a **transcription** (below), each person who agrees uploads only their own microphone, and the audio is deleted once it's transcribed.
 
 The live state of calls (who's in, breakout rooms, waiting room) is kept in memory: if the server restarts, ongoing calls are cut off and people have to rejoin. The rooms themselves aren't lost.
 

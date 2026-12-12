@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Copy, Keyboard, Link2, Trash2, Video } from "lucide-react";
+import { Captions, Copy, Keyboard, Link2, Trash2, Video } from "lucide-react";
 import { api, type Room } from "../api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
@@ -8,6 +8,7 @@ import { Dialog, IconButton } from "../lib/ui";
 import { AppShell } from "../shell/AppShell";
 import { usePageTitle } from "../admin/common";
 import { t, useT } from "./i18n";
+import { useT as useTx } from "./transcripts.i18n";
 
 /** Accepts a code (abc-defg-hij) or a full link. */
 function parseCode(input: string): string | null {
@@ -22,6 +23,7 @@ export function MeetHome() {
   const toast = useToast();
   const { user } = useAuth();
   const tr = useT();
+  const trx = useTx();
   usePageTitle(tr("app.meet"), null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [joinCode, setJoinCode] = useState("");
@@ -63,6 +65,9 @@ export function MeetHome() {
                 {tr("home.join")}
               </button>
             </form>
+            <Link to="/meet/transcripts" className="btn text">
+              <Captions size={20} /> {trx("list.title")}
+            </Link>
           </div>
         </section>
 

@@ -68,11 +68,44 @@ pub struct Features {
     pub digest: bool,
     /// Assistant with tools (chat).
     pub assistant: bool,
+    /// Meeting transcription and analysis (also needs a transcription service, see [`Transcription`]).
+    pub meetings: bool,
 }
 
 impl Default for Features {
     fn default() -> Self {
-        Self { writing: true, triage: true, digest: true, assistant: true }
+        Self { writing: true, triage: true, digest: true, assistant: true, meetings: true }
+    }
+}
+
+/// Speech-to-text service for meetings: any server with the OpenAI `/audio/transcriptions` API
+/// (OpenAI, Groq, or a Whisper server of your own so the audio never leaves your network).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Transcription {
+    pub enabled: bool,
+    /// For example `https://api.openai.com/v1`.
+    pub base_url: String,
+    /// Empty for servers without authentication (a local Whisper).
+    pub api_key: String,
+    pub model: String,
+    /// Minutes of audio per user per month (counted for whoever starts the transcription); 0 = unlimited.
+    pub monthly_minutes_per_user: u64,
+}
+
+impl Transcription {
+    pub fn base(&self) -> String {
+        self.base_url.trim().trim_end_matches('/').to_string()
+    }
+    /// Configuration problems, for the admin; `None` if it can be used.
+    pub fn problem(&self) -> Option<String> {
+        if self.base().is_empty() {
+            return Some("The transcription server URL is missing".into());
+        }
+        if self.model.trim().is_empty() {
+            return Some("Choose a transcription model".into());
+        }
+        None
     }
 }
 
@@ -139,6 +172,8 @@ pub struct AiConfig {
     pub monthly_tokens_per_user: u64,
     /// Fixed instructions added to every request (company tone, language…).
     pub org_instructions: String,
+    /// Speech-to-text for meetings.
+    pub transcription: Transcription,
 }
 
 impl Default for AiConfig {
@@ -150,6 +185,7 @@ impl Default for AiConfig {
             allow_user_keys: true,
             monthly_tokens_per_user: 0,
             org_instructions: String::new(),
+            transcription: Transcription::default(),
         }
     }
 }

@@ -12,7 +12,7 @@ let statusCache: Promise<AiStatus> | null = null;
 export function useAiStatus() {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const load = useCallback((force = false) => {
-    if (force || !statusCache) statusCache = organize.status().catch(() => ({ available: false, features: { writing: false, triage: false, digest: false, assistant: false }, month_tokens: 0 }) as AiStatus);
+    if (force || !statusCache) statusCache = organize.status().catch(() => ({ available: false, features: { writing: false, triage: false, digest: false, assistant: false, meetings: false }, month_tokens: 0 }) as AiStatus);
     void statusCache.then(setStatus);
   }, []);
   useEffect(() => load(), [load]);

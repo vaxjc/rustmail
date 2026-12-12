@@ -41,6 +41,7 @@ pub enum Feature {
     Triage,
     Digest,
     Assistant,
+    Meetings,
 }
 
 impl Feature {
@@ -50,6 +51,7 @@ impl Feature {
             Feature::Triage => "triage",
             Feature::Digest => "digest",
             Feature::Assistant => "assistant",
+            Feature::Meetings => "meetings",
         }
     }
     fn on(self, r: &Resolved) -> bool {
@@ -58,6 +60,7 @@ impl Feature {
             Feature::Triage => r.features.triage,
             Feature::Digest => r.features.digest,
             Feature::Assistant => r.features.assistant,
+            Feature::Meetings => r.features.meetings,
         }
     }
     fn label(self) -> &'static str {
@@ -66,6 +69,7 @@ impl Feature {
             Feature::Triage => "Automatic triage",
             Feature::Digest => "The daily digest",
             Feature::Assistant => "The assistant",
+            Feature::Meetings => "Meeting transcription",
         }
     }
 }
@@ -233,6 +237,7 @@ async fn admin_view(st: &AppState, cfg: &AiConfig) -> ApiResult<Value> {
         "allow_user_keys": cfg.allow_user_keys,
         "monthly_tokens_per_user": cfg.monthly_tokens_per_user,
         "org_instructions": cfg.org_instructions,
+        "transcription": transcription_view(&cfg.transcription),
         "providers": providers_catalog(),
         "usage": {
             "since": since,
@@ -257,6 +262,68 @@ pub struct AdminPut {
     allow_user_keys: Option<bool>,
     monthly_tokens_per_user: Option<u64>,
     org_instructions: Option<String>,
+    transcription: Option<TranscriptionInput>,
+}
+
+fn transcription_view(t: &ai::Transcription) -> Value {
+    json!({
+        "enabled": t.enabled,
+        "base_url": t.base_url,
+        "model": t.model,
+        "has_key": !t.api_key.trim().is_empty(),
+        "key_hint": ai::key_hint(&t.api_key),
+        "monthly_minutes_per_user": t.monthly_minutes_per_user,
+        "problem": t.problem(),
+    })
+}
+
+/// Transcription changes from a form: the key is only replaced if a new one arrives, and it is
+/// forgotten when the server URL changes (it's never sent to a server other than the one it was saved for).
+#[derive(Deserialize, Default)]
+#[serde(default)]
+pub struct TranscriptionInput {
+    enabled: Option<bool>,
+    base_url: Option<String>,
+    api_key: Option<String>,
+    clear_key: bool,
+    model: Option<String>,
+    monthly_minutes_per_user: Option<u64>,
+}
+
+impl TranscriptionInput {
+    fn apply(self, t: &mut ai::Transcription) -> ApiResult<()> {
+        if let Some(u) = self.base_url {
+            let u = u.trim().trim_end_matches('/').to_string();
+            if !u.is_empty() && !(u.starts_with("http://") || u.starts_with("https://")) {
+                return Err(bad("The URL must start with http:// or https://"));
+            }
+            if u != t.base() {
+                t.api_key.clear();
+            }
+            t.base_url = u;
+        }
+        if self.clear_key {
+            t.api_key.clear();
+        }
+        if let Some(k) = self.api_key.map(|k| k.trim().trim_start_matches("Bearer ").trim().to_string()).filter(|k| !k.is_empty()) {
+            t.api_key = k;
+        }
+        if let Some(m) = self.model {
+            t.model = m.trim().to_string();
+        }
+        if let Some(n) = self.monthly_minutes_per_user {
+            t.monthly_minutes_per_user = n;
+        }
+        if let Some(e) = self.enabled {
+            if e {
+                if let Some(p) = t.problem() {
+                    return Err(bad(format!("Can't turn on transcription: {p}")));
+                }
+            }
+            t.enabled = e;
+        }
+        Ok(())
+    }
 }
 
 /// `PUT /admin/ai`: partial update.
@@ -288,6 +355,9 @@ pub async fn admin_put(State(st): State<AppState>, AdminUser(_): AdminUser, Json
         }
         cfg.org_instructions = i.trim().to_string();
     }
+    if let Some(t) = b.transcription {
+        t.apply(&mut cfg.transcription)?;
+    }
     if let Some(e) = b.enabled {
         if e {
             if let Some(p) = cfg.provider.problem() {
@@ -304,6 +374,28 @@ pub async fn admin_put(State(st): State<AppState>, AdminUser(_): AdminUser, Json
 pub async fn admin_test(State(st): State<AppState>, AdminUser(_): AdminUser, body: Option<Json<ProviderInput>>) -> ApiResult<Json<Value>> {
     let p = with_form(ai::load(&st.db).await?.provider, body.map(|Json(b)| b))?;
     Ok(Json(test_provider(&p).await))
+}
+
+/// `POST /admin/ai/transcription/test`: transcribes a second of generated audio with the saved settings
+/// or the form's (without saving them).
+pub async fn admin_test_transcription(
+    State(st): State<AppState>,
+    AdminUser(_): AdminUser,
+    body: Option<Json<TranscriptionInput>>,
+) -> ApiResult<Json<Value>> {
+    let mut t = ai::load(&st.db).await?.transcription;
+    if let Some(Json(input)) = body {
+        // Testing doesn't turn anything on.
+        let input = TranscriptionInput { enabled: None, ..input };
+        input.apply(&mut t)?;
+    }
+    if let Some(p) = t.problem() {
+        return Ok(Json(json!({"ok": false, "error": p})));
+    }
+    Ok(Json(match crate::meet_ai::transcribe(http(), &t, crate::meet_ai::test_wav(), "audio/wav", "test.wav", "").await {
+        Ok(_) => json!({"ok": true}),
+        Err(e) => json!({"ok": false, "error": e.message()}),
+    }))
 }
 
 /// `POST /admin/ai/models`: models from the form's provider (with the saved key if no other arrives).
@@ -366,7 +458,7 @@ pub async fn status_value(st: &AppState, u: &User) -> ApiResult<Value> {
             "monthly_limit": if r.org_key { r.monthly_limit } else { 0 },
         }),
         Err(e) => {
-            json!({"available": false, "reason": e.message(), "month_tokens": used, "features": ai::Features { writing: false, triage: false, digest: false, assistant: false }})
+            json!({"available": false, "reason": e.message(), "month_tokens": used, "features": ai::Features { writing: false, triage: false, digest: false, assistant: false, meetings: false }})
         }
     })
 }

@@ -68,6 +68,7 @@ pub const CATEGORIES: [&str; 11] = [
 pub enum Feat {
     Triage,
     Digest,
+    Meetings,
 }
 
 impl Feat {
@@ -75,6 +76,7 @@ impl Feat {
         match self {
             Feat::Triage => "triage",
             Feat::Digest => "digest",
+            Feat::Meetings => "meetings",
         }
     }
 }
@@ -85,11 +87,13 @@ pub async fn prepare(db: &Db, user_id: &str, f: Feat) -> Result<Resolved, AiErro
     let on = match f {
         Feat::Triage => r.features.triage,
         Feat::Digest => r.features.digest,
+        Feat::Meetings => r.features.meetings,
     };
     if !on {
         return Err(AiError::Disabled(match f {
             Feat::Triage => "Automatic classification is turned off".into(),
             Feat::Digest => "The daily summary is turned off".into(),
+            Feat::Meetings => "Meeting transcription is turned off".into(),
         }));
     }
     ai::check_quota(db, user_id, &r).await?;

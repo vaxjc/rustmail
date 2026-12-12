@@ -19,6 +19,8 @@
   "ai.feature.digest.help": "Jeden Morgen eine Zusammenfassung Ihrer Mails.",
   "ai.feature.assistant": "Assistent",
   "ai.feature.assistant.help": "Chat, der Mails und Kalender nachschlagen und verwalten kann.",
+  "ai.feature.meetings": "Besprechungsprotokolle",
+  "ai.feature.meetings.help": "Anrufe mit Einwilligung transkribieren und mit Vorlagen zusammenfassen und auswerten.",
   "ai.toast.enabled": "KI aktiviert.",
   "ai.toast.disabled": "KI deaktiviert.",
   "ai.status.on": "Ein",

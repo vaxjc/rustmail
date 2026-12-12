@@ -73,7 +73,7 @@ Mail, calendar, meetings, tasks, drive and collaborative documents, spreadsheets
 </tr>
 <tr>
 <td align="center"><img src="assets/readme/icons/meet.svg" width="48" alt=""></td>
-<td><b>Meetings</b> — WebRTC in the browser, waiting room, breakout rooms, move guests between rooms, broadcast to every room. Bring your own TURN.</td>
+<td><b>Meetings</b> — WebRTC in the browser, waiting room, breakout rooms, move guests between rooms, broadcast to every room. Bring your own TURN. <b>Meeting notes</b>: with consent from every participant, the call is transcribed by speaker and the AI writes the notes — summary, decisions, action items that become tasks — with built-in or custom templates, and you can analyse it again with another one later. Talk-time charts show who spoke, when and for how long.</td>
 </tr>
 <tr>
 <td align="center"><img src="assets/readme/icons/tasks.svg" width="48" alt=""></td>
@@ -101,11 +101,11 @@ Mail, calendar, meetings, tasks, drive and collaborative documents, spreadsheets
 </tr>
 <tr>
 <td align="center"><img src="assets/readme/icons/ai.svg" width="48" alt=""></td>
-<td><b>Optional AI</b> — writing help, triage and priority alerts, daily digest, follow-ups, natural-language search and an assistant that asks before acting. Claude, OpenAI, OpenRouter or local models with Ollama — off until you add a key.</td>
+<td><b>Optional AI</b> — writing help, triage and priority alerts, daily digest, follow-ups, meeting notes from call transcripts, natural-language search and an assistant that asks before acting. Claude, OpenAI, OpenRouter or local models with Ollama — off until you add a key.</td>
 </tr>
 <tr>
 <td align="center"><img src="assets/readme/icons/api.svg" width="48" alt=""></td>
-<td><b>Automation</b> — 343 documented REST endpoints (<a href="docs/openapi.json">OpenAPI 3.1</a>), scoped API keys, the <code>rustmail-cli</code> command line and a 74-tool <a href="docs/mcp.md">MCP server</a> for AI agents.</td>
+<td><b>Automation</b> — 355 documented REST endpoints (<a href="docs/openapi.json">OpenAPI 3.1</a>), scoped API keys, the <code>rustmail-cli</code> command line and a 74-tool <a href="docs/mcp.md">MCP server</a> for AI agents.</td>
 </tr>
 </table>
 

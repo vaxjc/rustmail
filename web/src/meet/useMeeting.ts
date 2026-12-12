@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, wsUrl, type Room } from "../api";
 import { chime } from "../lib/toast";
 import { t as tr } from "./i18n";
+import { canRecord, TranscriptRecorder, type RecorderGrant } from "./recorder";
+import { t as trx } from "./transcripts.i18n";
 
 export type Role = "host" | "guest";
 /** `avatar_url`: profile photo of someone with an account; the server only sends it to signed-in users. */
-export type Participant = { id: string; name: string; role: Role; mic: boolean; cam: boolean; screen: boolean; breakout?: string | null; avatar_url?: string | null };
+export type Participant = { id: string; name: string; role: Role; mic: boolean; cam: boolean; screen: boolean; breakout?: string | null; avatar_url?: string | null; rec?: boolean };
 export type Breakout = { id: string; name: string };
 /** Current space: null = main room. */
 export type Space = { breakout: string | null; name: string | null };
@@ -30,7 +32,12 @@ type ServerMsg =
   | { type: "space"; breakout: string | null; name: string | null }
   | { type: "breakouts"; breakouts: Breakout[]; roster: Participant[] }
   | { type: "announce"; from: string; name: string; text: string; at: number }
+  | { type: "transcript"; active: boolean; id?: string; started_at?: number; by?: string; server_now?: number }
+  | { type: "transcript_grant"; id: string; token: string; started_at: number; server_now: number }
   | { type: "error"; message: string };
+
+/** The call's transcription, as this participant sees it. `consent`: what they answered (null = not yet). */
+export type TranscriptState = { id: string; by: string; consent: boolean | null; recording: boolean } | null;
 
 type Peer = { pc: RTCPeerConnection; stream: MediaStream; pending: RTCIceCandidateInit[] };
 
@@ -55,6 +62,8 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
   const [breakouts, setBreakouts] = useState<Breakout[]>([]);
   const [roster, setRoster] = useState<Participant[]>([]);
   const spaceRef = useRef<string | null>(null);
+  const [transcript, setTranscript] = useState<TranscriptState>(null);
+  const recorder = useRef<TranscriptRecorder | null>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
@@ -250,6 +259,49 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
   );
 
   // --- Signalling -------------------------------------------------------------------------------
+  // --- Transcription ----------------------------------------------------------------------------
+  const stopRecorder = useCallback(async () => {
+    const r = recorder.current;
+    recorder.current = null;
+    await r?.stop();
+  }, []);
+
+  const startRecorder = useCallback((grant: RecorderGrant) => {
+    void recorder.current?.stop();
+    recorder.current = null;
+    const track = localRef.current?.getAudioTracks()[0];
+    if (!track || !canRecord()) {
+      optsRef.current.onToast(trx(track ? "rec.unsupported" : "rec.noMic"));
+      return;
+    }
+    const r = new TranscriptRecorder(track, grant, (key) => {
+      if (recorder.current === r) recorder.current = null;
+      setTranscript((t) => (t ? { ...t, recording: false } : t));
+      optsRef.current.onToast(trx(key === "rec.unsupported" ? "rec.unsupported" : "rec.expired"));
+    });
+    recorder.current = r;
+    r.start();
+    if (spaceRef.current) r.pause();
+  }, []);
+
+  /** Agree (or not) to have one's own voice transcribed; can be changed during the call. */
+  const consentTranscript = useCallback(
+    (allow: boolean) => {
+      send({ type: "transcript_consent", allow });
+      if (!allow) {
+        void stopRecorder();
+        setTranscript((t) => (t ? { ...t, consent: false, recording: false } : t));
+      }
+    },
+    [send, stopRecorder],
+  );
+
+  // Breakout rooms aren't transcribed: recording pauses inside one.
+  useEffect(() => {
+    if (space.breakout) recorder.current?.pause();
+    else recorder.current?.resume();
+  }, [space.breakout]);
+
   const connect = useCallback(
     (roomCode: string, transfer?: string) => {
       intentionalClose.current = false;
@@ -320,6 +372,8 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
             break;
           case "kicked":
             intentionalClose.current = true;
+            void stopRecorder();
+            setTranscript(null);
             setPhase("kicked");
             closeAllPeers();
             sock.close();
@@ -327,6 +381,8 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
           case "moved":
             // Transferred to another room: camera and microphone are kept; joins directly with the token.
             intentionalClose.current = true;
+            void stopRecorder();
+            setTranscript(null);
             closeAllPeers();
             sock.close();
             setParticipants([]);
@@ -372,6 +428,19 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
           case "chat":
             setChat((c) => [...c, { from: msg.from, name: msg.name, text: msg.text, at: msg.at }]);
             break;
+          case "transcript":
+            if (msg.active && msg.id) {
+              const id = msg.id;
+              setTranscript((t) => (t?.id === id ? t : { id, by: msg.by ?? "", consent: null, recording: false }));
+            } else {
+              void stopRecorder();
+              setTranscript(null);
+            }
+            break;
+          case "transcript_grant":
+            startRecorder({ token: msg.token, startedAt: msg.started_at, serverNow: msg.server_now });
+            setTranscript((t) => (t ? { ...t, consent: true, recording: !!recorder.current } : t));
+            break;
           case "error":
             optsRef.current.onToast(msg.message);
             break;
@@ -381,11 +450,13 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
         if (ws.current !== sock) return;
         if (!intentionalClose.current) {
           closeAllPeers();
+            void stopRecorder();
+            setTranscript(null);
           setPhase("lost");
         }
       };
     },
-    [announceMedia, closeAllPeers, closePeer, offerTo, onSignal],
+    [announceMedia, closeAllPeers, closePeer, offerTo, onSignal, startRecorder, stopRecorder],
   );
 
   const join = useCallback(
@@ -408,13 +479,15 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
   }, [code, connect, startMedia]);
 
   const leave = useCallback(() => {
+    void stopRecorder();
+    setTranscript(null);
     intentionalClose.current = true;
     ws.current?.close();
     closeAllPeers();
     setParticipants([]);
     setLobby([]);
     setPhase("left");
-  }, [closeAllPeers]);
+  }, [closeAllPeers, stopRecorder]);
 
   const stopMedia = useCallback(() => {
     localRef.current?.getTracks().forEach((t) => t.stop());
@@ -428,6 +501,7 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
   useEffect(
     () => () => {
       intentionalClose.current = true;
+      void recorder.current?.stop();
       ws.current?.close();
       for (const p of peers.current.values()) p.pc.close();
       localRef.current?.getTracks().forEach((t) => t.stop());
@@ -476,6 +550,10 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
     assign: (id: string, breakout: string | null, withMe = false) => send({ type: "assign", id, breakout, with_me: withMe }),
     go: (breakout: string | null) => send({ type: "go", breakout }),
     announce: (text: string) => send({ type: "announce", text }),
+    transcript,
+    startTranscript: (template: string, language: string) => send({ type: "start_transcript", template, language }),
+    stopTranscript: () => send({ type: "stop_transcript" }),
+    consentTranscript,
   };
 }
 

@@ -12,6 +12,7 @@ import "../mail/ai/write/aiWrite.css";
 import { ModelPicker, ModelsBar, NO_KEY_HINT, modelsReady, useModelDefaults, useProviderModels } from "../lib/ModelPicker";
 import { intlLocale } from "../lib/i18n";
 import { useT } from "./settings.i18n";
+import { TranscriptionSection } from "./TranscriptionSettings";
 
 const KINDS = [
   { kind: "anthropic", name: "ai.kind.anthropic", help: "ai.kind.anthropic.help" },
@@ -26,6 +27,7 @@ const FEATURES = [
   { key: "triage", name: "ai.feature.triage", help: "ai.feature.triage.help" },
   { key: "digest", name: "ai.feature.digest", help: "ai.feature.digest.help" },
   { key: "assistant", name: "ai.feature.assistant", help: "ai.feature.assistant.help" },
+  { key: "meetings", name: "ai.feature.meetings", help: "ai.feature.meetings.help" },
 ] as const satisfies readonly { key: keyof AiFeatures; name: string; help: string }[];
 
 const FEATURE_NAMES: Record<string, (typeof FEATURES)[number]["name"]> = Object.fromEntries(FEATURES.map((f) => [f.key, f.name]));
@@ -49,6 +51,7 @@ export function AiSettingsPage() {
           <StatusSection data={data} onData={update} />
           <ProviderSection data={data} onData={update} />
           <FeaturesSection data={data} onData={update} />
+          <TranscriptionSection data={data} onData={update} />
           <UsageSection data={data} />
         </>
       )}

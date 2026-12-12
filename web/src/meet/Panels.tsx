@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRightLeft, Check, DoorOpen, Megaphone, Mic, MicOff, Plus, Send, UserX, Video, VideoOff, X } from "lucide-react";
+import { ArrowRightLeft, Check, DoorOpen, Megaphone, Mic, MicOff, Plus, Send, UserX, Video, VideoOff, X, Captions } from "lucide-react";
 import { api, type Room } from "../api";
 import { waited } from "../lib/format";
 import { Avatar, IconButton } from "../lib/ui";
 import type { Meeting, Participant } from "./useMeeting";
 import { formatTime } from "../lib/i18n";
 import { t as translate, useT } from "./i18n";
+import { useT as useTx } from "./transcripts.i18n";
 
 function useNow(ms: number) {
   const [now, setNow] = useState(Date.now());
@@ -131,6 +132,7 @@ function BreakoutMenu({ m, person, onClose }: { m: Meeting; person: Participant;
 
 function PersonRow({ m, p, menu, setMenu }: { m: Meeting; p: Participant; menu: string | null; setMenu: (v: string | null) => void }) {
   const tr = useT();
+  const trx = useTx();
   const isHost = m.role === "host";
   const self = p.id === m.selfId;
   return (
@@ -145,6 +147,7 @@ function PersonRow({ m, p, menu, setMenu }: { m: Meeting; p: Participant; menu: 
       </div>
       <div className="person-actions">
         <span className="media-icons">
+          {p.rec && <Captions size={16} aria-label={trx("person.rec")} className="rec-icon" />}
           {p.mic ? <Mic size={16} aria-label={tr("person.micOn")} /> : <MicOff size={16} aria-label={tr("person.micOff")} className="muted" />}
           {p.cam ? <Video size={16} aria-label={tr("person.camOn")} /> : <VideoOff size={16} aria-label={tr("person.camOff")} className="muted" />}
         </span>

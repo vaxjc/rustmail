@@ -17,6 +17,7 @@ RustMail can use a language model to help you write, sort incoming mail, prepare
 | **Sorting and organisation** | Every email arriving in the Inbox is triaged in the background: priority (high, normal, low), category, one-line summary, whether it needs a reply and any deadline; it suggests labels (only from the ones you already have) and applies your **AI rules**. High-priority mail is marked as important. It feeds smart notifications, **follow-ups** and **AI search**. | `triage` |
 | **Daily digest** | Once a day, at the hour you choose, an email from RustMail AI in your Inbox with what's important, what's waiting for a reply, this week's deadlines, today's agenda and follow-ups. | `digest` |
 | **RustMail Assistant** | A chat that searches and reads your mail, checks your calendar, finds free slots, prepares drafts and proposes actions (send, schedule, create events, filters…). Anything with side effects **stays pending** until you click **Confirm**. | `assistant` |
+| **Meeting transcripts** | Transcribes Meet calls (only the voices of the people who agree), then writes a summary and an analysis with a template (meeting notes, sales, interview, retrospective, one-on-one, stand-up, support, class, or your own), with talk-time charts. See [Meetings → Transcription](meetings.md#transcription-and-analysis). | `meetings` |
 
 The administrator sets the switches for the whole organization; in addition, each person can turn off AI entirely for their account, or just triage or the daily digest.
 
@@ -141,6 +142,7 @@ What is sent to the provider in each case (besides the organization's instructio
 | Daily digest | The day's already-triaged data (subjects, senders, one-line summaries, deadlines), today's events and your follow-ups. |
 | Writing, summarizing, translating, actions | The conversation or message you're working on (senders, recipients, date, subject and text; up to about 30,000 characters, most recent messages first), your draft or selection, and your name and address. |
 | Assistant | Your messages and what the tools it uses return (emails, events, etc.). |
+| Meeting analysis | The transcript text (with each person's name and the minute), the participants' names, the talk-time statistics and the template's instructions. The **audio** goes only to the transcription service, not to the AI provider. |
 | Cleanup | Nothing: it doesn't use the model. |
 
 How it protects against malicious mail:
@@ -153,7 +155,7 @@ How it protects against malicious mail:
 
 ## Usage and quotas
 
-- Every call to the model is recorded with the user, the feature (`writing`, `triage`, `digest`, `assistant`), the model and the input and output tokens.
+- Every call to the model is recorded with the user, the feature (`writing`, `triage`, `digest`, `assistant`, `meetings`), the model and the input and output tokens.
 - With the organization's key, each user has a quota of **tokens per month** (`monthly_tokens_per_user`, input + output; `0` = no limit). The month starts on the 1st at 00:00 UTC. Once it's used up, requests return `429` until the next month, unless the user uses their own key.
 - What's spent with a personal key doesn't count towards the quota, but it does appear in the administrator's usage.
 - In addition, automatic triage is limited to **60 emails per user per hour**; anything beyond that is skipped without retries (you can use **Triage my recent emails now**).

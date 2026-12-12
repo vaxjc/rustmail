@@ -114,7 +114,8 @@ pub async fn socket(
             Some(u) => crate::avatars::url_for(&st.db, &u.id).await.unwrap_or_default(),
             None => None,
         };
-        run_socket(st, socket, code, room_name, name, role, lobby, transferred, avatar_url).await;
+        let user_id = user.map(|u| u.id);
+        run_socket(st, socket, code, room_name, name, role, lobby, transferred, avatar_url, user_id).await;
     }))
 }
 
@@ -129,10 +130,21 @@ async fn run_socket(
     lobby: bool,
     transferred: bool,
     avatar_url: Option<String>,
+    user_id: Option<String>,
 ) {
     let (mut sink, mut stream) = socket.split();
-    let (id, mut rx) =
-        st.meet.join(JoinRequest { code: &code, room_name: &room_name, name: &name, role, lobby_enabled: lobby, transferred, avatar_url });
+    let (id, mut rx) = st.meet.join(JoinRequest {
+        code: &code,
+        room_name: &room_name,
+        name: &name,
+        role,
+        lobby_enabled: lobby,
+        transferred,
+        avatar_url,
+        user_id: user_id.clone(),
+    });
+    // Errors for this participant only (the hub's channel is owned by the writer).
+    let (err_tx, mut err_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
 
     // Writer: forwards what the hub sends. If the hub drops the channel (redirected, rejected, kicked), it closes.
     let mut writer = tokio::spawn(async move {
@@ -147,6 +159,7 @@ async fn run_socket(
     loop {
         tokio::select! {
             _ = &mut writer => break,
+            Some(e) = err_rx.recv() => st.meet.send_to(&code, &id, &e),
             msg = stream.next() => {
                 let Some(Ok(msg)) = msg else { break };
                 let text = match msg {
@@ -155,6 +168,23 @@ async fn run_socket(
                     _ => continue,
                 };
                 let Ok(cm) = serde_json::from_str::<ClientMsg>(text.as_str()) else { continue };
+                match &cm {
+                    ClientMsg::StartTranscript { template, language } => {
+                        if let Err(e) = start_transcript(&st, &code, &room_name, &id, user_id.as_deref(), template, language).await {
+                            let _ = err_tx.send(json!({"type": "error", "message": e}).to_string());
+                        }
+                        continue;
+                    }
+                    ClientMsg::StopTranscript {} => {
+                        if st.meet.is_host(&code, &id)
+                            && let Some(ended) = st.meet.stop_transcript(&code)
+                        {
+                            crate::meet_ai::finish(&st.db, &st.queue, &ended.id, &ended.attendees).await;
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
                 let target_exists = match &cm {
                     ClientMsg::Move { code: target, .. } => matches!(room_row(&st, target).await, Ok(Some(_))),
                     _ => false,
@@ -163,6 +193,36 @@ async fn run_socket(
             }
         }
     }
-    st.meet.leave(&code, &id);
+    if let Some(ended) = st.meet.leave(&code, &id) {
+        crate::meet_ai::finish(&st.db, &st.queue, &ended.id, &ended.attendees).await;
+    }
     writer.abort();
+}
+
+/// A host starts transcribing: the transcript is created (checking that transcription is available
+/// to them) and the room is told. Errors are for the host.
+async fn start_transcript(
+    st: &AppState,
+    code: &str,
+    room_name: &str,
+    id: &str,
+    user_id: Option<&str>,
+    template: &str,
+    language: &str,
+) -> Result<(), String> {
+    let Some(user_id) = user_id.filter(|_| st.meet.is_host(code, id)) else {
+        return Err("Only a host can do that".into());
+    };
+    if st.meet.transcript_id(code).is_some() {
+        return Err("This call is already being transcribed".into());
+    }
+    if !template.trim().is_empty() && crate::meet_ai::template(&st.db, user_id, template.trim()).await.ok().flatten().is_none() {
+        return Err("That template doesn't exist".into());
+    }
+    let (tid, started_at) = crate::meet_ai::create(&st.db, user_id, code, room_name, template, language).await?;
+    if !st.meet.start_transcript(code, id, &tid, started_at) {
+        let _ = sqlx::query("DELETE FROM meet_transcripts WHERE id = $1").bind(&tid).execute(&st.db).await;
+        return Err("This call is already being transcribed".into());
+    }
+    Ok(())
 }

@@ -414,6 +414,9 @@ async fn handle_job(queue: &Queue, ingestor: &Ingestor, job: &Job) -> anyhow::Re
         };
         return settle(queue, job, result).await;
     }
+    if crate::meet_ai::handles(&job.kind) {
+        return crate::meet_ai::handle_job(ingestor, queue, job).await;
+    }
     if job.kind == crate::ai_triage::TRIAGE_JOB || job.kind == crate::ai_triage::DIGEST_JOB {
         // AI: never retried (a provider error is recorded and we move on).
         crate::ai_triage::handle_job(ingestor, job).await;

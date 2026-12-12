@@ -13,6 +13,7 @@ import { VideoTile } from "./VideoTile";
 import { formatTime } from "../lib/i18n";
 import { t, useT } from "./i18n";
 import { usePageTitle } from "../admin/common";
+import { ConsentDialog, TranscriptBanner, TranscriptButton } from "./TranscriptCall";
 
 export function MeetRoom() {
   const { code: urlCode = "" } = useParams<{ code: string }>();
@@ -241,6 +242,7 @@ function Call({ m }: { m: Meeting }) {
               )}
             </div>
           )}
+          <TranscriptBanner m={m} />
           {presenter && (
             <div className="spotlight">
               <VideoTile stream={m.remoteStreams[presenter.id] ?? null} name={tr("call.presenting", { name: presenter.name })} screen micOff={!presenter.mic} big />
@@ -253,6 +255,7 @@ function Call({ m }: { m: Meeting }) {
         {panel === "people" && <ParticipantsPanel m={m} onClose={() => setPanel(null)} />}
         {panel === "chat" && <ChatPanel m={m} onClose={() => setPanel(null)} />}
       </div>
+      <ConsentDialog m={m} />
       <footer className="call-bar">
         <div className="call-info">
           <span>{formatTime(clock)}</span>
@@ -270,6 +273,7 @@ function Call({ m }: { m: Meeting }) {
           {canShare && <button type="button" className={`round-btn${m.screenStream ? " on" : ""}`} aria-label={m.screenStream ? tr("call.stopPresenting") : tr("call.present")} aria-pressed={!!m.screenStream} onClick={() => void m.toggleScreen()}>
             <MonitorUp size={22} />
           </button>}
+          <TranscriptButton m={m} />
           <button type="button" className="round-btn hangup" aria-label={tr("call.leave")} onClick={m.leave}>
             <PhoneOff size={22} />
           </button>

@@ -28,6 +28,7 @@ pub mod hidden_alias;
 pub mod ingest;
 pub mod mail_tls;
 pub mod meet;
+pub mod meet_ai;
 pub mod office;
 pub mod privacy;
 pub mod protected;

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, type JSX } from "react";
-import { Navigate, NavLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, NavLink, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   AlarmClock, AlertOctagon, Archive, Bookmark, Filter, Inbox, Layers, Pencil, Plus, Send, Star, Trash2,
 } from "lucide-react";
@@ -63,6 +63,15 @@ function MailInner() {
   const t = useT();
   const { open: openCompose } = useCompose();
   const { prefs } = useMailPrefs();
+  // Other apps open a prefilled message by navigating here with `state.compose` (e.g. a meeting summary).
+  const location = useLocation();
+  const prefill = (location.state as { compose?: { to?: string[]; subject?: string; html?: string } } | null)?.compose;
+  useEffect(() => {
+    if (!prefill) return;
+    openCompose({ to: prefill.to ?? [], subject: prefill.subject ?? "", ...(prefill.html ? { html: prefill.html } : {}) });
+    navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill]);
   const PAGE = prefs.page_size;
   // Reading pane (wide screens only): list and conversation side by side.
   const wide = useMedia(WIDE);

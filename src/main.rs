@@ -89,6 +89,11 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
         tracing::info!("no RUSTMAIL_RELAY_URL: the outgoing server is configured in Admin → Sending and receiving");
     }
 
+    // Calls live in memory: a transcription that was running when the server stopped is closed and analysed.
+    if let Err(e) = rustmail::meet_ai::close_orphans(&pool, &queue).await {
+        tracing::warn!(error = %e, "could not close the transcriptions left open");
+    }
+
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut tasks = tokio::task::JoinSet::new();
     for _ in 0..cfg.workers {

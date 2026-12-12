@@ -3,6 +3,26 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Meeting transcription and analysis** in Meet. A host starts it from the call bar with an
+  analysis template; every participant, guests included, is asked for consent and only the voices
+  of those who agree are transcribed, with a visible banner for everyone. Each browser uploads
+  only its own microphone (cut at pauses, nothing while silent), so speakers and talk time are
+  exact. The audio goes to any OpenAI-compatible speech-to-text service (OpenAI, Groq or a
+  self-hosted Whisper server), configured in **Admin → AI → Meeting transcription**, and is
+  deleted once transcribed.
+- **Transcripts** page (`/meet/transcripts`): summary, sections, decisions, action items,
+  highlights and tone written by the configured AI with a template (eight built in, plus custom
+  ones per user or shared with the organization), and after the call it can be analysed again with
+  other templates, each one kept so you can switch between them; the text with search; and analytics: talk time
+  per person, share, who spoke when with topics, talking over time, and a per-person table with
+  turns, words per minute, questions and interruptions. Action items become Tasks, the summary
+  can be emailed from Mail, and it downloads as Markdown or text.
+- New AI feature switch `meetings` and a monthly minutes limit per person.
+
 ## [0.1.0] — 2026-12-11
 
 First public release of **RustMail**: a self-hosted suite with Mail, Calendar, Meet, Tasks, Drive,

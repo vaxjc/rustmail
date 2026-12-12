@@ -53,7 +53,7 @@ export type DigestData = {
 
 export type CleanupSender = { address: string; name: string | null; count: number; unread: number; last_at: number };
 
-export type AiFeatures = { writing: boolean; triage: boolean; digest: boolean; assistant: boolean };
+export type AiFeatures = { writing: boolean; triage: boolean; digest: boolean; assistant: boolean; meetings: boolean };
 
 export type AiStatus = {
   available: boolean;

@@ -103,7 +103,7 @@ export function AssistantPanel({ context, onClose }: { context: AssistantContext
     assistantApi
       .status()
       .then(setStatus)
-      .catch((e) => setStatus({ available: false, reason: e instanceof Error ? e.message : tr("unavailable.checkFailed"), features: { writing: false, triage: false, digest: false, assistant: false } }));
+      .catch((e) => setStatus({ available: false, reason: e instanceof Error ? e.message : tr("unavailable.checkFailed"), features: { writing: false, triage: false, digest: false, assistant: false, meetings: false } }));
   }, []);
 
   // Conversation remembered in this tab.

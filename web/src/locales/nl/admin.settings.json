@@ -19,6 +19,8 @@
   "ai.feature.digest.help": "Elke ochtend een samenvatting van je mail.",
   "ai.feature.assistant": "Assistent",
   "ai.feature.assistant.help": "Chat die mail en agenda kan opzoeken en beheren.",
+  "ai.feature.meetings": "Vergadertranscripties",
+  "ai.feature.meetings.help": "Gesprekken met toestemming transcriberen en met sjablonen samenvatten en analyseren.",
   "ai.toast.enabled": "AI ingeschakeld.",
   "ai.toast.disabled": "AI uitgeschakeld.",
   "ai.status.on": "Aan",

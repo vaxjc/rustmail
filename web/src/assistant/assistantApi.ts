@@ -31,7 +31,7 @@ export type HistoryMessage =
 export type AiStatus = {
   available: boolean;
   reason?: string;
-  features: { writing: boolean; triage: boolean; digest: boolean; assistant: boolean };
+  features: { writing: boolean; triage: boolean; digest: boolean; assistant: boolean; meetings: boolean };
 };
 
 /** Event from the assistant's SSE stream. */

@@ -19,6 +19,8 @@
   "ai.feature.digest.help": "Podsumowanie Twojej poczty każdego ranka.",
   "ai.feature.assistant": "Asystent",
   "ai.feature.assistant.help": "Czat, który potrafi wyszukiwać i zarządzać pocztą i kalendarzem.",
+  "ai.feature.meetings": "Transkrypcje spotkań",
+  "ai.feature.meetings.help": "Transkrybuj rozmowy za zgodą uczestników oraz podsumowuj i analizuj je za pomocą szablonów.",
   "ai.toast.enabled": "AI włączona.",
   "ai.toast.disabled": "AI wyłączona.",
   "ai.status.on": "Wł.",

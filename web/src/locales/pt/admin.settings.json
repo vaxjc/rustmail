@@ -19,6 +19,8 @@
   "ai.feature.digest.help": "Um resumo dos seus e-mails toda manhã.",
   "ai.feature.assistant": "Assistente",
   "ai.feature.assistant.help": "Chat que pode consultar e gerenciar e-mails e calendário.",
+  "ai.feature.meetings": "Transcrição de reuniões",
+  "ai.feature.meetings.help": "Transcreve chamadas com consentimento e as resume e analisa com modelos.",
   "ai.toast.enabled": "IA ativada.",
   "ai.toast.disabled": "IA desativada.",
   "ai.status.on": "Ativada",

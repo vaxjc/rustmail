@@ -21,6 +21,7 @@ mod mail_tls;
 mod mailbox;
 mod mcp;
 mod meet;
+mod meet_transcripts;
 mod privacy;
 mod protected;
 pub(crate) mod security;
@@ -484,6 +485,7 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/ai", get(ai::admin_get).put(ai::admin_put))
         .route("/admin/ai/test", post(ai::admin_test))
         .route("/admin/ai/models", post(ai::admin_models))
+        .route("/admin/ai/transcription/test", post(ai::admin_test_transcription))
         .route("/ai/status", get(ai::status))
         .route("/ai/settings", get(ai::user_get).put(ai::user_put))
         .route("/ai/settings/test", post(ai::user_test))
@@ -638,6 +640,16 @@ pub fn router(state: AppState) -> Router {
         .route("/meet/rooms/{code}", get(meet::get_room).delete(meet::delete_room))
         .route("/meet/ice", get(meet::ice))
         .route("/meet/ws/{code}", get(meet::socket))
+        .route("/meet/transcription/status", get(meet_transcripts::status))
+        .route(
+            "/meet/transcription/chunk",
+            post(meet_transcripts::upload_chunk).layer(DefaultBodyLimit::max(crate::meet_ai::MAX_CHUNK_BYTES + 64 * 1024)),
+        )
+        .route("/meet/transcripts", get(meet_transcripts::list))
+        .route("/meet/transcripts/{id}", get(meet_transcripts::get).patch(meet_transcripts::rename).delete(meet_transcripts::delete))
+        .route("/meet/transcripts/{id}/analyze", post(meet_transcripts::analyze))
+        .route("/meet/templates", get(meet_transcripts::templates).post(meet_transcripts::create_template))
+        .route("/meet/templates/{id}", put(meet_transcripts::update_template).delete(meet_transcripts::delete_template))
         .route("/ws", get(ws::socket))
         // Incoming mail encryption: certificate, ACME, MTA-STS, TLS-RPT and DANE (see mail_tls.rs).
         .merge(mail_tls::routes())

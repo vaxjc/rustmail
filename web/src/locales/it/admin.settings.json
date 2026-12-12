@@ -19,6 +19,8 @@
   "ai.feature.digest.help": "Un riepilogo della tua posta ogni mattina.",
   "ai.feature.assistant": "Assistente",
   "ai.feature.assistant.help": "Chat che può cercare e gestire posta e calendario.",
+  "ai.feature.meetings": "Trascrizione delle riunioni",
+  "ai.feature.meetings.help": "Trascrive le chiamate con consenso e le riassume e analizza con dei modelli.",
   "ai.toast.enabled": "IA attivata.",
   "ai.toast.disabled": "IA disattivata.",
   "ai.status.on": "Attiva",
