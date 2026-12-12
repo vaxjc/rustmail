@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api, type SetupStatus } from "./api";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { RealtimeProvider } from "./lib/realtime";
+import { CalendarReminders } from "./calendar/CalendarReminders";
 import { ToastProvider } from "./lib/toast";
 import { AssistantProvider } from "./assistant/AssistantProvider";
 import { Spinner } from "./lib/ui";
@@ -90,6 +91,7 @@ function Routed() {
 
   return (
     <RealtimeProvider enabled={!!user && !security?.enrolment.blocked}>
+      <CalendarReminders enabled={!!user && !security?.enrolment.blocked} />
       <Routes>
         <Route path="/setup" element={<SetupWizard status={setup} onInstalled={markInstalled} />} />
         <Route path="/login" element={<Login />} />

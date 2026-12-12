@@ -10,11 +10,15 @@ const SNAP_MIN = 15;
 type Placed = { ev: CalEvent; top: number; height: number; col: number; cols: number };
 
 /** Lays out a day's events: overlapping ones are split into columns. */
-function layoutDay(day: Date, events: CalEvent[]): Placed[] {
+export function layoutDay(day: Date, events: CalEvent[]): Placed[] {
   const dayStart = day.getTime();
   const dayEnd = dayStart + DAY_MS;
   const items = events
     .filter((e) => !isAllDayLike(e))
+    // Only events that really overlap this day (checked before the 15-minute minimum below, which
+    // would otherwise make an event from an earlier day show up at midnight on the following ones).
+    // A zero-length event belongs to the day it starts on.
+    .filter((ev) => ev.start_at * 1000 < dayEnd && (ev.end_at * 1000 > dayStart || ev.start_at * 1000 >= dayStart))
     .map((ev) => {
       const s = Math.max(ev.start_at * 1000, dayStart);
       const e = Math.min(ev.end_at * 1000, dayEnd);
@@ -145,7 +149,7 @@ export function TimeGrid({
           >
             {allDay(d).map((e) => (
               <button
-                key={e.id}
+                key={`${e.id}:${e.start_at}`}
                 type="button"
                 className="ev-pill"
                 style={{ background: e.color ?? DEFAULT_EVENT_COLOR }}
@@ -177,7 +181,7 @@ export function TimeGrid({
                 const short = p.height < 36;
                 return (
                   <button
-                    key={p.ev.id}
+                    key={`${p.ev.id}:${p.ev.start_at}`}
                     type="button"
                     className={`ev${short ? " short" : ""}`}
                     style={{

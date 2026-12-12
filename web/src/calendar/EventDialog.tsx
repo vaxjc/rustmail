@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlignLeft, CalendarSearch, Clock, Copy, MapPin, Pencil, Trash2, Users, Video, X } from "lucide-react";
+import { AlignLeft, CalendarDays, CalendarSearch, Clock, Copy, DoorOpen, Globe, Lock, MapPin, Pencil, Repeat as RepeatIcon, Trash2, Users, Video, X } from "lucide-react";
 import { api, type AttendeeStatus, type CalEvent, type EventInput } from "../api";
 import { useAuth } from "../lib/auth";
 import { FindTime } from "./FindTime";
@@ -12,6 +12,13 @@ import { useAssistantContext } from "../assistant/AssistantProvider";
 import { addDays, dateInput, DEFAULT_EVENT_COLOR, EVENT_COLORS, fromUnix, parseLocal, startOfDay, timeInput, toUnix } from "./dates";
 import { formatDate, formatTime } from "../lib/i18n";
 import { t, useT } from "./i18n";
+import { useT as useMoreT } from "./more.i18n";
+import { allZones, calApi, localZone, type Reminder, type Scope } from "./calApi";
+import { writableCalendars, type CalendarLists } from "./Calendars";
+import { describeRepeat, RepeatField } from "./RepeatField";
+import { RemindersField } from "./RemindersField";
+import { fromRrule, noRepeat, toRrule, type Repeat } from "./repeat";
+import { ScopeDialog } from "./ScopeDialog";
 
 export type EventDraft = {
   id?: string;
@@ -25,6 +32,19 @@ export type EventDraft = {
   attendees: string[];
   withMeet: boolean;
   hasMeet: boolean;
+  /** Calendar it's in (`null`: my default one). */
+  calendarId?: string | null;
+  /** IANA zone the event is written in (repeats keep its local time across DST changes). */
+  timezone?: string;
+  repeat?: Repeat;
+  /** My reminders (`undefined`: my defaults, for a new event). */
+  reminders?: Reminder[];
+  /** For an occurrence of a series: its start in the series. */
+  occurrence?: number | null;
+  /** It belongs to a repeating series. */
+  series?: boolean;
+  /** The rule when the form opened, to know whether it changed. */
+  rrule?: string;
 };
 
 export function draftFromEvent(e: CalEvent): EventDraft {
@@ -43,13 +63,58 @@ export function draftFromEvent(e: CalEvent): EventDraft {
     attendees: e.attendees.map((a) => a.email),
     withMeet: !!e.meet_code,
     hasMeet: !!e.meet_code,
+    calendarId: e.calendar_id ?? null,
+    timezone: e.timezone ?? "UTC",
+    repeat: fromRrule(e.rrule, start),
+    reminders: e.reminders ?? [],
+    occurrence: e.recurrence_id ?? null,
+    series: !!e.series_id,
+    rrule: e.rrule ?? "",
   };
 }
 
-export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft; onClose: () => void; onSaved: () => void }) {
+const sameReminders = (a: Reminder[] = [], b: Reminder[] = []) =>
+  a.length === b.length && a.every((r, i) => r.minutes === b[i].minutes && r.method === b[i].method);
+
+export function EventDialog({
+  initial,
+  onClose,
+  onSaved,
+  lists,
+  defaultReminders,
+}: {
+  initial: EventDraft;
+  onClose: () => void;
+  onSaved: () => void;
+  lists?: CalendarLists;
+  defaultReminders?: Reminder[];
+}) {
   const toast = useToast();
   const tr = useT();
-  const [d, setD] = useState<EventDraft>(initial);
+  const trm = useMoreT();
+  const [d, setD] = useState<EventDraft>(() => ({
+    ...initial,
+    timezone: initial.timezone ?? localZone(),
+    repeat: initial.repeat ?? noRepeat(initial.start),
+    reminders: initial.reminders ?? defaultReminders ?? [{ minutes: 10, method: "notify" }],
+  }));
+  const [asking, setAsking] = useState<Scope[] | null>(null);
+  // A new event starts with my default reminders (until the form changes them).
+  const remindersTouched = useRef(!!initial.id || !!initial.reminders || !!defaultReminders);
+  useEffect(() => {
+    if (remindersTouched.current) return;
+    let live = true;
+    calApi
+      .settings()
+      .then((s) => live && !remindersTouched.current && setD((x) => ({ ...x, reminders: s.default_reminders })))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const zones = useState(allZones)[0];
+  const calendars = lists ? writableCalendars(lists) : [];
+  const resources = (lists?.resources ?? []).filter((r) => r.resource_email && !d.attendees.includes(r.resource_email));
   // With an existing event open, the assistant takes it as "current context".
   useAssistantContext(initial.id ? { kind: "event", id: initial.id, label: initial.title } : null);
   const [busy, setBusy] = useState(false);
@@ -57,7 +122,7 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
   const me = useAuth().user?.email ?? "";
   const set = <K extends keyof EventDraft>(k: K, v: EventDraft[K]) => setD((x) => ({ ...x, [k]: v }));
 
-  const save = async () => {
+  const save = async (scope?: Scope) => {
     let start = d.start;
     let end = d.end;
     if (d.allDay) {
@@ -77,11 +142,30 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
       color: d.color,
       attendees: d.attendees,
       with_meet: d.withMeet,
+      timezone: d.timezone,
+      rrule: toRrule(d.repeat ?? noRepeat(start), start),
     };
+    if (d.calendarId) body.calendar_id = d.calendarId;
+    // Compared as the form writes them (the server may spell the same rule differently).
+    const ruleChanged = body.rrule !== (initial.rrule ? toRrule(fromRrule(initial.rrule, initial.start), initial.start) : "");
+    if (d.id && !ruleChanged) delete body.rrule;
+    // A repeating event: which occurrences change.
+    if (d.id && d.series && !scope) {
+      setAsking(ruleChanged ? ["following", "all"] : ["this", "following", "all"]);
+      return;
+    }
+    setAsking(null);
     setBusy(true);
     try {
-      if (d.id) await api.updateEvent(d.id, body);
-      else await api.createEvent(body);
+      if (d.id) {
+        const patch: Partial<EventInput> = { ...body };
+        if (scope === "this") {
+          delete patch.rrule;
+          delete patch.calendar_id;
+        }
+        await calApi.updateEvent(d.id, patch, scope, scope ? d.occurrence : null);
+        if (!sameReminders(d.reminders, initial.reminders)) await calApi.setReminders(d.id, d.reminders ?? []);
+      } else await api.createEvent({ ...body, reminders: d.reminders });
       toast(d.attendees.length ? (d.id ? t("dialog.savedNotified") : t("dialog.savedInvited")) : t("dialog.saved"));
       onSaved();
     } catch (e) {
@@ -90,6 +174,8 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
       setBusy(false);
     }
   };
+
+  if (asking) return <ScopeDialog kind="edit" allowed={asking} onPick={(sc) => void save(sc)} onClose={() => setAsking(null)} />;
 
   return (
     <Dialog
@@ -131,10 +217,41 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
         <label className="ef-check">
           <input type="checkbox" checked={d.allDay} onChange={(e) => set("allDay", e.target.checked)} /> {tr("dialog.allDay")}
         </label>
+        <RepeatField value={d.repeat ?? noRepeat(d.start)} start={d.start} onChange={(r) => set("repeat", r)} />
+        {!d.allDay && (
+          <div className="ef-row">
+            <Globe size={18} className="ef-icon" />
+            <select className="ef-select" aria-label={trm("field.zone")} title={trm("field.zone")} value={d.timezone} onChange={(e) => set("timezone", e.target.value)}>
+              {(zones.includes(d.timezone ?? "") ? zones : [d.timezone ?? "UTC", ...zones]).map((z) => (
+                <option key={z} value={z}>
+                  {z.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="ef-row">
           <Users size={18} className="ef-icon" />
           <ChipsInput label={tr("dialog.guests")} placeholder={tr("dialog.guestsPlaceholder")} value={d.attendees} onChange={(v) => set("attendees", v)} />
         </div>
+        {resources.length > 0 && (
+          <div className="ef-row">
+            <DoorOpen size={18} className="ef-icon" />
+            <select
+              className="ef-select"
+              aria-label={trm("field.room")}
+              value=""
+              onChange={(e) => e.target.value && set("attendees", [...d.attendees, e.target.value])}
+            >
+              <option value="">{trm("field.room")}</option>
+              {resources.map((r) => (
+                <option key={r.id} value={r.resource_email!}>
+                  {r.capacity ? trm("field.roomCapacity", { name: r.name, count: r.capacity }) : r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {!d.allDay && (
           <div className="ef-check">
             <button type="button" className="btn text small" aria-expanded={finding} onClick={() => setFinding((f) => !f)}>
@@ -165,6 +282,31 @@ export function EventDialog({ initial, onClose, onSaved }: { initial: EventDraft
             </label>
           )}
         </div>
+        {calendars.length > 1 && (
+          <div className="ef-row">
+            <CalendarDays size={18} className="ef-icon" />
+            <select
+              className="ef-select"
+              aria-label={trm("field.calendar")}
+              title={trm("field.calendar")}
+              value={d.calendarId ?? calendars.find((c) => c.is_default)?.id ?? calendars[0].id}
+              onChange={(e) => set("calendarId", e.target.value)}
+            >
+              {calendars.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.owner ? `${c.name} (${c.owner.name || c.owner.email})` : c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <RemindersField
+          value={d.reminders ?? []}
+          onChange={(r) => {
+            remindersTouched.current = true;
+            set("reminders", r);
+          }}
+        />
         <div className="ef-row">
           <MapPin size={18} className="ef-icon" />
           <input placeholder={tr("dialog.locationPlaceholder")} aria-label={tr("dialog.location")} value={d.location} onChange={(e) => set("location", e.target.value)} />
@@ -199,15 +341,26 @@ export function EventPopover({
   onClose,
   onEdit,
   onDeleted,
+  onDeleteSeries,
+  calendarName,
+  onChanged,
 }: {
   ev: CalEvent;
   anchor: DOMRect;
   onClose: () => void;
   onEdit: () => void;
   onDeleted: () => void;
+  /** Deleting an occurrence of a repeating event: ask which ones. */
+  onDeleteSeries?: () => void;
+  calendarName?: string;
+  /** My reminders for it changed (to reload the view). */
+  onChanged?: () => void;
 }) {
   const toast = useToast();
   const tr = useT();
+  const trm = useMoreT();
+  const canEdit = ev.can_edit ?? ev.is_owner;
+  const repeat = describeRepeat(ev.rrule, fromUnix(ev.start_at));
   // The event being viewed becomes the assistant's "current context".
   useAssistantContext({ kind: "event", id: ev.id, label: ev.title });
   const ref = useRef<HTMLDivElement>(null);
@@ -245,7 +398,7 @@ export function EventPopover({
   return (
     <div className="event-popover" ref={ref} style={pos} role="dialog" aria-label={ev.title}>
       <div className="ep-actions">
-        {ev.is_owner && (
+        {canEdit && (
           <>
             <IconButton label={tr("popover.edit")} onClick={onEdit}>
               <Pencil size={18} />
@@ -253,6 +406,7 @@ export function EventPopover({
             <IconButton
               label={tr("popover.delete")}
               onClick={async () => {
+                if (ev.series_id && onDeleteSeries) return onDeleteSeries();
                 if (!confirm(ev.attendees.length ? t("popover.deleteConfirmGuests") : t("popover.deleteConfirm"))) return;
                 try {
                   await api.deleteEvent(ev.id);
@@ -276,8 +430,28 @@ export function EventPopover({
         <div>
           <h3>{ev.title || tr("event.untitled")}</h3>
           <div className="muted small">{when}</div>
+          {repeat && (
+            <div className="muted small ep-repeat">
+              <RepeatIcon size={13} /> {repeat}
+            </div>
+          )}
         </div>
       </div>
+      {ev.busy_only && (
+        <div className="ep-row">
+          <Lock size={18} />
+          <span className="muted">{trm("popover.busyOnly")}</span>
+        </div>
+      )}
+      {calendarName && (
+        <div className="ep-row">
+          <CalendarDays size={18} />
+          <span className="small">
+            {trm("popover.calendar", { name: calendarName })}
+            {!canEdit && !ev.my_status && !ev.busy_only && <span className="muted"> · {trm("popover.readOnly")}</span>}
+          </span>
+        </div>
+      )}
       {meetUrl && (
         <div className="ep-row">
           <Video size={18} />
@@ -311,6 +485,7 @@ export function EventPopover({
         </div>
       )}
       {!ev.is_owner && ev.my_status && <Rsvp ev={ev} />}
+      {!canEdit && ev.my_status && <GuestReminders ev={ev} onSaved={onChanged} />}
       {ev.attendees.length > 0 && (
         <div className="ep-row">
           <Users size={18} />
@@ -365,6 +540,34 @@ function Rsvp({ ev }: { ev: CalEvent }) {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A guest's own reminders for an event they're invited to (saved as they change). */
+function GuestReminders({ ev, onSaved }: { ev: CalEvent; onSaved?: () => void }) {
+  const toast = useToast();
+  const [list, setList] = useState<Reminder[]>(ev.reminders ?? []);
+  const timer = useRef<number | undefined>(undefined);
+  const pending = useRef<Reminder[] | null>(null);
+  const flush = useRef(() => {});
+  flush.current = () => {
+    window.clearTimeout(timer.current);
+    const r = pending.current;
+    pending.current = null;
+    if (r) calApi.setReminders(ev.id, r).then(() => onSaved?.(), (e: unknown) => toast(e instanceof Error ? e.message : String(e)));
+  };
+  // Closing the popover saves what was still waiting.
+  useEffect(() => () => flush.current(), []);
+  const change = (r: Reminder[]) => {
+    setList(r);
+    pending.current = r;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => flush.current(), 600);
+  };
+  return (
+    <div className="event-form ep-reminders">
+      <RemindersField value={list} onChange={change} />
     </div>
   );
 }

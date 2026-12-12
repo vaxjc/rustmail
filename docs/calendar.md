@@ -24,7 +24,7 @@ The **Calendar** app (`/calendar`) is each user's schedule. This page explains t
 | `k` or `p` | Previous period. |
 | `c` | Create an event (at the next full hour). |
 
-Times are shown in your browser's time zone.
+Times are shown in your browser's time zone. Each event also keeps the time zone it was written in (see [Time zones](#time-zones)).
 
 ## Creating an event
 
@@ -36,9 +36,84 @@ Click **Create event** (or press `c`), or click an empty slot in the day or week
 | Start and end | The end time must be after the start time. An event can't last more than a year. |
 | All day | Takes up whole days, with no time. |
 | Location and description | Free text. |
-| Color | To tell it apart in the view. |
+| Color | To tell it apart in the view. Without one, the event takes its calendar's color. |
+| Repeat | Does not repeat, every day, every week, every weekday, every month, every year, or a custom repeat (see [Repeating events](#repeating-events)). |
+| Time zone | The zone the event is written in; by default, your browser's. |
 | Guests | Email addresses, inside or outside the organization. |
+| Add a room or equipment | Invites a room or a piece of equipment of the organization (see [Rooms and equipment](#rooms-and-equipment)). |
+| Calendar | Which of your calendars it goes in (or one shared with you to edit). |
+| Reminders | Up to five, each by notification or by email (see [Reminders](#reminders)). |
 | Add a RustMail video call | Creates a meeting room for the event (see below). |
+
+## Repeating events
+
+The **Repeat** menu offers the common repeats for the event's start: every day, every week on that weekday, every weekday (Monday to Friday), every month on that day number or on that weekday ("the last Friday"), and every year. **Custom…** opens the rest:
+
+| Option | What it does |
+| --- | --- |
+| Repeat every | 1 to 999 days, weeks, months or years. |
+| On (weekly) | One or more weekdays. |
+| Monthly on | The same day number, or the same "n-th weekday" (first to fourth, or last). |
+| Ends | Never, on a date (that day included) or after a number of occurrences (up to 5,000). |
+
+A month without the day (the 31st in April, February 29th outside leap years) is skipped, as other calendars do. Repeats are worked out by the server in the event's time zone, so a meeting at 9:00 in Madrid stays at 9:00 across daylight-saving changes; a time that doesn't exist on the day the clocks go forward moves to the first time that does. Other repeat rules that arrive in an imported file or a subscription (iCalendar `RRULE`, for example with `BYMONTHDAY` or `BYSETPOS`) are kept and shown as "Repeats (custom rule)".
+
+When you change or delete one occurrence, RustMail asks which ones:
+
+| Choice | Changing | Deleting |
+| --- | --- | --- |
+| This event | Only that day changes (an iCalendar `RECURRENCE-ID`); the rest of the series stays as it was. | That day is left out (an `EXDATE`). |
+| This and following events | The series is cut: the old one ends the day before and a new one starts with the change. Changed days and days left out after that point go with the new series, and a "after N occurrences" end carries over what's left. | The series ends before that day. |
+| All events | The whole series; moving the time moves every occurrence by as much. | The whole series. |
+
+Changing the repeat itself only offers *This and following* or *All*; changing the repeat of all of them discards the days changed one by one. Guests belong to the whole series: invitations carry the rule, the days left out and the days changed, so other calendars show the same thing.
+
+## Time zones
+
+Every event keeps an IANA time zone (`Europe/Madrid`, `America/New_York`…), shown under the times in the form. The view always shows times in the browser's zone; the event's zone decides how its repeats follow daylight-saving changes and goes in the invitations and the feed (`DTSTART;TZID=Europe/Madrid` with its `VTIMEZONE`), and the invitation email gives the time in that zone. All-day events have no zone.
+
+## Reminders
+
+Each person has their own reminders for an event, up to five, from the moment it starts up to four weeks before:
+
+| How | What arrives |
+| --- | --- |
+| Notification | A notice in RustMail with a sound in every open tab and, if you allowed it in **Calendar settings → Notifications on this device** and the tab isn't in front, a system notification. If no tab was open, the notices from the last hour of events that haven't ended appear when you open RustMail. |
+| Email | A short email to your mailbox, from `noreply-calendar@` your domain. |
+
+New events start with your **default reminders** (10 minutes before, by notification, until you change them in **Calendar settings**). People from the organization you invite get their own default reminders; guests outside get nothing from RustMail. In a repeating event, reminders apply to every occurrence.
+
+The server checks every 30 seconds. Each reminder is recorded before it's delivered, so it arrives **once**, even if the server restarts or several processes run; if the server was stopped at that moment, it's still sent up to 10 minutes after the event starts, and skipped after that.
+
+## Several calendars
+
+The sidebar lists **My calendars** (yours) and **Other calendars** (shared with you and subscriptions). Untick one to hide its events (this is kept on each device). The **⋮** button next to one of yours opens its settings.
+
+| Action | How |
+| --- | --- |
+| Create a calendar | **+** next to *Other calendars* → **Create a calendar**: a name and a color. Every account has a default calendar, which can't be deleted. |
+| Share a calendar | In its settings, add people from your organization and choose for each one: **See only free/busy** (their events appear as "Busy", without details), **See all event details**, or **Make changes to events** (they can create, change and delete events there, with you as organizer). |
+| Delete a calendar | In its settings; its events are deleted with it and their guests get a cancellation. |
+
+### Subscribing to a calendar
+
+**+** → **Subscribe by address** adds a calendar published by someone else (a holiday calendar, a sports schedule, another app's private address) from its `https://` or `webcal://` address. It's read-only, refreshed every hour (or with **Refresh now** in its settings), and events removed at the source disappear. Its events count as busy for **Find a time** and booking pages, and they aren't in your private address.
+
+The server fetches the address itself, with the same protections as the image proxy: only `http`/`https`, no private, local or metadata addresses (checked after DNS resolution and on each redirect, at most four), 20 seconds, and at most 5 MB and 5,000 events. Up to 30 subscriptions per person.
+
+### Importing an .ics file
+
+**+** → **Import an .ics file** reads a file exported from another calendar (up to 5 MB) into the calendar you choose. Events keep their identifier (`UID`): importing the same file again updates them instead of repeating them. Repeats, days left out, changed days and time zones (also Windows names such as "Romance Standard Time") are kept; guests and the file's own alarms aren't imported, and nobody gets an invitation.
+
+### Your private address (iCal)
+
+In **Calendar settings → Private address in iCal format**, **Create address** gives a link (`https://mail.example.com/ical/<token>.ics`) to see your calendar in other apps that subscribe to calendars. It includes your own calendars and the invitations you haven't declined, from a year ago onwards, with repeats and time zones. Anyone with the link can read it, so keep it to yourself: **Reset address** makes a new one and the old one stops working at once; **Turn off** removes it.
+
+## Rooms and equipment
+
+Administrators add the organization's rooms and equipment in **Calendar settings → Rooms and equipment** (name, type and capacity). Each one gets an address such as `meeting-room-1-room@example.com`.
+
+People invite them from **Add a room or equipment** in the event form, like a guest. A room **answers by itself**: it accepts if it's free during the event (for a repeating event, every occurrence in the next year) and declines if it's already taken. Rooms don't receive emails, and their answer is shown with the other guests. Find a time also shows when a room is busy.
 
 ## Guests and invitations
 
@@ -96,17 +171,28 @@ When someone books:
 
 If the person cancels, the event is removed from your calendar and both of you are told. If you delete the event, the booking is cancelled and the person gets a cancellation. A page accepts at most 20 bookings per hour, so a link can't be used to flood your calendar.
 
+### Team pages
+
+A page can also have other hosts from your organization (up to 20), in **Who hosts**:
+
+| Mode | Times offered | Who gets the booking |
+| --- | --- | --- |
+| Only me | Free times in your calendar. | You. |
+| Round robin | Times when at least one host is free. | One free host, taking turns: the one with fewest bookings on that page. The event goes in their calendar. |
+| Collective | Only times when **every** host is free. | All of them: the event goes in your calendar and the other hosts attend as guests who have already accepted (they get the invitation). |
+
+The available hours, notice and margins of the page apply to every host, and each host's own calendar decides when they're busy. The public page shows the hosts' names. A host can't book their own page.
+
 ### Limits
 
-- There are no recurring events (repeat every week…), reminders, or shared or resource calendars.
-- Times are stored in UTC and shown in each person's browser time zone; an event has no time zone of its own.
-- A booking page belongs to one person; there are no round-robin or team pages yet.
+- CalDAV isn't supported: other apps can read your calendar from the private address, but can't change it.
+- Guests outside the organization don't get reminders from RustMail (their own calendar handles that from the invitation).
 
 These are on the [Roadmap](roadmap.md).
 
 ## Who can edit
 
-Only the **organizer** (whoever created the event) can edit or delete it. Guests see it in their calendar with the organizer shown, but can't change it.
+The **organizer** (whoever owns the calendar the event is in) can edit or delete it, and so can people the calendar is shared with to **make changes to events**. Guests see it in their calendar with the organizer shown, but can't change it (they can answer and set their own reminders). Events from subscriptions are read-only.
 
 ## Events with a video call
 

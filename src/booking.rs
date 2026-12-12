@@ -1,6 +1,10 @@
 //! Booking pages: a public link where anyone books a meeting with a user, choosing among the free
 //! slots of their weekly availability. The booking becomes an event in the user's calendar (with a
 //! video call if the page has one) and both get the invitation.
+//!
+//! Team pages have more hosts: `round_robin` offers a time when any host is free and gives the
+//! booking to one of them (whoever has fewer bookings from the page); `collective` offers only the
+//! times when every host is free, and all of them attend.
 
 use crate::{
     calendar::{self, merge},
@@ -38,6 +42,27 @@ pub struct Page {
     pub with_meet: bool,
     pub color: Option<String>,
     pub active: bool,
+    /// `single` (the owner), `round_robin` or `collective`.
+    #[serde(default = "single")]
+    pub mode: String,
+    /// The other hosts of a team page.
+    #[serde(default)]
+    pub hosts: Vec<Host>,
+}
+
+fn single() -> String {
+    "single".into()
+}
+
+/// How a page assigns its bookings.
+pub const MODES: [&str; 3] = ["single", "round_robin", "collective"];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Host {
+    #[serde(skip)]
+    pub user_id: String,
+    pub email: String,
+    pub name: String,
 }
 
 /// What can be changed (all optional when editing).
@@ -58,6 +83,9 @@ pub struct PageInput {
     pub with_meet: Option<bool>,
     pub color: Option<String>,
     pub active: Option<bool>,
+    pub mode: Option<String>,
+    /// Emails of the other hosts (people of the organization).
+    pub hosts: Option<Vec<String>>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -79,10 +107,11 @@ struct PageRow {
     with_meet: bool,
     color: Option<String>,
     active: bool,
+    mode: String,
 }
 
 const PAGE_COLS: &str = "id, user_id, slug, title, description, duration_min, buffer_before_min, buffer_after_min, min_notice_min,
-    max_days_ahead, max_per_day, timezone, availability, location, with_meet, color, active";
+    max_days_ahead, max_per_day, timezone, availability, location, with_meet, color, active, mode";
 
 fn page_of(r: PageRow) -> Page {
     Page {
@@ -103,7 +132,81 @@ fn page_of(r: PageRow) -> Page {
         with_meet: r.with_meet,
         color: r.color,
         active: r.active,
+        mode: r.mode,
+        hosts: vec![],
     }
+}
+
+/// Fills the hosts of each page.
+async fn with_hosts(db: &Db, mut pages: Vec<Page>) -> anyhow::Result<Vec<Page>> {
+    let ids: Vec<String> = pages.iter().map(|p| p.id.clone()).collect();
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT h.page_id, u.id, u.email, u.name FROM booking_page_hosts h JOIN users u ON u.id = h.user_id WHERE h.page_id = ANY($1) ORDER BY u.email",
+    )
+    .bind(&ids)
+    .fetch_all(db)
+    .await?;
+    for p in &mut pages {
+        p.hosts = rows
+            .iter()
+            .filter(|(pid, ..)| *pid == p.id)
+            .map(|(_, user_id, email, name)| Host { user_id: user_id.clone(), email: email.clone(), name: name.clone() })
+            .collect();
+    }
+    Ok(pages)
+}
+
+async fn one_with_hosts(db: &Db, p: Option<Page>) -> anyhow::Result<Option<Page>> {
+    match p {
+        Some(p) => Ok(with_hosts(db, vec![p]).await?.pop()),
+        None => Ok(None),
+    }
+}
+
+/// Everyone who hosts the page: its owner first, then the other hosts. `(user id, email)`.
+pub async fn team(db: &Db, p: &Page) -> anyhow::Result<Vec<(String, String)>> {
+    let owner: String = sqlx::query_scalar("SELECT email FROM users WHERE id = $1").bind(&p.user_id).fetch_one(db).await?;
+    let mut out = vec![(p.user_id.clone(), owner)];
+    if p.mode != "single" {
+        out.extend(p.hosts.iter().filter(|h| h.user_id != p.user_id).map(|h| (h.user_id.clone(), h.email.clone())));
+    }
+    Ok(out)
+}
+
+/// Replaces the other hosts of a page from their emails.
+async fn set_hosts(db: &Db, p: &mut Page, emails: &[String]) -> Result<(), String> {
+    if emails.len() > 20 {
+        return Err("A page can have at most 20 hosts".into());
+    }
+    let mut hosts: Vec<Host> = Vec::new();
+    for e in emails {
+        let e = util::normalize_address(e);
+        if e.is_empty() {
+            continue;
+        }
+        let u: Option<(String, String, String)> = sqlx::query_as("SELECT id, email, name FROM users WHERE email = $1")
+            .bind(&e)
+            .fetch_optional(db)
+            .await
+            .map_err(|e| e.to_string())?;
+        let (user_id, email, name) = u.ok_or_else(|| format!("{e} isn't in your organization"))?;
+        if user_id != p.user_id && !hosts.iter().any(|h| h.user_id == user_id) {
+            hosts.push(Host { user_id, email, name });
+        }
+    }
+    let mut tx = db.begin().await.map_err(|e| e.to_string())?;
+    sqlx::query("DELETE FROM booking_page_hosts WHERE page_id = $1").bind(&p.id).execute(&mut *tx).await.map_err(|e| e.to_string())?;
+    for h in &hosts {
+        sqlx::query("INSERT INTO booking_page_hosts (page_id, user_id) VALUES ($1, $2)")
+            .bind(&p.id)
+            .bind(&h.user_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    tx.commit().await.map_err(|e| e.to_string())?;
+    p.hosts = hosts;
+    Ok(())
 }
 
 /// Weekdays 9:00–17:00.
@@ -185,6 +288,9 @@ fn validate(p: &mut Page) -> Result<(), String> {
     if clean.is_empty() {
         return Err("Mark at least one available range".into());
     }
+    if !MODES.contains(&p.mode.as_str()) {
+        return Err("The page is for one person, round robin or collective".into());
+    }
     p.availability = clean;
     p.location = p.location.as_deref().map(|l| util::truncate_chars(l.trim(), 300)).filter(|l| !l.is_empty());
     Ok(())
@@ -196,7 +302,7 @@ pub async fn list(db: &Db, user_id: &str) -> anyhow::Result<Vec<Page>> {
             .bind(user_id)
             .fetch_all(db)
             .await?;
-    Ok(rows.into_iter().map(page_of).collect())
+    with_hosts(db, rows.into_iter().map(page_of).collect()).await
 }
 
 pub async fn by_slug(db: &Db, slug: &str) -> anyhow::Result<Option<Page>> {
@@ -204,7 +310,7 @@ pub async fn by_slug(db: &Db, slug: &str) -> anyhow::Result<Option<Page>> {
         .bind(slug.to_lowercase())
         .fetch_optional(db)
         .await?;
-    Ok(r.map(page_of))
+    one_with_hosts(db, r.map(page_of)).await
 }
 
 pub async fn get(db: &Db, user_id: &str, id: &str) -> anyhow::Result<Option<Page>> {
@@ -214,7 +320,7 @@ pub async fn get(db: &Db, user_id: &str, id: &str) -> anyhow::Result<Option<Page
             .bind(user_id)
             .fetch_optional(db)
             .await?;
-    Ok(r.map(page_of))
+    one_with_hosts(db, r.map(page_of)).await
 }
 
 async fn slug_taken(db: &Db, slug: &str, except: &str) -> anyhow::Result<bool> {
@@ -226,7 +332,7 @@ async fn slug_taken(db: &Db, slug: &str, except: &str) -> anyhow::Result<bool> {
 }
 
 /// Fills the fields given in `input` into `p`.
-fn apply(p: &mut Page, i: PageInput) {
+fn apply(p: &mut Page, i: PageInput) -> Option<Vec<String>> {
     macro_rules! set {
         ($($f:ident),*) => { $( if let Some(v) = i.$f { p.$f = v; } )* };
     }
@@ -251,6 +357,10 @@ fn apply(p: &mut Page, i: PageInput) {
     if i.color.is_some() {
         p.color = i.color;
     }
+    if let Some(m) = i.mode {
+        p.mode = m;
+    }
+    i.hosts
 }
 
 pub async fn create(db: &Db, user_id: &str, user_name: &str, input: PageInput) -> Result<Page, String> {
@@ -273,9 +383,11 @@ pub async fn create(db: &Db, user_id: &str, user_name: &str, input: PageInput) -
         with_meet: true,
         color: None,
         active: true,
+        mode: single(),
+        hosts: vec![],
     };
     let explicit_slug = input.slug.is_some();
-    apply(&mut p, input);
+    let hosts = apply(&mut p, input);
     if !explicit_slug {
         p.slug = format!("{}-{}", if base.len() >= 3 { base } else { "meet".into() }, p.duration_min);
     }
@@ -291,8 +403,8 @@ pub async fn create(db: &Db, user_id: &str, user_name: &str, input: PageInput) -
     let now = util::now();
     sqlx::query(
         "INSERT INTO booking_pages (id, user_id, slug, title, description, duration_min, buffer_before_min, buffer_after_min, min_notice_min,
-             max_days_ahead, max_per_day, timezone, availability, location, with_meet, color, active, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18)",
+             max_days_ahead, max_per_day, timezone, availability, location, with_meet, color, active, created_at, updated_at, mode)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $19)",
     )
     .bind(&p.id)
     .bind(&p.user_id)
@@ -312,15 +424,19 @@ pub async fn create(db: &Db, user_id: &str, user_name: &str, input: PageInput) -
     .bind(&p.color)
     .bind(p.active)
     .bind(now)
+    .bind(&p.mode)
     .execute(db)
     .await
     .map_err(|e| e.to_string())?;
+    if let Some(h) = hosts {
+        set_hosts(db, &mut p, &h).await?;
+    }
     Ok(p)
 }
 
 pub async fn update(db: &Db, user_id: &str, id: &str, input: PageInput) -> Result<Option<Page>, String> {
     let Some(mut p) = get(db, user_id, id).await.map_err(|e| e.to_string())? else { return Ok(None) };
-    apply(&mut p, input);
+    let hosts = apply(&mut p, input);
     validate(&mut p)?;
     if slug_taken(db, &p.slug, &p.id).await.map_err(|e| e.to_string())? {
         return Err("That link is already taken".into());
@@ -328,7 +444,7 @@ pub async fn update(db: &Db, user_id: &str, id: &str, input: PageInput) -> Resul
     sqlx::query(
         "UPDATE booking_pages SET slug = $3, title = $4, description = $5, duration_min = $6, buffer_before_min = $7, buffer_after_min = $8,
              min_notice_min = $9, max_days_ahead = $10, max_per_day = $11, timezone = $12, availability = $13, location = $14, with_meet = $15,
-             color = $16, active = $17, updated_at = $18
+             color = $16, active = $17, updated_at = $18, mode = $19
          WHERE id = $1 AND user_id = $2",
     )
     .bind(&p.id)
@@ -349,9 +465,13 @@ pub async fn update(db: &Db, user_id: &str, id: &str, input: PageInput) -> Resul
     .bind(&p.color)
     .bind(p.active)
     .bind(util::now())
+    .bind(&p.mode)
     .execute(db)
     .await
     .map_err(|e| e.to_string())?;
+    if let Some(h) = hosts {
+        set_hosts(db, &mut p, &h).await?;
+    }
     Ok(Some(p))
 }
 
@@ -414,11 +534,9 @@ pub fn slots(p: &Page, busy: &[(i64, i64)], per_day: &BTreeMap<NaiveDate, i64>, 
     out
 }
 
-/// The owner's busy times plus the confirmed bookings of the day (already events) between `from` and `to`.
-pub async fn free_slots(db: &Db, p: &Page, from: i64, to: i64) -> anyhow::Result<Vec<i64>> {
-    let owner_email: String = sqlx::query_scalar("SELECT email FROM users WHERE id = $1").bind(&p.user_id).fetch_one(db).await?;
+/// Bookings of the page per local day, around `[from, to)`.
+async fn per_day(db: &Db, p: &Page, from: i64, to: i64) -> anyhow::Result<BTreeMap<NaiveDate, i64>> {
     let pad = 2 * 86_400;
-    let busy = calendar::busy(db, &[owner_email], from - pad, to + pad).await?.pop().map(|(_, b)| b).unwrap_or_default();
     let tz: Tz = p.timezone.parse().unwrap_or(chrono_tz::UTC);
     let starts: Vec<(i64,)> =
         sqlx::query_as("SELECT start_at FROM bookings WHERE page_id = $1 AND status = 'confirmed' AND start_at >= $2 AND start_at < $3")
@@ -427,13 +545,73 @@ pub async fn free_slots(db: &Db, p: &Page, from: i64, to: i64) -> anyhow::Result
             .bind(to + pad)
             .fetch_all(db)
             .await?;
-    let mut per_day: BTreeMap<NaiveDate, i64> = BTreeMap::new();
+    let mut out: BTreeMap<NaiveDate, i64> = BTreeMap::new();
     for (s,) in starts {
         if let Some(d) = Utc.timestamp_opt(s, 0).single() {
-            *per_day.entry(d.with_timezone(&tz).date_naive()).or_default() += 1;
+            *out.entry(d.with_timezone(&tz).date_naive()).or_default() += 1;
         }
     }
-    Ok(slots(p, &merge(busy), &per_day, from, to, util::now()))
+    Ok(out)
+}
+
+/// Busy times of one host around `[from, to)` (occurrences of repeating events included).
+async fn host_busy(db: &Db, email: &str, from: i64, to: i64) -> anyhow::Result<Vec<(i64, i64)>> {
+    let pad = 2 * 86_400;
+    Ok(calendar::busy_of(db, email, from - pad, to + pad, None).await?.unwrap_or_default())
+}
+
+/// The free start times of each host between `from` and `to`: `(user id, email, starts)`.
+pub async fn free_by_host(db: &Db, p: &Page, from: i64, to: i64) -> anyhow::Result<Vec<(String, String, Vec<i64>)>> {
+    let days = per_day(db, p, from, to).await?;
+    let now = util::now();
+    let mut out = Vec::new();
+    for (uid, email) in team(db, p).await? {
+        let busy = host_busy(db, &email, from, to).await?;
+        out.push((uid, email, slots(p, &merge(busy), &days, from, to, now)));
+    }
+    Ok(out)
+}
+
+/// The page's free start times between `from` and `to`: for one person or a collective page, when
+/// everyone is free; for round robin, when anyone is.
+pub async fn free_slots(db: &Db, p: &Page, from: i64, to: i64) -> anyhow::Result<Vec<i64>> {
+    if p.mode == "round_robin" {
+        let mut all: Vec<i64> = free_by_host(db, p, from, to).await?.into_iter().flat_map(|(_, _, s)| s).collect();
+        all.sort_unstable();
+        all.dedup();
+        return Ok(all);
+    }
+    let mut busy = Vec::new();
+    for (_, email) in team(db, p).await? {
+        busy.extend(host_busy(db, &email, from, to).await?);
+    }
+    let days = per_day(db, p, from, to).await?;
+    Ok(slots(p, &merge(busy), &days, from, to, util::now()))
+}
+
+/// Round robin: among the hosts free at `start`, the one with fewer bookings from the page (the
+/// first in the list on a tie).
+async fn pick_host(db: &Db, p: &Page, start: i64, dur: i64) -> Result<String, String> {
+    let free: Vec<String> = free_by_host(db, p, start - 60, start + dur)
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .filter(|(_, _, s)| s.contains(&start))
+        .map(|(u, _, _)| u)
+        .collect();
+    let mut best: Option<(i64, String)> = None;
+    for u in free {
+        let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bookings WHERE page_id = $1 AND status = 'confirmed' AND host_user_id = $2")
+            .bind(&p.id)
+            .bind(&u)
+            .fetch_one(db)
+            .await
+            .map_err(|e| e.to_string())?;
+        if best.as_ref().is_none_or(|(b, _)| n < *b) {
+            best = Some((n, u));
+        }
+    }
+    best.map(|(_, u)| u).ok_or_else(|| "That time is no longer free. Choose another one.".into())
 }
 
 // ---------- Bookings ----------
@@ -481,12 +659,18 @@ pub async fn book(db: &Db, p: &Page, input: BookInput) -> Result<(Booking, calen
     if !free.contains(&input.start) {
         return Err("That time is no longer free. Choose another one.".into());
     }
-    let owner_email: String =
-        sqlx::query_scalar("SELECT email FROM users WHERE id = $1").bind(&p.user_id).fetch_one(db).await.map_err(|e| e.to_string())?;
-    let owner =
-        crate::users::user_by_email(db, &owner_email).await.map_err(|e| e.to_string())?.ok_or("The owner of the page no longer exists")?;
-    if email.eq_ignore_ascii_case(&owner.email) {
+    let team = team(db, p).await.map_err(|e| e.to_string())?;
+    if team.iter().any(|(_, e)| e.eq_ignore_ascii_case(&email)) {
         return Err("You can't book a meeting with yourself".into());
+    }
+    // Who organizes: the owner, or the host round robin picks.
+    let host_id = if p.mode == "round_robin" { pick_host(db, p, input.start, dur).await? } else { p.user_id.clone() };
+    let owner =
+        crate::calendars::user_by_id(db, &host_id).await.map_err(|e| e.to_string())?.ok_or("The owner of the page no longer exists")?;
+    // A collective page: the other hosts attend too.
+    let mut guests = vec![email.clone()];
+    if p.mode == "collective" {
+        guests.extend(team.iter().filter(|(u, _)| *u != owner.id).map(|(_, e)| e.clone()));
     }
     let notes = util::truncate_chars(input.notes.trim(), 2000);
     let mut description = format!("Booked by {name} ({email}) through “{}”.", p.title);
@@ -504,8 +688,10 @@ pub async fn book(db: &Db, p: &Page, input: BookInput) -> Result<(Booking, calen
             end_at: Some(input.start + dur),
             all_day: Some(false),
             color: p.color.clone(),
-            attendees: Some(vec![email.clone()]),
+            attendees: Some(guests),
             with_meet: Some(p.with_meet),
+            timezone: Some(p.timezone.clone()),
+            ..Default::default()
         },
     )
     .await?;
@@ -523,8 +709,8 @@ pub async fn book(db: &Db, p: &Page, input: BookInput) -> Result<(Booking, calen
     };
     let res = async {
         sqlx::query(
-            "INSERT INTO bookings (id, page_id, event_id, name, email, notes, start_at, end_at, token, status, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', $10)",
+            "INSERT INTO bookings (id, page_id, event_id, name, email, notes, start_at, end_at, token, status, created_at, host_user_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', $10, $11)",
         )
         .bind(&b.id)
         .bind(&b.page_id)
@@ -536,6 +722,7 @@ pub async fn book(db: &Db, p: &Page, input: BookInput) -> Result<(Booking, calen
         .bind(b.end_at)
         .bind(&b.token)
         .bind(util::now())
+        .bind(&owner.id)
         .execute(db)
         .await?;
         sqlx::query("UPDATE events SET booking_id = $2 WHERE id = $1").bind(&ev.id).bind(&b.id).execute(db).await?;
@@ -544,6 +731,13 @@ pub async fn book(db: &Db, p: &Page, input: BookInput) -> Result<(Booking, calen
             .bind(&ev.id)
             .bind(&email)
             .bind(&name)
+            .bind(util::now())
+            .execute(db)
+            .await?;
+        // The hosts of a collective page are part of it.
+        sqlx::query("UPDATE event_attendees SET status = 'accepted', responded_at = $3 WHERE event_id = $1 AND email <> $2")
+            .bind(&ev.id)
+            .bind(&email)
             .bind(util::now())
             .execute(db)
             .await?;
@@ -582,14 +776,14 @@ pub async fn page_by_id(db: &Db, id: &str) -> anyhow::Result<Option<Page>> {
         .bind(id)
         .fetch_optional(db)
         .await?;
-    Ok(r.map(page_of))
+    one_with_hosts(db, r.map(page_of)).await
 }
 
 /// Upcoming bookings of a user's pages.
 pub async fn upcoming(db: &Db, user_id: &str) -> anyhow::Result<Vec<Booking>> {
     let rows: Vec<BookingRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {} FROM bookings b JOIN booking_pages p ON p.id = b.page_id
-         WHERE p.user_id = $1 AND b.status = 'confirmed' AND b.end_at > $2 ORDER BY b.start_at LIMIT 200",
+         WHERE (p.user_id = $1 OR b.host_user_id = $1) AND b.status = 'confirmed' AND b.end_at > $2 ORDER BY b.start_at LIMIT 200",
         BOOKING_COLS.split(", ").map(|c| format!("b.{c}")).collect::<Vec<_>>().join(", ")
     )))
     .bind(user_id)
@@ -644,6 +838,8 @@ mod tests {
             with_meet: true,
             color: None,
             active: true,
+            mode: single(),
+            hosts: vec![],
         }
     }
 

@@ -1,0 +1,81 @@
+/* Calendar, part 2: repeats, reminders, several calendars and their dialogs. */
+
+/* ---------- Event form ---------- */
+.event-form select,
+.ef-select,
+.cal-select,
+.cal-shares select,
+.cal-room-add select {
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; background: var(--surface); max-width: 100%; min-width: 0;
+}
+.event-form select:focus, .cal-select:focus { outline: 2px solid var(--brand); border-color: transparent; }
+.ef-select { flex: 1; }
+.ef-repeat { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.ef-repeat > select { align-self: flex-start; }
+.ef-repeat-custom { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.ef-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.event-form input.num, .num { width: 72px; padding: 6px 8px !important; }
+.ef-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-toggle.day { width: 36px; height: 36px; padding: 0; text-transform: capitalize; }
+.ef-ends { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.ef-ends legend { padding: 0; margin-bottom: 4px; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.ef-ends input[type="date"] { padding: 6px 8px !important; }
+.ef-reminders { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0; }
+.ef-reminder { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* On a phone: how (notification or email) on its own line, then "10 minutes ×" together. */
+@media (max-width: 480px) {
+  .ef-reminder { width: 100%; }
+  .ef-reminder > select:first-child { flex: 1 1 100%; }
+  .ef-reminder > input.num { flex: 0 0 72px; width: 72px; }
+  .ef-reminder > select:nth-of-type(2) { flex: 1 1 auto; min-width: 0; }
+}
+.scope-options { display: flex; flex-direction: column; gap: 12px; }
+.scope-options .ef-check { padding-left: 0; }
+
+/* ---------- Popover ---------- */
+.ep-repeat { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+
+/* ---------- Sidebar ---------- */
+.cal-row { justify-content: space-between; gap: 4px; padding: 2px 0; }
+.cal-row label { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; padding: 4px 0; }
+.cal-row input { width: 16px; height: 16px; margin: 0; flex: none; }
+.cal-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-row-more { opacity: 0; }
+.cal-row:hover .cal-row-more, .cal-row-more:focus-visible { opacity: 1; }
+.cal-sources-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.cal-add { position: relative; display: flex; gap: 2px; }
+.cal-add-menu {
+  position: absolute; top: 100%; right: 0; z-index: 30; min-width: 220px; padding: 6px 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-2);
+}
+.cal-add-menu .menu-item { display: flex; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; font-weight: 400; }
+
+/* ---------- Dialogs ---------- */
+.cal-dialog-delete { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; }
+.cal-url { word-break: break-all; font-size: 13px; }
+.cal-hint { margin: 0; }
+.cal-shares { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cal-shares li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cal-share-email { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cal-share-add, .cal-feed, .cal-room-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cal-share-add input, .cal-feed input, .cal-room-add input:not(.num) { flex: 1 1 180px; min-width: 0; }
+.cal-feed input { font-size: 13px; }
+.cal-feed-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.cal-rooms { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cal-rooms li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-rooms li > span { min-width: 0; overflow-wrap: anywhere; }
+
+@media (hover: none) {
+  .cal-row-more { opacity: 1; }
+  .cal-row { min-height: 40px; }
+}
+@media (max-width: 480px) {
+  .ef-repeat > select, .ef-select { width: 100%; }
+  .chip-toggle.day { width: 34px; height: 34px; }
+  .cal-add-menu { right: auto; left: -160px; }
+}
+
+/* Booking pages: the hosts of a team page. */
+.field .chips { border: 1px solid var(--border); border-radius: 8px; padding: 2px 8px; }
+.ep-reminders { margin-top: 4px; }
+.ep-reminders .ef-row { align-items: flex-start; }

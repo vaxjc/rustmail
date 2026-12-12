@@ -53,7 +53,7 @@ export function MonthGrid({
               {evs.slice(0, MAX_PER_DAY).map((e) =>
                 isAllDayLike(e) ? (
                   <button
-                    key={e.id}
+                    key={`${e.id}:${e.start_at}`}
                     type="button"
                     className="ev-pill"
                     style={{ background: e.color ?? DEFAULT_EVENT_COLOR }}
@@ -62,7 +62,7 @@ export function MonthGrid({
                     {e.title || tr("event.untitled")}
                   </button>
                 ) : (
-                  <button key={e.id} type="button" className="ev-dot-row" onClick={(ev) => onOpen(e, (ev.currentTarget as HTMLElement).getBoundingClientRect())}>
+                  <button key={`${e.id}:${e.start_at}`} type="button" className="ev-dot-row" onClick={(ev) => onOpen(e, (ev.currentTarget as HTMLElement).getBoundingClientRect())}>
                     <span className="ev-dot" style={{ background: e.color ?? DEFAULT_EVENT_COLOR }} />
                     <span className="ev-dot-time">{timeLabel(fromUnix(e.start_at))}</span>
                     <span className="ev-dot-title">{e.title || tr("event.untitled")}</span>

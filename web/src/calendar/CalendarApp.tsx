@@ -19,6 +19,11 @@ import { isTaskEvent, taskIdOf, TASK_COLOR, useCalendarTasks, useShowTasks } fro
 import { formatDate } from "../lib/i18n";
 import { t, useT } from "./i18n";
 import { usePageTitle } from "../admin/common";
+import { calApi, type Scope } from "./calApi";
+import { CalendarSidebar, useCalendarColors, useCalendarLists, useHiddenCalendars } from "./Calendars";
+import { ScopeDialog } from "./ScopeDialog";
+import { t as tm } from "./more.i18n";
+import "./calendar-more.css";
 
 type View = "day" | "week" | "month";
 
@@ -36,6 +41,15 @@ export function CalendarApp() {
   const [dialog, setDialog] = useState<EventDraft | null>(null);
   const [popover, setPopover] = useState<{ ev: CalEvent; rect: DOMRect } | null>(null);
   const [bookingPages, setBookingPages] = useState(false);
+  const [deleting, setDeleting] = useState<CalEvent | null>(null);
+  const { lists, reload: reloadCalendars } = useCalendarLists();
+  const [hidden, setHidden] = useHiddenCalendars();
+  const colors = useCalendarColors(lists);
+  const calendarNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of [...lists.calendars, ...lists.shared]) m.set(c.id, c.name);
+    return m;
+  }, [lists]);
 
   const setView = (v: View) => {
     const p = new URLSearchParams(params);
@@ -67,7 +81,23 @@ export function CalendarApp() {
   // Tasks with a date: shown alongside events (can be hidden in "My calendars").
   const [showTasks, setShowTasks] = useShowTasks();
   const taskEvents = useCalendarTasks(range.from, range.to, showTasks);
-  const shown = useMemo(() => (taskEvents.length ? [...events, ...taskEvents] : events), [events, taskEvents]);
+  const shown = useMemo(() => {
+    // Hidden calendars are left out; events without a color of their own take their calendar's.
+    const visible = events
+      .filter((e) => !e.calendar_id || !hidden.has(e.calendar_id))
+      .map((e) => (e.color || !e.calendar_id || !colors.has(e.calendar_id) ? e : { ...e, color: colors.get(e.calendar_id)! }));
+    return taskEvents.length ? [...visible, ...taskEvents] : visible;
+  }, [events, taskEvents, hidden, colors]);
+  const deleteSeries = async (ev: CalEvent, scope: Scope) => {
+    setDeleting(null);
+    try {
+      await calApi.deleteEvent(ev.id, scope, ev.recurrence_id ?? null);
+      toast(t("popover.deleted"));
+      load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : tm("error.generic"));
+    }
+  };
   const [taskOpen, setTaskOpen] = useState<string | null>(null);
   const openEvent = (ev: CalEvent, rect: DOMRect) => (isTaskEvent(ev) ? setTaskOpen(taskIdOf(ev)) : setPopover({ ev, rect }));
   usePageTitle(tr("app.calendar"), null);
@@ -114,6 +144,7 @@ export function CalendarApp() {
       </div>
       <div className="label-text-block cal-sources">
         <div className="cal-sources-title">{tr("app.myCalendars")}</div>
+        <CalendarSidebar lists={lists} reload={reloadCalendars} hidden={hidden} onToggle={setHidden} />
         <label className="cal-source">
           <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} style={{ accentColor: TASK_COLOR }} />
           {tr("app.tasks")}
@@ -213,11 +244,19 @@ export function CalendarApp() {
             setPopover(null);
             load();
           }}
+          onDeleteSeries={() => {
+            setDeleting(popover.ev);
+            setPopover(null);
+          }}
+          calendarName={popover.ev.calendar_id ? calendarNames.get(popover.ev.calendar_id) : undefined}
+          onChanged={load}
         />
       )}
+      {deleting && <ScopeDialog kind="delete" onPick={(sc) => void deleteSeries(deleting, sc)} onClose={() => setDeleting(null)} />}
       {dialog && (
         <EventDialog
           initial={dialog}
+          lists={lists}
           onClose={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);

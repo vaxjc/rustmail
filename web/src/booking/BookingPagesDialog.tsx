@@ -8,6 +8,8 @@ import { Dialog, IconButton } from "../lib/ui";
 import { formatDate } from "../lib/i18n";
 import { localZone, whenText } from "./PublicLayout";
 import { useT } from "./i18n";
+import { useT as useMoreT } from "../calendar/more.i18n";
+import { ChipsInput } from "../lib/ChipsInput";
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 type Day = (typeof DAYS)[number];
@@ -107,7 +109,7 @@ export function BookingPagesDialog({ onClose }: { onClose: () => void }) {
                 <a className="icon-btn" href={link(p)} target="_blank" rel="noreferrer" aria-label={tr("pages.open")} title={tr("pages.open")}>
                   <ExternalLink size={16} />
                 </a>
-                <IconButton label={tr("pages.edit")} onClick={() => setEditing({ id: p.id, draft: { ...p } })}>
+                <IconButton label={tr("pages.edit")} onClick={() => setEditing({ id: p.id, draft: { ...p, hosts: p.hosts?.map((h) => h.email) ?? [] } })}>
                   <Pencil size={16} />
                 </IconButton>
                 <IconButton
@@ -156,6 +158,7 @@ function PageEditor({ id, initial, onClose, onSaved }: { id?: string; initial: B
   const tr = useT();
   const toast = useToast();
   const [d, setD] = useState<BookingPageInput>(initial);
+  const trm = useMoreT();
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof BookingPageInput>(k: K, v: BookingPageInput[K]) => setD((x) => ({ ...x, [k]: v }));
   const avail = d.availability ?? {};
@@ -164,7 +167,8 @@ function PageEditor({ id, initial, onClose, onSaved }: { id?: string; initial: B
   const save = async () => {
     setBusy(true);
     try {
-      const body: BookingPageInput = { ...d, slug: d.slug?.trim() || undefined, location: d.location?.trim() || null };
+      const team = (d.mode ?? "single") !== "single";
+      const body: BookingPageInput = { ...d, slug: d.slug?.trim() || undefined, location: d.location?.trim() || null, hosts: team ? (d.hosts ?? []) : [] };
       if (id) await api.updateBookingPage(id, body);
       else await api.createBookingPage(body);
       toast(tr("pages.saved"));
@@ -240,6 +244,21 @@ function PageEditor({ id, initial, onClose, onSaved }: { id?: string; initial: B
             </select>
           </label>
         </div>
+
+        <label className="field">
+          <span>{trm("pages.mode")}</span>
+          <select value={d.mode ?? "single"} onChange={(e) => set("mode", e.target.value as BookingPageInput["mode"])}>
+            <option value="single">{trm("pages.modeSingle")}</option>
+            <option value="round_robin">{trm("pages.modeRoundRobin")}</option>
+            <option value="collective">{trm("pages.modeCollective")}</option>
+          </select>
+        </label>
+        {(d.mode ?? "single") !== "single" && (
+          <div className="field">
+            <span>{trm("pages.hosts")}</span>
+            <ChipsInput label={trm("pages.hosts")} placeholder={trm("pages.hostsPlaceholder")} value={d.hosts ?? []} onChange={(v) => set("hosts", v)} />
+          </div>
+        )}
 
         <fieldset className="bk-week">
           <legend>{tr("pages.fieldHours")}</legend>

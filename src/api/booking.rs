@@ -59,11 +59,15 @@ pub async fn page(State(st): State<AppState>, Path(slug): Path<String>) -> ApiRe
         let name: String = sqlx::query_scalar("SELECT name FROM users WHERE id = $1").bind(&p.user_id).fetch_one(&st.db).await?;
         (name, crate::avatars::url_for(&st.db, &p.user_id).await.ok().flatten())
     };
+    // A team page shows who's in the team (names only).
+    let team: Vec<&str> =
+        if p.mode == "single" { vec![] } else { p.hosts.iter().map(|h| h.name.as_str()).filter(|n| !n.trim().is_empty()).collect() };
     Ok(Json(json!({
         "page": {
             "slug": p.slug, "title": p.title, "description": p.description, "duration_min": p.duration_min,
             "timezone": p.timezone, "location": p.location, "with_meet": p.with_meet, "max_days_ahead": p.max_days_ahead,
             "owner": {"name": name, "avatar_url": avatar},
+            "mode": p.mode, "team": team,
         }
     })))
 }
@@ -109,8 +113,11 @@ pub async fn book(State(st): State<AppState>, Path(slug): Path<String>, Json(b):
     if let Err(e) = invites::send_one(&st.ing, &st.queue, &ev, &org, &bk.email, Kind::Invite, Some(&note), &st.cfg.base_url).await {
         tracing::warn!(error = %e, "couldn't send the booking confirmation");
     }
+    // The other hosts of a collective page get the invitation too.
+    let hosts: Vec<String> = ev.attendees.iter().map(|a| a.email.clone()).filter(|e| !e.eq_ignore_ascii_case(&bk.email)).collect();
+    invites::send(&st.ing, &st.queue, &ev, &org, &hosts, Kind::Invite, &st.cfg.base_url).await;
     notice_owner(&st, &owner, &ev, &format!("{} ({}) booked “{}”.", bk.name, bk.email, p.title)).await;
-    super::calendar::notify(&st, &owner.email, &ev, &[]);
+    super::calendar::notify(&st, &owner.email, &ev, &[]).await;
     let meet_url = ev.meet_code.as_ref().map(|c| format!("{}/meet/{c}", st.cfg.base_url));
     Ok(Json(json!({"booking": bk, "manage_url": manage, "token": bk.token, "meet_url": meet_url})))
 }
@@ -175,7 +182,7 @@ pub async fn cancel(State(st): State<AppState>, Path(token): Path<String>) -> Ap
             tracing::warn!(error = %e, "couldn't send the cancellation");
         }
         notice_owner(&st, &owner, &ev, &format!("{} ({}) cancelled their booking.", bk.name, bk.email)).await;
-        super::calendar::notify(&st, &owner.email, &ev, &[]);
+        super::calendar::notify(&st, &owner.email, &ev, &[]).await;
     }
     Ok(Json(json!({"ok": true})))
 }

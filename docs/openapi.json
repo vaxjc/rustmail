@@ -6760,7 +6760,7 @@
           "Calendar"
         ],
         "summary": "List events",
-        "description": "Your own events and those you're invited to that overlap the range (max 400 days).\n\nWith an API key: minimum scope `read`.",
+        "description": "Your own events and those you're invited to that overlap the range (max 400 days). Repeating events come expanded: one entry per occurrence in the range (with `series_id` and `recurrence_id`).\n\nWith an API key: minimum scope `read`.",
         "operationId": "listEvents",
         "x-rustmail-scope": "read",
         "security": [
@@ -6917,7 +6917,7 @@
           "Calendar"
         ],
         "summary": "Edit an event",
-        "description": "Changes only the fields sent. Only the organizer can edit; new guests receive an invitation.\n\nWith an API key: minimum scope `write`.",
+        "description": "Changes only the fields sent. The organizer or someone the calendar is shared with to edit can change it; new guests receive an invitation. For a repeating event, `scope` and `occurrence` say which occurrences change and the times sent are those of that occurrence.\n\nWith an API key: minimum scope `write`.",
         "operationId": "updateEvent",
         "x-rustmail-scope": "write",
         "security": [
@@ -6938,6 +6938,30 @@
               "type": "string"
             },
             "example": "evt_01hx5d"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "For a repeating event: `this` occurrence, `following` (this and the next ones: the series is split) or `all` (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "this",
+                "following",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "occurrence",
+            "in": "query",
+            "required": false,
+            "description": "Start of the occurrence in the series (its `recurrence_id`); required with `this` or `following`.",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         ],
         "requestBody": {
@@ -7034,6 +7058,30 @@
               "type": "string"
             },
             "example": "evt_01hx5d"
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "For a repeating event: `this` occurrence, `following` (this and the next ones: the series is split) or `all` (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "this",
+                "following",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "occurrence",
+            "in": "query",
+            "required": false,
+            "description": "Start of the occurrence in the series (its `recurrence_id`); required with `this` or `following`.",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         ],
         "responses": {
@@ -31173,7 +31221,7 @@
           "Calendar"
         ],
         "summary": "Create a booking page",
-        "description": "Fields: `title`, `slug`, `description`, `duration_min` (5–480), `buffer_before_min`, `buffer_after_min`, `min_notice_min`, `max_days_ahead`, `max_per_day` (0 = no limit), `timezone` (IANA), `availability` (`{\"mon\": [[540, 1020]]}`, minutes from midnight), `location`, `with_meet`, `color`, `active`.\n\nWith an API key: minimum scope `write`.",
+        "description": "Fields: `title`, `slug`, `description`, `duration_min` (5–480), `buffer_before_min`, `buffer_after_min`, `min_notice_min`, `max_days_ahead`, `max_per_day` (0 = no limit), `timezone` (IANA), `availability` (`{\"mon\": [[540, 1020]]}`, minutes from midnight), `location`, `with_meet`, `color`, `active`, `mode` (`single`, `round_robin` or `collective`) and `hosts` (emails of other hosts in the organization, up to 20, for team pages).\n\nWith an API key: minimum scope `write`.",
         "operationId": "createBookingPage",
         "x-rustmail-scope": "write",
         "security": [
@@ -33313,6 +33361,1130 @@
           }
         }
       }
+    },
+    "/api/calendar/events/{id}/reminders": {
+      "put": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Set my reminders",
+        "description": "My reminders for an event I see (for a repeating event, the whole series). Replaces the list.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "setEventReminders",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Event id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reminders": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Reminder"
+                    },
+                    "maxItems": 5
+                  }
+                },
+                "required": [
+                  "reminders"
+                ]
+              },
+              "example": {
+                "reminders": [
+                  {
+                    "minutes": 10,
+                    "method": "notify"
+                  },
+                  {
+                    "minutes": 1440,
+                    "method": "email"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`reminders`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "More than five, or out of range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/reminders/recent": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Recent reminders",
+        "description": "In-app reminders delivered to me in the last hour for events that haven't ended (to show them when the app opens).\n\nWith an API key: minimum scope `read`.",
+        "operationId": "recentReminders",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`reminders`: `event_id`, `start_at`, `occurrence`, `minutes`, `sent_at`, `title`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/calendar/calendars": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "List calendars",
+        "description": "`calendars` (mine, subscriptions included), `shared` (shared with me) and `resources` (the organization's rooms and equipment).\n\nWith an API key: minimum scope `read`.",
+        "operationId": "listCalendars",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lists of calendars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "calendars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Calendar"
+                      }
+                    },
+                    "shared": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Calendar"
+                      }
+                    },
+                    "resources": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Calendar"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Create a calendar",
+        "description": "Fields: `name`, `color`, `description`.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "createCalendar",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "example": {
+                "name": "Team",
+                "color": "#0d9488"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`calendar`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "calendar": {
+                      "$ref": "#/components/schemas/Calendar"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "Invalid name or color.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/calendars/{id}": {
+      "patch": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Change a calendar",
+        "description": "Name, color or description of one of my calendars.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "updateCalendar",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Calendar id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "Projects"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`calendar`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "Invalid fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Calendar not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Delete a calendar",
+        "description": "Deletes one of my calendars and its events (guests get a cancellation); for a subscription, unsubscribes. The default calendar can't be deleted.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "deleteCalendar",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Calendar id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ok`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "It's the default calendar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Calendar not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/calendars/{id}/shares": {
+      "put": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Share a calendar",
+        "description": "Replaces who one of my calendars is shared with: people in the organization, each with `freebusy`, `read` or `edit`.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "setCalendarShares",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Calendar id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shares": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "email": {
+                          "type": "string",
+                          "format": "email"
+                        },
+                        "permission": {
+                          "type": "string",
+                          "enum": [
+                            "freebusy",
+                            "read",
+                            "edit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "email",
+                        "permission"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "shares"
+                ]
+              },
+              "example": {
+                "shares": [
+                  {
+                    "email": "luis@empresa.com",
+                    "permission": "read"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`calendar`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "Not a person in the organization, or a subscription.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Calendar not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/calendars/{id}/refresh": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Refresh a subscription",
+        "description": "Reads a subscribed calendar again now.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "refreshCalendar",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Calendar id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`summary` (ImportSummary) and `calendar`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Calendar not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The address couldn't be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/subscriptions": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Subscribe to a calendar",
+        "description": "Adds a read-only calendar from an `https://` or `webcal://` address, refreshed every hour. The server fetches it with the image proxy's anti-SSRF checks (no private, local or metadata addresses; redirects checked); at most 5 MB, 5,000 events and 30 subscriptions per person.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "subscribeCalendar",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              },
+              "example": {
+                "url": "webcal://example.com/holidays.ics"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`calendar`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "Invalid or forbidden address, unreadable or not a calendar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/import": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Import an .ics file",
+        "description": "Reads iCalendar text (up to 5 MB) into one of my calendars or one shared with me to edit (default: my default calendar). Events already imported, by `UID`, are updated. Guests and alarms aren't imported and nobody is invited.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "importCalendar",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ics": {
+                    "type": "string"
+                  },
+                  "calendar_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ics"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`summary` (ImportSummary) and `calendar_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "Not an iCalendar file, too large, or too many events.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/settings": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Calendar settings",
+        "description": "My `default_reminders` and my private iCal address (`feed_url`, or `null`).\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getCalendarSettings",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Change calendar settings",
+        "description": "Sets my `default_reminders` (for new events and invitations).\n\nWith an API key: minimum scope `write`.",
+        "operationId": "updateCalendarSettings",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "default_reminders": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Reminder"
+                    }
+                  }
+                },
+                "required": [
+                  "default_reminders"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "Invalid reminders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar/feed": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Create or reset the private address",
+        "description": "Makes a new private iCal address (`feed_url`); a previous one stops working.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "createCalendarFeed",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`feed_url`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Turn off the private address",
+        "description": "The private iCal address stops working.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "deleteCalendarFeed",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`feed_url`: `null`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/ical/{token}.ics": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Private iCal address",
+        "description": "A person's calendar as iCalendar (`METHOD:PUBLISH`): their own calendars and the invitations they haven't declined, from a year ago, with repeats and time zones. No session: the token in the address is the secret. Not indexed (`X-Robots-Tag: noindex`), cached for 5 minutes.",
+        "operationId": "calendarFeed",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The secret of the address.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The calendar.",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or turned-off address."
+          }
+        }
+      }
+    },
+    "/api/admin/calendar/resources": {
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Add a room or equipment",
+        "description": "Administrators. Fields: `name`, `resource_type` (`room` or `equipment`), `capacity`, `description`, and optionally `email` (by default made from the name, e.g. `meeting-room-1-room@<domain>`). It accepts invitations by itself when free and declines when busy.\n\nWith an API key: minimum scope `admin`.",
+        "operationId": "createResource",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "Meeting room 1",
+                "resource_type": "room",
+                "capacity": 8
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`resource` (Calendar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "description": "Invalid fields or the address is taken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/calendar/resources/{id}": {
+      "patch": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Change a room or equipment",
+        "description": "Administrators.\n\nWith an API key: minimum scope `admin`.",
+        "operationId": "updateResource",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Resource id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`resource`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Delete a room or equipment",
+        "description": "Administrators. Its answers and calendar go with it.\n\nWith an API key: minimum scope `admin`.",
+        "operationId": "deleteResource",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Resource id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ok`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not an administrator.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -34117,6 +35289,58 @@
           "is_owner": {
             "type": "boolean",
             "description": "Whether you're the organizer (only they can edit it)."
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "I can change it (mine, or in a calendar shared with me to edit)."
+          },
+          "busy_only": {
+            "type": "boolean",
+            "description": "From a calendar shared as free/busy only: the title is \"Busy\" and there are no details."
+          },
+          "calendar_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "rrule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The repeat rule of its series."
+          },
+          "exdates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnixTime"
+            },
+            "description": "Occurrences left out of the series."
+          },
+          "series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an occurrence of a repeating event: the series."
+          },
+          "recurrence_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "For an occurrence: its start in the series (pass it as `occurrence`)."
+          },
+          "reminders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reminder"
+            },
+            "description": "My reminders for it."
           }
         },
         "required": [
@@ -34218,6 +35442,38 @@
               "null"
             ],
             "description": "Creates a meeting room for the event (`false` when editing removes it)."
+          },
+          "calendar_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Calendar to put it in: one of mine or one shared with me to edit (default: my default calendar)."
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IANA zone the event is written in (default `UTC`). Repeats keep their local time in it."
+          },
+          "rrule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "iCalendar repeat rule (`FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10`). FREQ is DAILY, WEEKLY, MONTHLY or YEARLY, with INTERVAL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, COUNT or UNTIL. An empty text stops repeating."
+          },
+          "reminders": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Reminder"
+            },
+            "maxItems": 5,
+            "description": "My reminders (default when creating: my default reminders)."
           }
         },
         "required": [],
@@ -42580,6 +43836,172 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "Reminder": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40320,
+            "description": "Minutes before the start (0: when it starts)."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "notify",
+              "email"
+            ],
+            "default": "notify"
+          }
+        },
+        "required": [
+          "minutes"
+        ]
+      },
+      "Calendar": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "subscription",
+              "resource"
+            ]
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Every account has one; it can't be deleted."
+          },
+          "owner": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              }
+            },
+            "description": "For calendars shared with me: whose it is."
+          },
+          "permission": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "freebusy",
+              "read",
+              "edit",
+              null
+            ],
+            "description": "For calendars shared with me: what I can do."
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "permission": {
+                  "type": "string",
+                  "enum": [
+                    "freebusy",
+                    "read",
+                    "edit"
+                  ]
+                }
+              }
+            },
+            "description": "For my calendars: who I share them with."
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Subscriptions: the address read."
+          },
+          "fetched_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UnixTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fetch_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resource_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rooms and equipment: the address to invite."
+          },
+          "resource_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "room",
+              "equipment",
+              null
+            ]
+          },
+          "capacity": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportSummary": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
           }
         }
       }

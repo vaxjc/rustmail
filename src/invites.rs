@@ -33,45 +33,71 @@ fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// "Tue 16 Dec 2026, 10:00–10:30 UTC" (the guest's calendar shows it in their own time).
+/// "Tue 16 Dec 2026, 10:00–10:30 (Europe/Madrid)", in the event's own zone (the guest's calendar
+/// shows it in their own time).
 pub fn when(ev: &Event) -> String {
-    let f = |t: i64, fmt: &str| chrono::DateTime::from_timestamp(t, 0).map(|d| d.format(fmt).to_string()).unwrap_or_default();
+    let tz = ev.tz();
+    let f = |t: i64, fmt: &str| {
+        chrono::DateTime::from_timestamp(t, 0).map(|d| d.with_timezone(&tz).format(fmt).to_string()).unwrap_or_default()
+    };
     if ev.all_day {
         return f(ev.start_at, "%a %d %b %Y");
     }
-    format!("{}–{} UTC", f(ev.start_at, "%a %d %b %Y, %H:%M"), f(ev.end_at, "%H:%M"))
+    let zone = if tz == chrono_tz::UTC { "UTC".to_string() } else { format!("({})", tz.name()) };
+    format!("{}–{} {zone}", f(ev.start_at, "%a %d %b %Y, %H:%M"), f(ev.end_at, "%H:%M"))
 }
 
-/// The iCalendar of the event as the guests see it.
-pub fn ics_for(ev: &Event, org: &Organizer, method: Method, base_url: &str) -> String {
+pub fn ics_event<'a>(
+    ev: &'a Event,
+    uid: &'a str,
+    sequence: i32,
+    url: Option<&'a str>,
+    org: &'a Organizer,
+    attendees: &'a [(String, String)],
+) -> IcsEvent<'a> {
+    let is_override = ev.series_id.as_deref().is_some_and(|s| s != ev.id);
+    IcsEvent {
+        uid,
+        sequence,
+        title: &ev.title,
+        description: ev.description.as_deref(),
+        location: ev.location.as_deref(),
+        url,
+        start: ev.start_at,
+        end: ev.end_at,
+        all_day: ev.all_day,
+        tzid: &ev.timezone,
+        organizer_name: org.name,
+        organizer_email: org.email,
+        attendees,
+        rrule: if is_override { None } else { ev.rrule.as_deref() },
+        exdates: if is_override { &[] } else { &ev.exdates },
+        recurrence_id: if is_override { ev.recurrence_id } else { None },
+    }
+}
+
+/// The iCalendar of the event as the guests see it: a series carries its rule, the removed
+/// occurrences and each changed occurrence (same `UID`, with `RECURRENCE-ID`).
+pub fn ics_for(ev: &Event, overrides: &[Event], org: &Organizer, method: Method, base_url: &str) -> String {
     let domain = util::domain_of(org.email).unwrap_or_else(|| "rustmail".into());
-    let uid = format!("{}@{domain}", ev.id);
+    let uid = format!("{}@{domain}", ev.key());
     let url = ev.meet_code.as_ref().map(|c| format!("{base_url}/meet/{c}"));
     let attendees: Vec<(String, String)> = ev.attendees.iter().map(|a| (a.email.clone(), a.status.clone())).collect();
-    ics::calendar(
-        method,
-        &IcsEvent {
-            uid: &uid,
-            sequence: ev.sequence,
-            title: &ev.title,
-            description: ev.description.as_deref(),
-            location: ev.location.as_deref(),
-            url: url.as_deref(),
-            start: ev.start_at,
-            end: ev.end_at,
-            all_day: ev.all_day,
-            organizer_name: org.name,
-            organizer_email: org.email,
-            attendees: &attendees,
-            rrule: None,
-        },
-        util::now(),
-    )
+    let urls: Vec<Option<String>> = overrides.iter().map(|o| o.meet_code.as_ref().map(|c| format!("{base_url}/meet/{c}"))).collect();
+    let mut all = vec![ics_event(ev, &uid, ev.sequence, url.as_deref(), org, &attendees)];
+    if method != Method::Cancel {
+        for (o, u) in overrides.iter().zip(&urls) {
+            all.push(ics_event(o, &uid, ev.sequence, u.as_deref(), org, &attendees));
+        }
+    }
+    ics::calendar_of(Some(method), &all, None, util::now())
 }
 
 /// The email for one guest. `answer` is their personal answer link.
+#[allow(clippy::too_many_arguments)]
 pub fn build(
     ev: &Event,
+    overrides: &[Event],
     org: &Organizer,
     rcpt: &str,
     kind: Kind,
@@ -80,8 +106,11 @@ pub fn build(
     base_url: &str,
 ) -> anyhow::Result<Vec<u8>> {
     let method = if kind == Kind::Cancel { Method::Cancel } else { Method::Request };
-    let ics = ics_for(ev, org, method, base_url);
-    let when = when(ev);
+    let ics = ics_for(ev, overrides, org, method, base_url);
+    let mut when = when(ev);
+    if let Some(r) = ev.rrule.as_deref().map(crate::calendar::describe_rule).filter(|r| !r.is_empty()) {
+        when = format!("{when} · {r}");
+    }
     let (subject, lead) = match kind {
         Kind::Invite => (format!("Invitation: {} — {when}", ev.title), format!("{} invited you to an event.", org.name)),
         Kind::Update => (format!("Updated: {} — {when}", ev.title), format!("{} changed this event.", org.name)),
@@ -178,14 +207,22 @@ pub async fn send_one(
     base_url: &str,
 ) -> anyhow::Result<()> {
     let token: Option<String> = sqlx::query_scalar("SELECT token FROM event_attendees WHERE event_id = $1 AND email = $2")
-        .bind(&ev.id)
+        .bind(ev.key())
         .bind(rcpt)
         .fetch_optional(&ing.db)
         .await?
         .flatten();
     // Whoever booked doesn't need to answer: they chose the time.
     let answer = if ev.booking_id.is_some() { None } else { token.map(|t| format!("{base_url}/rsvp/{t}")) };
-    let raw = build(ev, org, rcpt, kind, answer.as_deref(), note, base_url)?;
+    // A series goes with its changed occurrences, as its organizer sees them.
+    let overrides = match (&ev.rrule, kind) {
+        (Some(_), Kind::Invite | Kind::Update) => match crate::calendars::user_by_id(&ing.db, &ev.owner_id).await? {
+            Some(owner) => crate::calendar::overrides(&ing.db, &owner, ev.key()).await?,
+            None => vec![],
+        },
+        _ => vec![],
+    };
+    let raw = build(ev, &overrides, org, rcpt, kind, answer.as_deref(), note, base_url)?;
     deliver(ing, queue, org.email, rcpt, raw).await
 }
 

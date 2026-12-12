@@ -37,10 +37,9 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 
 | Missing | Current situation |
 | --- | --- |
-| Recurring events, reminders, shared or resource calendars | Don't exist. |
-| Per-event time zones | Dates are stored in UTC and shown in the browser's time. |
-| CalDAV / ICS subscription | Doesn't exist. |
-| Team booking pages | A booking page belongs to one person: no round-robin or shared pages. |
+| CalDAV | Other apps read the calendar through the private iCal address and subscriptions are read-only; nothing can change events from outside the web app, the API, the CLI or MCP. |
+| Reminders for outside guests | Only people in the organization get RustMail reminders; outside guests rely on their own calendar. |
+| Push notifications | In-app reminders reach open tabs (and system notifications from an open tab); there are no push notifications to a closed browser or a phone. |
 
 ## Meet
 
@@ -92,7 +91,7 @@ Available (see [Security → Vault and PGP](security.md#vault-and-pgp)). Pending
 | Multiple servers | A single process; no high availability or secondary MX. |
 | Monitoring dashboard | `/healthz`, `/readyz` and Prometheus `/metrics` exist ([Administration](administration.md#health-checks-and-metrics)), but there's no built-in dashboard or alerting; metrics counters are per process. |
 | Suppression list per sender | The suppression list is shared by the whole installation; bounces and complaints that a sending provider reports only through its own API or webhooks (not by mail) aren't processed. |
-| Importing from another provider | Mail can be imported from mbox files ([Storage and import](mail.md#storage-and-import)); there's no IMAP import or calendar import. |
+| Importing from another provider | Mail can be imported from mbox files ([Storage and import](mail.md#storage-and-import)) and calendars from `.ics` files or subscriptions; there's no IMAP import. |
 
 ## Interface
 

@@ -83,6 +83,28 @@ follows [Semantic Versioning](https://semver.org/).
   the assistant or the command line, with filters, CSV export and configurable retention.
 - **Paused sign-ins** in **Admin → Sign-in**: the IPs and accounts with recent failed attempts, when
   they resume, and **Unblock**.
+- **Repeating events**: every day, week (on chosen weekdays), month (on a day number or an
+  "n-th weekday") or year, with an interval, an end date or a number of occurrences, worked out by
+  the server in the event's time zone so they keep their local time across daylight-saving
+  changes. Changing or deleting one occurrence asks for *this event*, *this and following* or
+  *all events*; invitations carry the rule, the days left out and the days changed. Find a time
+  and booking pages count every occurrence.
+- **Time zone per event** (IANA), sent in invitations with `TZID` and its `VTIMEZONE`.
+- **Reminders** per person, by notification in the app (and the system, if allowed) or by email,
+  with default reminders in the calendar settings. They're recorded before delivery, so each one
+  arrives once even across restarts.
+- **Several calendars**: create calendars, share them with people in the organization to see
+  free/busy, see details or make changes, and hide them from the view.
+- **Subscriptions** to calendars published elsewhere (`https://` or `webcal://`), read-only and
+  refreshed every hour, fetched with the image proxy's protections against reaching internal
+  addresses.
+- **Import `.ics` files** into a calendar, updating events already imported (by `UID`).
+- **Private iCal address** (`/ical/<token>.ics`) to see your calendar in other apps, which you
+  can reset or turn off.
+- **Rooms and equipment** that administrators add and people invite like a guest; they accept by
+  themselves when free and decline when taken.
+- **Team booking pages**: round robin (one free host, taking turns) or collective (every host
+  free, all attend).
 
 ### Changed
 
