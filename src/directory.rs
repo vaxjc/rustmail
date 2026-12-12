@@ -22,6 +22,32 @@ impl Directory {
         Self { db }
     }
 
+    /// Of the accepted mailboxes, those with room for a message of `incoming` bytes (see
+    /// `crate::quota`). If none has room, the SMTP reply to refuse it: `452` if any is only full
+    /// for now, `552` if the message can never fit.
+    pub async fn with_room(&self, mailboxes: Vec<String>, incoming: Option<u64>) -> anyhow::Result<(Vec<String>, Option<&'static str>)> {
+        let mut room = Vec::new();
+        let mut refusal: Option<crate::quota::Verdict> = None;
+        for m in mailboxes {
+            match crate::quota::check(&self.db, &m, incoming).await? {
+                crate::quota::Verdict::Ok => room.push(m),
+                v => {
+                    tracing::info!(mailbox = m, verdict = ?v, "mailbox over its storage quota: refused");
+                    // Temporary wins: some mailbox may have room again later.
+                    if refusal != Some(crate::quota::Verdict::Full) {
+                        refusal = Some(v);
+                    }
+                }
+            }
+        }
+        if room.is_empty()
+            && let Some(v) = refusal
+        {
+            return Ok((room, v.smtp_reply()));
+        }
+        Ok((room, None))
+    }
+
     /// Order: exact mailbox → alias → TLS-RPT report address → domain catch-all → reject.
     pub async fn check_recipient(&self, rcpt: &str) -> anyhow::Result<RcptCheck> {
         let addr = util::normalize_address(rcpt);

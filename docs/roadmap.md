@@ -13,18 +13,17 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 
 | Missing | Current situation |
 | --- | --- |
-| Address book | There's no editable address book: autocomplete suggests people in the organization and people you write to, but contacts can't be saved, edited or imported. |
+| Address book: groups and sync | Personal contacts exist ([Contacts](mail.md#contacts)), but there are no contact groups, no address book shared across the organization and no CardDAV sync. |
 | Spam filter | Only SPF, DKIM and DMARC with a visible warning, plus blocked senders. No DNSBL, greylisting or Bayesian filter; nothing else goes to Spam automatically. |
 | Inline images | The editor doesn't insert images into the body; images are sent as attachments. |
 | Forwarding with SRS | Auto-forwarding and filters with "Forward to" send the original message with its original sender, without rewriting it (SRS) or re-signing it. If the sender publishes DMARC `p=reject`, a strict destination may reject it. |
 | Sender of auto-replies and forwards | The envelope sender (`MAIL FROM`) of auto-replies and forwards is the user's address, not a bounce address: bounces of those messages land in their mailbox. |
 | Forwards in the conversation | A forward being written only appears in Drafts: it isn't linked to the conversation it comes from (replies are). |
 | Reading pane on narrow screens | Only works with the window at 1100 pixels wide or more; below that, the conversation takes the whole screen. |
-| Manual tabs and categories | A message can't be moved between Primary, Promotions and Notifications, and you can't add your own tabs. |
-| Rules with more conditions | Filters don't support regular expressions, conditions on arbitrary headers or manual ordering (they apply in creation order). |
-| Blocking remote images | `https` images in emails load automatically. |
+| Custom tabs | Conversations can be moved between Primary, Promotions and Notifications (also per sender), but you can't add your own tabs. |
+| Alternatives between filter conditions | A filter's advanced conditions must all hold: there's no OR between them (use several filters). |
 | IMAP, POP3, JMAP and SMTP submission for users | Only web, API, CLI and MCP. No desktop or mobile clients (authenticated sending on the dedicated sending server is only for other RustMail installations). The `changes` table already records changes with JMAP or IMAP in mind. |
-| Per-mailbox quotas | There's no storage limit per user. |
+| Quota notices by email | A mailbox near or over its storage limit only shows a notice in the web app; no email warning is sent, and Drive has its own separate limits. |
 
 ## Receiving and sending
 
@@ -102,7 +101,7 @@ Available (see [Security → Vault and PGP](security.md#vault-and-pgp)). Pending
 | Metrics and health | No `/metrics` or monitoring dashboard; the container uses `/api/setup` as its health check. |
 | S3 for mail | Original messages and attachments are always stored on local disk; only Drive can use S3-compatible storage (AWS S3, Cloudflare R2, MinIO). |
 | Multiple servers | A single process; no high availability or secondary MX. |
-| Importing from another provider | No mailbox import (mbox, IMAP) or calendar import. |
+| Importing from another provider | Mail can be imported from mbox files ([Storage and import](mail.md#storage-and-import)); there's no IMAP import or calendar import. |
 
 ## Interface
 

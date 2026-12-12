@@ -409,7 +409,11 @@ pub async fn after_inbound_job(ing: &Ingestor, blob_key: &str) {
 /// Does the filter look at content (subject, words)? In the Vault only filters on routing
 /// headers apply (sender, recipient, attachments, size).
 pub fn filter_uses_content(c: &crate::rules::Criteria) -> bool {
-    !c.subject.is_empty() || !c.has_words.is_empty() || !c.not_words.is_empty()
+    use crate::rules::CondField;
+    !c.subject.is_empty()
+        || !c.has_words.is_empty()
+        || !c.not_words.is_empty()
+        || c.conditions.iter().any(|x| !matches!(x.field, CondField::From | CondField::To))
 }
 
 // ---------- Password ----------

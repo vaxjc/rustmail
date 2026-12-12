@@ -22,6 +22,27 @@ follows [Semantic Versioning](https://semver.org/).
   turns, words per minute, questions and interruptions. Action items become Tasks, the summary
   can be emailed from Mail, and it downloads as Markdown or text.
 - New AI feature switch `meetings` and a monthly minutes limit per person.
+- **Contacts** in Mail (**Settings → Contacts**): a personal address book with names, several
+  addresses and phones, company, notes and favorites; **Save contact** from a conversation; import
+  vCard (2.1, 3.0, 4.0) and CSV, export vCard or CSV. Saved contacts come first in the recipient
+  autocomplete. API under `/api/contacts`.
+- **Move conversations between Inbox tabs** (Primary, Promotions, Notifications) from **More
+  actions**, optionally for every future message from the same senders; the list of senders with a
+  fixed tab is in **Settings → Inbox**.
+- **Advanced filter conditions**: any header by name, *is exactly*, regular expressions (linear
+  time, size-limited) and *exists / doesn't exist*; filters now apply in a **manual order** (arrows
+  in the list, `PUT /api/mail/filters/order`) and can stop the ones below.
+- **Mail storage quotas**: a default limit for everyone and per-user limits in **Admin → Users**;
+  a full mailbox answers `452 4.2.2` at `RCPT TO` (`552 5.2.2` if the message could never fit),
+  and users see their usage and a notice from 90 %.
+- **mbox import** (**Settings → Storage and import**): upload a mailbox file and it's imported in
+  the background with progress, skipping messages already present; sent mail goes to Sent.
+
+### Changed
+
+- Remote images in emails are now **blocked by default** until you press **Show images** or
+  **Always show from this sender** (users who already chose an option keep it).
+- Filters apply in their list order instead of creation order (existing filters keep their order).
 
 ## [0.1.0] — 2026-12-11
 

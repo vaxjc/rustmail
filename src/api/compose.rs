@@ -553,7 +553,7 @@ pub struct ContactParams {
     limit: Option<usize>,
 }
 
-fn like_pattern(q: &str) -> String {
+pub(super) fn like_pattern(q: &str) -> String {
     let mut p = String::from("%");
     for c in q.chars() {
         if matches!(c, '%' | '_' | '\\') {
@@ -565,8 +565,8 @@ fn like_pattern(q: &str) -> String {
     p
 }
 
-/// Recipient autocomplete: people in the organization, lists and who I correspond with
-/// (more weight to people I write to). Sorted by relevance.
+/// Recipient autocomplete: the address book first (favorites before the rest), then people in the
+/// organization, lists and who I correspond with (more weight to people I write to). Sorted by relevance.
 pub async fn contacts(State(st): State<AppState>, CurrentUser(u): CurrentUser, Query(p): Query<ContactParams>) -> ApiResult<Json<Value>> {
     let q = p.q.unwrap_or_default().trim().to_lowercase();
     let limit = p.limit.unwrap_or(8).clamp(1, 20);
@@ -586,6 +586,24 @@ pub async fn contacts(State(st): State<AppState>, CurrentUser(u): CurrentUser, Q
         e.1 += score;
     };
 
+    // Address book: every address of each matching contact, well above any other source.
+    let saved: Vec<(String, Vec<String>, bool)> = sqlx::query_as(
+        "SELECT name, emails, favorite FROM contacts WHERE user_id = $1
+           AND (name ILIKE $2 ESCAPE '\\' OR company ILIKE $2 ESCAPE '\\' OR EXISTS (SELECT 1 FROM unnest(emails) e WHERE e ILIKE $2 ESCAPE '\\'))
+         LIMIT 200",
+    )
+    .bind(&u.id)
+    .bind(&pat)
+    .fetch_all(&st.db)
+    .await?;
+    let mut in_book: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (name, emails, favorite) in saved {
+        for (i, e) in emails.into_iter().enumerate() {
+            in_book.insert(e.clone());
+            // The contact's main address before its others.
+            add(e, Some(name.clone()), 1000.0 + if favorite { 100.0 } else { 0.0 } - i as f64);
+        }
+    }
     let people: Vec<(String, String)> =
         sqlx::query_as("SELECT email, name FROM users WHERE disabled = FALSE AND (email LIKE $1 ESCAPE '\\' OR name ILIKE $1 ESCAPE '\\') ORDER BY name LIMIT 200")
             .bind(&pat)
@@ -632,10 +650,18 @@ pub async fn contacts(State(st): State<AppState>, CurrentUser(u): CurrentUser, Q
     let starts = |e: &str, n: &Option<String>| -> bool {
         !q.is_empty() && (e.starts_with(&q) || n.as_deref().is_some_and(|n| n.to_lowercase().split_whitespace().any(|w| w.starts_with(&q))))
     };
+    // Address book contacts always first; within each group, matches at the start first.
     list.sort_by(|a, b| {
-        starts(&b.0, &b.1).cmp(&starts(&a.0, &a.1)).then(b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal)).then(a.0.cmp(&b.0))
+        in_book
+            .contains(&b.0)
+            .cmp(&in_book.contains(&a.0))
+            .then(starts(&b.0, &b.1).cmp(&starts(&a.0, &a.1)))
+            .then(b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal))
+            .then(a.0.cmp(&b.0))
     });
-    let mut contacts = json!(list.into_iter().take(limit).map(|(e, n, _)| json!({"email": e, "name": n})).collect::<Vec<Value>>());
+    let mut contacts = json!(
+        list.into_iter().take(limit).map(|(e, n, _)| json!({"saved": in_book.contains(&e), "email": e, "name": n})).collect::<Vec<Value>>()
+    );
     // Profile photo of people in the organization (null for the rest).
     super::avatars::decorate(&crate::avatars::Lookup::load(&st.db).await?, &mut contacts, "email", false);
     Ok(Json(json!({"contacts": contacts})))

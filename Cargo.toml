@@ -40,6 +40,8 @@ lettre = { version = "0.11.26", default-features = false, features = ["tokio1", 
 mail-auth = { version = "0.7", features = ["generate"] }
 mail-parser = "0.11.9"
 psl = "2.1.276"
+# Filters with regular expressions (see src/rules.rs): compiled with size limits, linear time.
+regex = "1"
 rand = "0.10.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "multipart", "stream", "rustls-no-provider"] }
 rpassword = "7.5.5"

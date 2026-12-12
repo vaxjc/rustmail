@@ -40,6 +40,10 @@ export const DEFAULT_PREFS: MailPrefs = {
 export type LabelVisibility = "show" | "hide" | "unread";
 
 export type SizeOp = "larger" | "smaller";
+export type CondField = "header" | "from" | "to" | "subject" | "body";
+export type CondOp = "contains" | "not_contains" | "equals" | "matches" | "not_matches" | "exists" | "not_exists";
+/** Advanced condition: any header, exact values and regular expressions. */
+export type FilterCondition = { field: CondField; header?: string; op: CondOp; value?: string };
 export type FilterCriteria = {
   from?: string;
   to?: string;
@@ -49,6 +53,7 @@ export type FilterCriteria = {
   has_attachment?: boolean;
   size_op?: SizeOp | null;
   size_bytes?: number | null;
+  conditions?: FilterCondition[];
 };
 export type FilterActions = {
   archive?: boolean;
@@ -59,8 +64,10 @@ export type FilterActions = {
   delete?: boolean;
   never_spam?: boolean;
   important?: boolean;
+  /** Don't apply the filters after this one. */
+  stop?: boolean;
 };
-export type MailFilter = { id: string; criteria: FilterCriteria; actions: FilterActions; created_at: number };
+export type MailFilter = { id: string; criteria: FilterCriteria; actions: FilterActions; created_at: number; position: number };
 
 export type Blocked = { id: string; address: string; created_at: number };
 

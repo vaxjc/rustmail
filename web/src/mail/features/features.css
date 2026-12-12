@@ -1,0 +1,49 @@
+/* Mail features: address book, storage, mbox import, Inbox tabs and advanced filters. */
+.mft-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.mft-toolbar input[type="search"] {
+  flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text);
+}
+.mft-toolbar-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.mft-toolbar-buttons .btn { display: inline-flex; align-items: center; gap: 6px; }
+.mft-contact { gap: 10px; }
+.mft-contact-text { flex: 1 1 auto; min-width: 0; }
+
+.mft-meter { margin: 8px 0 12px; }
+.mft-meter-text { margin-bottom: 6px; }
+.mft-meter-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 4px 0; }
+.mft-meter-bar > span { display: block; height: 100%; background: var(--brand); border-radius: inherit; transition: width 0.3s; }
+.mft-meter.warning .mft-meter-bar > span { background: #d97706; }
+.mft-meter.full .mft-meter-bar > span { background: #dc2626; }
+.mft-level-warning { color: #b45309; }
+.mft-level-full { color: #dc2626; }
+.mft-banner.full { background: #fee2e2; color: #7f1d1d; }
+.mft-banner.full .btn.text { color: #7f1d1d; }
+
+.mft-import-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 8px 0; }
+.mft-import-form .field { margin-bottom: 0; min-width: 0; }
+.mft-import-form .btn { display: inline-flex; align-items: center; gap: 6px; }
+.mft-import { align-items: flex-start; }
+.mft-import-text { flex: 1 1 auto; min-width: 0; }
+
+.mft-conds { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 12px 0 0; min-width: 0; }
+.mft-conds legend { padding: 0 4px; font-weight: 600; }
+.mft-conds > p { margin: 0 0 8px; }
+.mft-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.mft-cond:last-of-type { border-bottom: 0; }
+.mft-cond input {
+  height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); min-width: 0;
+}
+.mft-cond-header { flex: 0 1 150px; }
+.mft-cond-value { flex: 1 1 160px; }
+.mft-conds .btn.text { display: inline-flex; align-items: center; gap: 4px; }
+
+.mft-admin-default { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.mft-admin-default .field { margin-bottom: 0; }
+.mft-gb { display: inline-flex; align-items: center; gap: 6px; }
+.mft-gb input { width: 120px; }
+
+@media (max-width: 640px) {
+  .mft-cond > select, .mft-cond-header, .mft-cond-value { flex: 1 1 100%; }
+  .mft-import-form > * { flex: 1 1 100%; }
+}

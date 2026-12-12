@@ -1,3 +1,4 @@
+import { QuotaBanner } from "./features/QuotaBanner";
 import { Fragment, useCallback, useEffect, useState, type JSX } from "react";
 import { Navigate, NavLink, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -361,6 +362,7 @@ function MailInner() {
         <Pencil size={22} />
       </button>
       <VacationBanner />
+      <QuotaBanner />
       <div className={`mail-pane${split && !composeView && !followupView ? ` mset-split mset-split-${split}` : ""}`}>
         {aiView === "seguimiento" ? (
           <FollowupList available={aiOn && !!aiStatus?.features.triage} reason={aiStatus?.reason} />

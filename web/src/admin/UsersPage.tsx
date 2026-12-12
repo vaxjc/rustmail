@@ -1,3 +1,4 @@
+import { AdminQuotasPanel } from "../mail/features/AdminQuotas";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Ban, Camera, CheckCircle2, ImageOff, KeyRound, Pencil, Search, Shield, ShieldOff, Smartphone, Trash2, UserPlus, Users } from "lucide-react";
@@ -223,6 +224,8 @@ export function UsersPage() {
       />
       {sec.error && <ErrorBox error={sec.error} onRetry={() => void sec.reload()} />}
       <SendLimitsCard />
+      {/* Mail storage quotas (see mail/features). */}
+      <AdminQuotasPanel />
 
       {modal?.kind === "photo" && (
         <AvatarEditor

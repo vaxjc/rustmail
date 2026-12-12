@@ -466,8 +466,8 @@ pub struct FilterBody {
     apply_existing: bool,
 }
 
-fn filter_json(id: &str, c: &Criteria, a: &Actions, created_at: i64) -> Value {
-    json!({"id": id, "criteria": c, "actions": a, "created_at": created_at})
+fn filter_json(id: &str, c: &Criteria, a: &Actions, created_at: i64, position: i32) -> Value {
+    json!({"id": id, "criteria": c, "actions": a, "created_at": created_at, "position": position})
 }
 
 async fn validate_filter(st: &AppState, u: &User, b: FilterBody) -> ApiResult<(Criteria, Actions, bool)> {
@@ -498,17 +498,51 @@ async fn validate_filter(st: &AppState, u: &User, b: FilterBody) -> ApiResult<(C
     Ok((c, a, b.apply_existing))
 }
 
+/// Filters in the order they apply.
 pub async fn list_filters(State(st): State<AppState>, CurrentUser(u): CurrentUser) -> ApiResult<Json<Value>> {
-    let rows: Vec<(String, String, String, i64)> =
-        sqlx::query_as("SELECT id, criteria, actions, created_at FROM mail_filters WHERE user_id = $1 ORDER BY created_at, id")
-            .bind(&u.id)
-            .fetch_all(&st.db)
-            .await?;
+    let rows: Vec<(String, String, String, i64, i32)> = sqlx::query_as(
+        "SELECT id, criteria, actions, created_at, position FROM mail_filters WHERE user_id = $1 ORDER BY position, created_at, id",
+    )
+    .bind(&u.id)
+    .fetch_all(&st.db)
+    .await?;
     let filters: Vec<Value> = rows
         .into_iter()
-        .filter_map(|(id, c, a, at)| Some(filter_json(&id, &serde_json::from_str(&c).ok()?, &serde_json::from_str(&a).ok()?, at)))
+        .filter_map(|(id, c, a, at, pos)| Some(filter_json(&id, &serde_json::from_str(&c).ok()?, &serde_json::from_str(&a).ok()?, at, pos)))
         .collect();
     Ok(Json(json!({"filters": filters})))
+}
+
+#[derive(Deserialize)]
+pub struct ReorderBody {
+    /// Every filter id, in the new order.
+    ids: Vec<String>,
+}
+
+/// Sets the order filters apply in. `ids` must list each of the user's filters exactly once.
+pub async fn reorder_filters(
+    State(st): State<AppState>,
+    CurrentUser(u): CurrentUser,
+    Json(b): Json<ReorderBody>,
+) -> ApiResult<Json<Value>> {
+    let mut mine: Vec<String> = sqlx::query_scalar("SELECT id FROM mail_filters WHERE user_id = $1").bind(&u.id).fetch_all(&st.db).await?;
+    let mut given = b.ids.clone();
+    mine.sort();
+    given.sort();
+    if mine != given {
+        return Err(bad("Send every filter exactly once, in the new order"));
+    }
+    let mut tx = st.db.begin().await?;
+    for (i, id) in b.ids.iter().enumerate() {
+        sqlx::query("UPDATE mail_filters SET position = $1 WHERE id = $2 AND user_id = $3")
+            .bind(i as i32 + 1)
+            .bind(id)
+            .bind(&u.id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    list_filters(State(st), CurrentUser(u)).await
 }
 
 pub async fn create_filter(State(st): State<AppState>, CurrentUser(u): CurrentUser, Json(b): Json<FilterBody>) -> ApiResult<Json<Value>> {
@@ -519,20 +553,25 @@ pub async fn create_filter(State(st): State<AppState>, CurrentUser(u): CurrentUs
     let (c, a, apply) = validate_filter(&st, &u, b).await?;
     let id = util::new_id("flt");
     let now = util::now();
-    sqlx::query("INSERT INTO mail_filters (id, user_id, criteria, actions, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)")
-        .bind(&id)
-        .bind(&u.id)
-        .bind(serde_json::to_string(&c).map_err(anyhow::Error::from)?)
-        .bind(serde_json::to_string(&a).map_err(anyhow::Error::from)?)
-        .bind(now)
-        .bind(now)
-        .execute(&st.db)
-        .await?;
-    let applied = if apply { rules::apply_existing(&st.db, &u, &c, &a).await? } else { 0 };
+    // A new filter goes last.
+    let position: i32 = sqlx::query_scalar(
+        "INSERT INTO mail_filters (id, user_id, criteria, actions, created_at, updated_at, position)
+         VALUES ($1, $2, $3, $4, $5, $6, (SELECT COALESCE(MAX(position), 0) + 1 FROM mail_filters WHERE user_id = $2))
+         RETURNING position",
+    )
+    .bind(&id)
+    .bind(&u.id)
+    .bind(serde_json::to_string(&c).map_err(anyhow::Error::from)?)
+    .bind(serde_json::to_string(&a).map_err(anyhow::Error::from)?)
+    .bind(now)
+    .bind(now)
+    .fetch_one(&st.db)
+    .await?;
+    let applied = if apply { rules::apply_existing(&st.db, st.ing.blobs.as_ref(), &u, &c, &a).await? } else { 0 };
     if applied > 0 {
         st.events.mail(&u.mailbox_id);
     }
-    Ok(Json(json!({"filter": filter_json(&id, &c, &a, now), "applied": applied})))
+    Ok(Json(json!({"filter": filter_json(&id, &c, &a, now, position), "applied": applied})))
 }
 
 pub async fn update_filter(
@@ -541,7 +580,7 @@ pub async fn update_filter(
     Path(id): Path<String>,
     Json(b): Json<FilterBody>,
 ) -> ApiResult<Json<Value>> {
-    let created: i64 = sqlx::query_scalar("SELECT created_at FROM mail_filters WHERE id = $1 AND user_id = $2")
+    let (created, position): (i64, i32) = sqlx::query_as("SELECT created_at, position FROM mail_filters WHERE id = $1 AND user_id = $2")
         .bind(&id)
         .bind(&u.id)
         .fetch_optional(&st.db)
@@ -556,11 +595,11 @@ pub async fn update_filter(
         .bind(&u.id)
         .execute(&st.db)
         .await?;
-    let applied = if apply { rules::apply_existing(&st.db, &u, &c, &a).await? } else { 0 };
+    let applied = if apply { rules::apply_existing(&st.db, st.ing.blobs.as_ref(), &u, &c, &a).await? } else { 0 };
     if applied > 0 {
         st.events.mail(&u.mailbox_id);
     }
-    Ok(Json(json!({"filter": filter_json(&id, &c, &a, created), "applied": applied})))
+    Ok(Json(json!({"filter": filter_json(&id, &c, &a, created, position), "applied": applied})))
 }
 
 pub async fn delete_filter(State(st): State<AppState>, CurrentUser(u): CurrentUser, Path(id): Path<String>) -> ApiResult<Json<Value>> {
@@ -580,9 +619,105 @@ pub struct PreviewBody {
 /// How many existing conversations match the criteria (and the first 20).
 pub async fn preview_filter(State(st): State<AppState>, CurrentUser(u): CurrentUser, Json(b): Json<PreviewBody>) -> ApiResult<Json<Value>> {
     let c = b.criteria.normalized().map_err(bad)?;
-    let found = rules::matching_threads(&st.db, &u.mailbox_id, &c, false).await?;
+    let found = rules::matching_threads(&st.db, st.ing.blobs.as_ref(), &u.mailbox_id, &c, false).await?;
     let threads: Vec<Value> = found.iter().take(20).map(|(id, s)| json!({"id": id, "subject": s})).collect();
     Ok(Json(json!({"count": found.len(), "threads": threads})))
+}
+
+// ---------- Manual categories ----------
+
+#[derive(Deserialize)]
+pub struct CategoryBody {
+    thread_ids: Vec<String>,
+    /// primary | promotions | notifications
+    category: String,
+    /// Also for future mail from these conversations' senders.
+    #[serde(default)]
+    remember: bool,
+}
+
+/// Moves conversations to another Inbox tab. With `remember`, future mail from their senders
+/// (not mine) arrives in that tab too.
+pub async fn set_category(State(st): State<AppState>, CurrentUser(u): CurrentUser, Json(b): Json<CategoryBody>) -> ApiResult<Json<Value>> {
+    let cat = crate::category::Category::parse(&b.category).ok_or_else(|| bad("Unknown category"))?;
+    let ids = my_threads(&st, &u, &b.thread_ids).await?;
+    let mb = &u.mailbox_id;
+    let now = util::now();
+    let mut tx = st.db.begin().await?;
+    let mut senders: Vec<String> = Vec::new();
+    for id in &ids {
+        sqlx::query("UPDATE messages SET category = $1 WHERE thread_id = $2 AND mailbox_id = $3 AND folder <> 'sent'")
+            .bind(cat.as_str())
+            .bind(id)
+            .bind(mb)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("INSERT INTO changes (mailbox_id, entity, entity_id, op, at) VALUES ($1, 'thread', $2, 'updated', $3)")
+            .bind(mb)
+            .bind(id)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
+        if b.remember {
+            let from: Vec<String> = sqlx::query_scalar(
+                "SELECT DISTINCT from_addr FROM messages WHERE thread_id = $1 AND mailbox_id = $2 AND folder <> 'sent' AND from_addr <> ''",
+            )
+            .bind(id)
+            .bind(mb)
+            .fetch_all(&mut *tx)
+            .await?;
+            for a in from {
+                let a = util::normalize_address(&a);
+                if a != u.email.to_lowercase() && !senders.contains(&a) {
+                    senders.push(a);
+                }
+            }
+        }
+    }
+    for a in &senders {
+        sqlx::query(
+            "INSERT INTO sender_categories (user_id, address, category, created_at) VALUES ($1, $2, $3, $4)
+             ON CONFLICT(user_id, address) DO UPDATE SET category = excluded.category, created_at = excluded.created_at",
+        )
+        .bind(&u.id)
+        .bind(a)
+        .bind(cat.as_str())
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    st.events.mail(mb);
+    Ok(Json(json!({"ok": true, "updated": ids.len(), "senders": senders})))
+}
+
+/// Senders with a chosen tab.
+pub async fn list_sender_categories(State(st): State<AppState>, CurrentUser(u): CurrentUser) -> ApiResult<Json<Value>> {
+    let rows: Vec<(String, String, i64)> =
+        sqlx::query_as("SELECT address, category, created_at FROM sender_categories WHERE user_id = $1 ORDER BY address")
+            .bind(&u.id)
+            .fetch_all(&st.db)
+            .await?;
+    let senders: Vec<Value> = rows.into_iter().map(|(a, c, at)| json!({"address": a, "category": c, "created_at": at})).collect();
+    Ok(Json(json!({"senders": senders})))
+}
+
+/// Mail from this sender is classified automatically again (what's already in a tab stays there).
+pub async fn delete_sender_category(
+    State(st): State<AppState>,
+    CurrentUser(u): CurrentUser,
+    Path(address): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let n = sqlx::query("DELETE FROM sender_categories WHERE user_id = $1 AND address = $2")
+        .bind(&u.id)
+        .bind(util::normalize_address(&address))
+        .execute(&st.db)
+        .await?
+        .rows_affected();
+    if n == 0 {
+        return Err(not_found("That sender doesn't have a tab of its own"));
+    }
+    Ok(ok())
 }
 
 // ---------- Blocked senders ----------

@@ -46,10 +46,16 @@ pub async fn receive(State(st): State<AppState>, headers: HeaderMap, body: Bytes
     let directory = Directory::new(st.db.clone());
     let mut recipients: Vec<InboundRecipient> = Vec::new();
     let mut rejected = Vec::new();
+    let mut full = Vec::new();
     for to in header_str(&headers, "x-envelope-to").split(',').map(str::trim).filter(|s| !s.is_empty()).take(MAX_RECIPIENTS) {
         match directory.check_recipient(to).await? {
             RcptCheck::Accept(mailboxes) => {
-                for mailbox_id in mailboxes {
+                // Storage quotas (see crate::quota): a full mailbox doesn't receive.
+                let (room, refusal) = directory.with_room(mailboxes, Some(body.len() as u64)).await?;
+                if refusal.is_some() {
+                    full.push(to.to_string());
+                }
+                for mailbox_id in room {
                     if !recipients.iter().any(|r| r.mailbox_id == mailbox_id) {
                         recipients.push(InboundRecipient { address: util::normalize_address(to), mailbox_id });
                     }
@@ -59,8 +65,12 @@ pub async fn receive(State(st): State<AppState>, headers: HeaderMap, body: Bytes
         }
     }
     if recipients.is_empty() {
+        if !full.is_empty() {
+            return Err(ApiError(StatusCode::INSUFFICIENT_STORAGE, format!("Mailbox full: {}", full.join(", "))));
+        }
         return Err(ApiError(StatusCode::NOT_FOUND, format!("Mailbox doesn't exist: {}", rejected.join(", "))));
     }
+    rejected.extend(full);
 
     let envelope_from = util::normalize_address(header_str(&headers, "x-envelope-from"));
     let remote_ip = header_str(&headers, "x-remote-ip").parse::<IpAddr>().map(|ip| ip.to_string()).unwrap_or_else(|_| "0.0.0.0".into());

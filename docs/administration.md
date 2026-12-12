@@ -78,6 +78,17 @@ If you want to keep their mail, disable the account instead of deleting it, or r
 
 > Original messages stay in the `blobs/` directory on disk even after the account is deleted: RustMail doesn't free that space yet. See the [Roadmap](roadmap.md).
 
+### Mail storage quotas
+
+At the bottom of **Users**, **Mail storage** shows how much mail each mailbox uses (every folder, Trash and Spam included; Drive counts separately) and its limit:
+
+- **Default limit for everyone**, in GB: applies to every user without their own. Empty means no limit (the default after installing).
+- **Own limit** per user (pencil button): a different value, or no limit for that person; **Use the default limit** goes back to the general one.
+
+A full mailbox refuses new mail at `RCPT TO` with `452 4.2.2` (temporary: the sending server keeps retrying for days while the user frees space); a message whose declared size (`SIZE`) is larger than the whole limit gets `552 5.2.2` (permanent). In a list or alias with several members, only the full mailboxes are skipped. Inbound mail through Cloudflare gets `507` when every recipient is full. Since the check happens before the message is received, a mailbox can go over its limit by a few messages. Users see a notice from 90 % and their usage in **Settings → Storage and import**; an mbox import stops when the mailbox fills up.
+
+The API: `GET /api/admin/mail/quotas`, `PUT /api/admin/mail/quotas` (`{"default_quota_bytes": n | null}`) and `PUT /api/admin/mail/quotas/{user_id}` (`{"quota_bytes": n | null}` or `{"default": true}`).
+
 ## Each user's account
 
 Every user manages their own account in **Account settings** (`/settings`, in their user menu):

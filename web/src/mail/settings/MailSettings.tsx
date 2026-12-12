@@ -19,6 +19,9 @@ import { PrivacySettings } from "./PrivacySettings";
 import { HiddenAliasesSettings } from "../protected/HiddenAliasesSettings";
 import { LOCALE_NAMES, useLocale } from "../../lib/i18n";
 import { useT } from "./settings.i18n";
+import { ContactsSettings } from "../features/ContactsSettings";
+import { StorageSettings } from "../features/StorageSettings";
+import { SenderCategoriesSection } from "../features/CategoryDialog";
 
 export const SETTINGS_TABS = [
   { id: "general", nameKey: "tab.general" },
@@ -31,6 +34,8 @@ export const SETTINGS_TABS = [
   { id: "ia", nameKey: "tab.ai" },
   { id: "privacidad", nameKey: "tab.privacy" },
   { id: "alias", nameKey: "tab.aliases" },
+  { id: "contactos", nameKey: "tab.contacts" },
+  { id: "almacenamiento", nameKey: "tab.storage" },
 ] as const;
 type TabId = (typeof SETTINGS_TABS)[number]["id"];
 
@@ -121,6 +126,8 @@ function SettingsInner() {
           {tab === "ia" && <AiSettings />}
           {tab === "privacidad" && <PrivacySettings />}
           {tab === "alias" && <HiddenAliasesSettings />}
+          {tab === "contactos" && <ContactsSettings />}
+          {tab === "almacenamiento" && <StorageSettings />}
         </div>
       </div>
     </AppShell>
@@ -303,6 +310,7 @@ function InboxSettings() {
         />
       </SettingRow>
       <SavedStatus text={status} />
+      <SenderCategoriesSection />
     </div>
   );
 }
