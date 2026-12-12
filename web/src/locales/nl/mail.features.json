@@ -57,7 +57,7 @@
   "import.started": "Upload voltooid: de import gaat door op de achtergrond",
   "import.failedStart": "De import kon niet worden gestart",
   "import.listAria": "Imports",
-  "import.counts": "{imported} geïmporteerd, {duplicates} dubbel, {failed} mislukt",
+  "import.counts": "Geïmporteerd: {imported} · dubbel: {duplicates} · mislukt: {failed}",
   "import.status.queued": "Wacht om te starten",
   "import.status.running": "Importeren… {percent} %",
   "import.status.done": "Voltooid",

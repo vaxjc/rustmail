@@ -58,7 +58,7 @@
   "import.started": "Caricamento completato: l'importazione continua in background",
   "import.failedStart": "Impossibile avviare l'importazione",
   "import.listAria": "Importazioni",
-  "import.counts": "{imported} importati, {duplicates} duplicati, {failed} non riusciti",
+  "import.counts": "Importati: {imported} · duplicati: {duplicates} · non riusciti: {failed}",
   "import.status.queued": "In attesa di iniziare",
   "import.status.running": "Importazione… {percent} %",
   "import.status.done": "Completata",

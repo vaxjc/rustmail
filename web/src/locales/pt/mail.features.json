@@ -58,7 +58,7 @@
   "import.started": "Envio concluído: a importação continua em segundo plano",
   "import.failedStart": "Não foi possível iniciar a importação",
   "import.listAria": "Importações",
-  "import.counts": "{imported} importados, {duplicates} duplicados, {failed} com falha",
+  "import.counts": "Importados: {imported} · duplicados: {duplicates} · com falha: {failed}",
   "import.status.queued": "Aguardando para começar",
   "import.status.running": "Importando… {percent} %",
   "import.status.done": "Concluída",

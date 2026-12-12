@@ -58,7 +58,7 @@
   "import.started": "Envoi terminé : l’importation se poursuit en arrière-plan",
   "import.failedStart": "Impossible de démarrer l’importation",
   "import.listAria": "Importations",
-  "import.counts": "{imported} importés, {duplicates} doublons, {failed} échecs",
+  "import.counts": "Importés : {imported} · doublons : {duplicates} · échecs : {failed}",
   "import.status.queued": "En attente de démarrage",
   "import.status.running": "Importation… {percent} %",
   "import.status.done": "Terminée",

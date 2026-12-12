@@ -57,7 +57,7 @@
   "import.started": "Upload abgeschlossen: Der Import läuft im Hintergrund weiter",
   "import.failedStart": "Der Import konnte nicht gestartet werden",
   "import.listAria": "Importe",
-  "import.counts": "{imported} importiert, {duplicates} Duplikate, {failed} fehlgeschlagen",
+  "import.counts": "Importiert: {imported} · Duplikate: {duplicates} · fehlgeschlagen: {failed}",
   "import.status.queued": "Wartet auf den Start",
   "import.status.running": "Wird importiert… {percent} %",
   "import.status.done": "Abgeschlossen",

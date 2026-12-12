@@ -59,7 +59,7 @@
   "import.started": "Przesyłanie zakończone: import trwa w tle",
   "import.failedStart": "Nie udało się rozpocząć importu",
   "import.listAria": "Importy",
-  "import.counts": "Zaimportowano: {imported}, duplikaty: {duplicates}, błędy: {failed}",
+  "import.counts": "Zaimportowano: {imported} · duplikaty: {duplicates} · błędy: {failed}",
   "import.status.queued": "Oczekuje na start",
   "import.status.running": "Importowanie… {percent} %",
   "import.status.done": "Zakończony",
