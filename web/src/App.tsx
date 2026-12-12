@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { refreshPush } from "./mail/settings/push";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api, type SetupStatus } from "./api";
 import { AuthProvider, useAuth } from "./lib/auth";
@@ -73,6 +74,11 @@ function Routed() {
       .then(setSetup)
       .catch(() => setSetup({ needed: false, hostname: "" }));
   }, []);
+  // Keeps this device's push subscription (language, renewed keys) up to date.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void refreshPush();
+  }, [userId]);
   const markInstalled = useCallback(() => setSetup((s) => (s ? { ...s, needed: false } : s)), []);
 
   if (!setup)

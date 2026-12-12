@@ -24,12 +24,15 @@ import { SummariesCheck } from "../ai/organize/AiQuickSettings";
 import { ModelPicker, ModelsBar, NO_KEY_HINT, modelsReady, useModelDefaults, useProviderModels } from "../../lib/ModelPicker";
 import { formatNumber } from "../../lib/i18n";
 import { useT } from "./settings.i18n";
+import { useT as useTzT } from "./push.i18n";
+import { TimeZoneSetting } from "./TimeZoneSetting";
 
 const fmt = { format: (n: number) => formatNumber(n) };
 
 export function AiSettings() {
   const toast = useToast();
   const t = useT();
+  const tzT = useTzT();
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [user, setUser] = useState<UserAiSettings | null>(null);
   const [org, setOrg] = useState<OrganizeSettings | null>(null);
@@ -189,6 +192,8 @@ export function AiSettings() {
         </fieldset>
         <LastDigest />
       </SettingRow>
+
+      <TimeZoneSetting value={user.timezone} disabled={user.disabled} onSave={(tz) => saveUser({ timezone: tz }, tzT("tz.saved"))} />
 
       {org && (
         <SettingRow title={t("ai.followups")} hint={t("ai.followupsHint")} id="aio-s-follow">

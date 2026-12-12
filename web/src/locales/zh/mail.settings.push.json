@@ -1,0 +1,20 @@
+{
+  "push.title": "推送通知",
+  "push.hint": "即使 RustMail 已关闭，也会在此设备上提醒你重要邮件以及等待加入你会议的人。",
+  "push.on": "已在此设备上开启",
+  "push.off": "关闭",
+  "push.unsupported": "此浏览器无法接收推送通知。",
+  "push.denied": "浏览器已阻止此网站的通知。请在网站设置中允许后重试。",
+  "push.failed": "无法开启推送通知。",
+  "push.test": "发送测试",
+  "push.testSent": "测试已发送。",
+  "push.testNone": "没有已订阅的设备。",
+  "push.devices": "已订阅的设备",
+  "push.thisDevice": "此设备",
+  "push.remove": "移除 {name}",
+  "push.removed": "设备已移除。",
+  "tz.title": "时区",
+  "tz.hint": "用于每日摘要、建议操作中的日期以及录制文件的名称。",
+  "tz.browser": "此浏览器的时区（{zone}）",
+  "tz.saved": "时区已保存。"
+}

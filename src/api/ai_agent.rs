@@ -33,9 +33,9 @@ use chrono::{DateTime, Datelike, FixedOffset, Local};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     convert::Infallible,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex},
 };
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
@@ -291,25 +291,57 @@ async fn pending_count(st: &AppState, conv_id: &str) -> anyhow::Result<i64> {
 
 // ---------- A single response in progress per conversation ----------
 
-fn busy() -> &'static Mutex<HashSet<String>> {
-    static B: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    B.get_or_init(Mutex::default)
+// A Postgres session advisory lock per conversation, held on its own pooled connection while the
+// response runs: it also works with several RustMail processes on the same database, and Postgres
+// releases it by itself if the process dies.
+
+/// First key of the assistant's locks (`pg_try_advisory_lock(int, int)`), so they don't mix with others.
+const LOCK_NS: i32 = 0x524D_4153; // "RMAS"
+
+/// Second key: 31 bits of the conversation id's SHA-256.
+pub(crate) fn lock_key(conv_id: &str) -> i32 {
+    use sha2::{Digest, Sha256};
+    let h = Sha256::digest(conv_id.as_bytes());
+    i32::from_be_bytes([h[0], h[1], h[2], h[3]]) & 0x7fff_ffff
 }
 
-struct BusyGuard(String);
+struct BusyGuard(Option<sqlx::pool::PoolConnection<sqlx::Postgres>>, i32);
 
 impl Drop for BusyGuard {
     fn drop(&mut self) {
-        busy().lock().expect("mutex not poisoned").remove(&self.0);
+        let Some(mut conn) = self.0.take() else { return };
+        let key = self.1;
+        match tokio::runtime::Handle::try_current() {
+            Ok(h) => {
+                h.spawn(async move {
+                    let unlocked = sqlx::query("SELECT pg_advisory_unlock($1, $2)").bind(LOCK_NS).bind(key).execute(&mut *conn).await;
+                    if unlocked.is_err() {
+                        // Closing the connection releases the lock anyway.
+                        conn.close_on_drop();
+                    }
+                });
+            }
+            Err(_) => conn.close_on_drop(),
+        }
     }
 }
 
-fn try_lock(conv_id: &str) -> ApiResult<BusyGuard> {
-    if busy().lock().expect("mutex not poisoned").insert(conv_id.to_string()) {
-        Ok(BusyGuard(conv_id.to_string()))
-    } else {
-        Err(conflict("The assistant is already replying in this conversation"))
-    }
+async fn try_lock(st: &AppState, conv_id: &str) -> ApiResult<BusyGuard> {
+    let key = lock_key(conv_id);
+    let mut conn = st.db.acquire().await?;
+    let got: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1, $2)").bind(LOCK_NS).bind(key).fetch_one(&mut *conn).await?;
+    if got { Ok(BusyGuard(Some(conn), key)) } else { Err(conflict("The assistant is already replying in this conversation")) }
+}
+
+/// Whether a response is running in the conversation (in this or another process).
+async fn is_busy(st: &AppState, conv_id: &str) -> ApiResult<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted AND classid = $1::int::oid AND objid = $2::int::oid AND objsubid = 2)",
+    )
+    .bind(LOCK_NS)
+    .bind(lock_key(conv_id))
+    .fetch_one(&st.db)
+    .await?)
 }
 
 // ---------- Flujo SSE ----------
@@ -1245,7 +1277,7 @@ pub async fn rename(
 
 /// `DELETE /ai/assistant/conversations/{id}` (with its messages and actions).
 pub async fn remove(State(st): State<AppState>, WebUser(u): WebUser, Path(id): Path<String>) -> ApiResult<Json<Value>> {
-    if busy().lock().expect("mutex not poisoned").contains(&id) {
+    if is_busy(&st, &id).await? {
         return Err(conflict("Wait for the current response to finish"));
     }
     let n = sqlx::query("DELETE FROM ai_conversations WHERE id = $1 AND user_id = $2")
@@ -1295,7 +1327,7 @@ pub async fn post_message(
     let conv = load_conv(&st, &u.id, &id).await?;
     // Feature turned off → 409; quota used up → 429 (before opening the stream).
     aiapi::prepare(&st, &u.id, Feature::Assistant).await?;
-    let guard = try_lock(&conv.id)?;
+    let guard = try_lock(&st, &conv.id).await?;
     if let Some(ctx) = b.context {
         let c = clean_context(Some(ctx))?;
         sqlx::query("UPDATE ai_conversations SET context = $1 WHERE id = $2").bind(c).bind(&conv.id).execute(&st.db).await?;
@@ -1358,7 +1390,7 @@ pub async fn decide(
     if decision == "edit" && !EDITABLE.contains(&tool.as_str()) {
         return Err(bad("This action can't be opened in Compose"));
     }
-    let guard = try_lock(&conv_id)?;
+    let guard = try_lock(&st, &conv_id).await?;
     // Atomic step pending → in progress: an action runs at most once (double click, two tabs…).
     let claimed = sqlx::query(
         "UPDATE ai_pending_actions SET status = 'running', decided_at = $1 WHERE id = $2 AND user_id = $3 AND status = 'pending'",

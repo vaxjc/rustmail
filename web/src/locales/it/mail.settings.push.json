@@ -1,0 +1,20 @@
+{
+  "push.title": "Notifiche push",
+  "push.hint": "Ricevi avvisi su questo dispositivo per le email importanti e per chi attende di entrare nelle tue riunioni, anche con RustMail chiuso.",
+  "push.on": "Attive su questo dispositivo",
+  "push.off": "Disattivate",
+  "push.unsupported": "Questo browser non può ricevere notifiche push.",
+  "push.denied": "Il browser blocca le notifiche per questo sito. Consentile nelle impostazioni del sito e riprova.",
+  "push.failed": "Impossibile attivare le notifiche push.",
+  "push.test": "Invia una prova",
+  "push.testSent": "Prova inviata.",
+  "push.testNone": "Nessun dispositivo è iscritto.",
+  "push.devices": "Dispositivi iscritti",
+  "push.thisDevice": "questo dispositivo",
+  "push.remove": "Rimuovi {name}",
+  "push.removed": "Dispositivo rimosso.",
+  "tz.title": "Fuso orario",
+  "tz.hint": "Usato per il riepilogo giornaliero, le date delle azioni suggerite e il nome delle registrazioni.",
+  "tz.browser": "Quello di questo browser ({zone})",
+  "tz.saved": "Fuso orario salvato."
+}

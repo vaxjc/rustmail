@@ -16,6 +16,8 @@ pub async fn socket(State(st): State<AppState>, CurrentUser(u): CurrentUser, ws:
     Ok(ws.on_upgrade(move |socket| async move {
         let (mut sink, mut stream) = socket.split();
         let mut rx = st.events.subscribe();
+        // While this tab is open, Web Push alerts are left to the page (see crate::push).
+        let _presence = crate::push::present(&u.id);
         loop {
             tokio::select! {
                 incoming = stream.next() => match incoming {

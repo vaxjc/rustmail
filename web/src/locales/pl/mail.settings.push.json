@@ -1,0 +1,20 @@
+{
+  "push.title": "Powiadomienia push",
+  "push.hint": "Otrzymuj na tym urządzeniu powiadomienia o ważnej poczcie i osobach czekających na dołączenie do Twoich spotkań, nawet gdy RustMail jest zamknięty.",
+  "push.on": "Włączone na tym urządzeniu",
+  "push.off": "Wyłączone",
+  "push.unsupported": "Ta przeglądarka nie może odbierać powiadomień push.",
+  "push.denied": "Przeglądarka blokuje powiadomienia z tej witryny. Zezwól na nie w ustawieniach witryny i spróbuj ponownie.",
+  "push.failed": "Nie udało się włączyć powiadomień push.",
+  "push.test": "Wyślij test",
+  "push.testSent": "Test wysłany.",
+  "push.testNone": "Żadne urządzenie nie jest zapisane.",
+  "push.devices": "Zapisane urządzenia",
+  "push.thisDevice": "to urządzenie",
+  "push.remove": "Usuń {name}",
+  "push.removed": "Urządzenie usunięte.",
+  "tz.title": "Strefa czasowa",
+  "tz.hint": "Używana w codziennym podsumowaniu, datach sugerowanych działań i nazwach nagrań.",
+  "tz.browser": "Strefa tej przeglądarki ({zone})",
+  "tz.saved": "Strefa czasowa zapisana."
+}

@@ -93,6 +93,10 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     if let Err(e) = rustmail::meet_ai::close_orphans(&pool, &queue).await {
         tracing::warn!(error = %e, "could not close the transcriptions left open");
     }
+    // Calls in progress when the server stopped can be resumed for a few minutes (see meet::after_restart).
+    if let Err(e) = rustmail::meet::after_restart(&pool).await {
+        tracing::warn!(error = %e, "could not prepare the calls to resume");
+    }
 
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut tasks = tokio::task::JoinSet::new();
@@ -123,6 +127,8 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     tasks.spawn(rustmail::protected::run_sweeper(ingestor.clone(), stop_rx.clone()));
     // Privacy: deletes IPs older than the "IP retention" period (every hour).
     tasks.spawn(rustmail::privacy::retention::run_cleaner(pool.clone(), stop_rx.clone()));
+    // Meet: chat retention, expired seats and recordings nobody finished.
+    tasks.spawn(rustmail::meet_record::run_maintenance(ingestor.clone(), stop_rx.clone()));
     let listener = TcpListener::bind(cfg.smtp_addr).await?;
     // Encryption of incoming mail: MX certificate (PEM or ACME), STARTTLS and optional implicit TLS.
     let cf_api = rustmail::envvar::var("RUSTMAIL_CLOUDFLARE_API").unwrap_or_else(|_| rustmail::cloudflare::DEFAULT_API.into());
@@ -148,6 +154,7 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
         },
     );
     state.mail_tls = tls_hub.clone();
+    let meet_hub = state.meet.clone();
     let http = tokio::net::TcpListener::bind(cfg.http_addr).await?;
     info!(addr = %cfg.http_addr, "HTTP listening");
     let mut http_stop = stop_rx.clone();
@@ -179,6 +186,8 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     });
 
     shutdown_signal().await;
+    // Calls aren't ended while the server stops: their participants reconnect when it's back.
+    meet_hub.set_closing();
     info!("shutting down: finishing in-progress jobs…");
     let _ = stop_tx.send(true);
     while tasks.join_next().await.is_some() {}

@@ -36,6 +36,12 @@ const MAX_MESSAGE_CHARS: usize = 12_000;
 /// Cap on the user's own text (draft or selection).
 const MAX_TEXT_CHARS: usize = 20_000;
 const MAX_INSTRUCTION_CHARS: usize = 2_000;
+/// Map-reduce: size of each part of a long conversation or message, and most parts processed (the
+/// oldest ones beyond that are left out, with a note).
+const MAP_CHUNK_CHARS: usize = 24_000;
+const MAX_MAP_PARTS: usize = 8;
+const TRANSLATE_CHUNK_CHARS: usize = 12_000;
+const MAX_TRANSLATE_PARTS: usize = 10;
 
 /// Tags that delimit data in the prompts: they're neutralized inside the content.
 const TAGS: [&str; 5] = ["mail", "conversation", "draft", "text", "note"];
@@ -148,6 +154,7 @@ fn cap(s: &str, max: usize) -> (String, bool) {
 
 // ---------- The user's emails ----------
 
+#[derive(Clone)]
 struct Mail {
     id: String,
     from_name: Option<String>,
@@ -275,6 +282,82 @@ fn render_thread(mails: &[Mail], me: &str, budget: usize) -> String {
     out
 }
 
+// ---------- Long conversations and messages (map-reduce) ----------
+
+/// Characters of the whole conversation as [`render_thread`] would give it with no limit.
+fn thread_len(mails: &[Mail], me: &str) -> usize {
+    let last = mails.len().saturating_sub(1);
+    mails.iter().enumerate().map(|(i, m)| m.render(i + 1, me, usize::MAX, i < last).0.chars().count()).sum()
+}
+
+/// The conversation in parts of at most [`MAP_CHUNK_CHARS`], in order: whole messages grouped, and a
+/// message that doesn't fit split into pieces. Returns the parts and how many old ones were left out.
+fn thread_parts(mails: &[Mail], me: &str) -> (Vec<String>, usize) {
+    let last = mails.len().saturating_sub(1);
+    let mut pieces: Vec<String> = Vec::new();
+    for (i, m) in mails.iter().enumerate() {
+        let strip = i < last;
+        let (whole, _) = m.render(i + 1, me, usize::MAX, strip);
+        if whole.chars().count() <= MAP_CHUNK_CHARS {
+            pieces.push(whole);
+            continue;
+        }
+        let body = if strip { m.own_text() } else { m.body.clone() };
+        let chunks = ai::split_chunks(&body, MAP_CHUNK_CHARS - 2000);
+        let n = chunks.len();
+        for (k, c) in chunks.into_iter().enumerate() {
+            let piece = Mail { body: c, ..m.clone() };
+            let (r, _) = piece.render(i + 1, me, MAP_CHUNK_CHARS, false);
+            pieces.push(r.replacen("<mail ", &format!("<mail piece=\"{}/{n}\" ", k + 1), 1));
+        }
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for p in pieces {
+        match parts.last_mut() {
+            Some(cur) if cur.chars().count() + p.chars().count() < MAP_CHUNK_CHARS => {
+                cur.push('\n');
+                cur.push_str(&p);
+            }
+            _ => parts.push(p),
+        }
+    }
+    let omitted = parts.len().saturating_sub(MAX_MAP_PARTS);
+    (parts.split_off(omitted), omitted)
+}
+
+/// Map step: notes on one part of a long conversation (fast model, plain text).
+async fn part_notes(st: &AppState, u: &User, part: &str, i: usize, n: usize) -> ApiResult<String> {
+    let p = format!(
+        "<conversation part=\"{i}/{n}\">\n{part}\n</conversation>\n\nTask: this is part {i} of {n} of a long email conversation (oldest first). Write brief notes in plain text (at most 300 words) with what matters for a summary: facts, requests, decisions, dates, and questions still open with who asked them, by name. Stay faithful to the text: don't make anything up. Write in the conversation's language."
+    );
+    let mut req = ChatRequest::simple(SYSTEM_BASE, p);
+    req.tier = Tier::Fast;
+    req.max_tokens = 2000;
+    let res = ai_api::run(st, &u.id, Feature::Writing, req).await?;
+    Ok(util::truncate_chars(res.text().trim(), 4000))
+}
+
+/// The prompt context of the summary: the whole conversation if it fits, or (map-reduce) the notes
+/// on each of its parts. Returns the context and how many parts were processed (0 = it fitted).
+async fn summary_context(st: &AppState, u: &User, mails: &[Mail]) -> ApiResult<(String, usize)> {
+    if thread_len(mails, &u.email) <= MAX_CONTEXT_CHARS {
+        return Ok((render_thread(mails, &u.email, MAX_CONTEXT_CHARS), 0));
+    }
+    let (parts, omitted) = thread_parts(mails, &u.email);
+    let n = parts.len();
+    let mut out = String::from(
+        "<note>The conversation is long: these are notes on each of its parts, oldest first, written for you from its messages.</note>\n",
+    );
+    if omitted > 0 {
+        out.push_str(&format!("<note>The {omitted} oldest parts of the conversation were left out for length.</note>\n"));
+    }
+    for (i, part) in parts.iter().enumerate() {
+        let notes = part_notes(st, u, part, i + 1, n).await?;
+        out.push_str(&format!("<note part=\"{}/{n}\">\n{}\n</note>\n", i + 1, neutralize(&notes)));
+    }
+    Ok((out, n))
+}
+
 // ---------- Checks and cache ----------
 
 /// Writing help is available to the user (without spending anything).
@@ -286,14 +369,19 @@ async fn ensure_on(st: &AppState, user_id: &str) -> ApiResult<()> {
     Ok(())
 }
 
+/// A saved result, unless it's older than the organization's cache lifetime (`cache_ttl_days`).
 async fn cache_get(st: &AppState, user_id: &str, kind: &str, ref_id: &str) -> ApiResult<Option<(String, Value, i64)>> {
-    let row: Option<(String, String, i64)> =
-        sqlx::query_as("SELECT version, result, created_at FROM ai_write_cache WHERE user_id = $1 AND kind = $2 AND ref_id = $3")
-            .bind(user_id)
-            .bind(kind)
-            .bind(ref_id)
-            .fetch_optional(&st.db)
-            .await?;
+    let ttl = ai::load(&st.db).await?.cache_ttl_days as i64;
+    let since = if ttl > 0 { util::now() - ttl * 86400 } else { i64::MIN };
+    let row: Option<(String, String, i64)> = sqlx::query_as(
+        "SELECT version, result, created_at FROM ai_write_cache WHERE user_id = $1 AND kind = $2 AND ref_id = $3 AND created_at >= $4",
+    )
+    .bind(user_id)
+    .bind(kind)
+    .bind(ref_id)
+    .bind(since)
+    .fetch_optional(&st.db)
+    .await?;
     Ok(row.and_then(|(v, r, at)| serde_json::from_str(&r).ok().map(|j| (v, j, at))))
 }
 
@@ -777,18 +865,23 @@ pub async fn summary(
             }
         }
     }
+    // Long conversations: each part is summarized into notes (map) and the summary is written from them (reduce).
+    let (context, parts) = summary_context(&st, &u, &mails).await?;
     let p = format!(
         "User: {} <{}>\n\n{}\n\nTask: summarize the conversation for the user, in the conversation's language (unless their instructions ask for another language). Return JSON with: “overview” (one or two sentences), “key_points” (key points, brief), “decisions” (decisions made; empty if none), “open_questions” (questions or requests still unanswered, with “asked_by”: who asked them, by name). Stay faithful to the text: don't make anything up.",
         attr(&u.name),
         u.email,
-        render_thread(&mails, &u.email, MAX_CONTEXT_CHARS)
+        context
     );
     let mut req = ChatRequest::simple(SYSTEM_BASE, p);
     req.tier = Tier::Main;
     req.max_tokens = 8000;
     req.json_schema = Some(summary_schema());
     let res = ai_api::run(&st, &u.id, Feature::Writing, req).await?;
-    let out = normalize_summary(&res.json()?);
+    let mut out = normalize_summary(&res.json()?);
+    if parts > 0 {
+        out["parts"] = json!(parts);
+    }
     let at = cache_put(&st, &u.id, "summary", &id, &last, &out, &res.model).await?;
     Ok(Json(json!({"summary": out, "fresh": true, "cached": false, "message_id": last, "created_at": at})))
 }
@@ -838,6 +931,13 @@ pub async fn translate(
     if m.body.trim().is_empty() {
         return Err(bad("This message has no text to translate"));
     }
+    if m.body.chars().count() > MAX_CONTEXT_CHARS {
+        let out = translate_long(&st, &u, &m, &language).await?;
+        cache_put(&st, &u.id, &kind, &id, "", &out, "").await?;
+        let mut out = out;
+        out["cached"] = json!(false);
+        return Ok(Json(out));
+    }
     let (mail, truncated) = m.render(1, &u.email, MAX_CONTEXT_CHARS, false);
     let p = format!(
         "{mail}\n\nTask: translate the body of the email above into {language} (not the subject or the headers), faithfully and naturally, keeping paragraphs, lists and links. Detect the original language. If it's already in {language}, set “same_language” and return the text unchanged. Return JSON with “detected_language”, “same_language” and “text”."
@@ -863,6 +963,45 @@ pub async fn translate(
     let mut out = out;
     out["cached"] = json!(false);
     Ok(Json(out))
+}
+
+/// Translates a long message in parts (map) and joins them in order (reduce).
+async fn translate_long(st: &AppState, u: &User, m: &Mail, language: &str) -> ApiResult<Value> {
+    let mut chunks = ai::split_chunks(&m.body, TRANSLATE_CHUNK_CHARS);
+    let truncated = chunks.len() > MAX_TRANSLATE_PARTS;
+    chunks.truncate(MAX_TRANSLATE_PARTS);
+    let n = chunks.len();
+    let (mut texts, mut detected, mut same) = (Vec::with_capacity(n), String::new(), true);
+    for (i, c) in chunks.into_iter().enumerate() {
+        let piece = Mail { body: c, ..m.clone() };
+        let (mail, _) = piece.render(1, &u.email, TRANSLATE_CHUNK_CHARS + 100, false);
+        let p = format!(
+            "{mail}\n\nTask: this is part {} of {n} of the body of a long email. Translate this part into {language}, faithfully and naturally, keeping paragraphs, lists and links; don't add anything before or after it. Detect the original language. If it's already in {language}, set “same_language” and return the text unchanged. Return JSON with “detected_language”, “same_language” and “text”.",
+            i + 1
+        );
+        let mut req = ChatRequest::simple(SYSTEM_BASE, p);
+        req.tier = Tier::Main;
+        req.max_tokens = 16000;
+        req.json_schema = Some(translate_schema());
+        let v = ai_api::run(st, &u.id, Feature::Writing, req).await?.json()?;
+        let text = v["text"].as_str().unwrap_or("").trim().to_string();
+        if text.is_empty() {
+            return Err(AiError::Provider("The model didn't return the translation".into()).into());
+        }
+        if detected.is_empty() {
+            detected = s(&v["detected_language"], 60);
+        }
+        same &= v["same_language"].as_bool().unwrap_or(false);
+        texts.push(text);
+    }
+    Ok(json!({
+        "language": language,
+        "detected_language": detected,
+        "same_language": same,
+        "text": texts.join("\n\n"),
+        "truncated": truncated,
+        "parts": n,
+    }))
 }
 
 // ---------- Extract actions ----------
@@ -991,8 +1130,17 @@ pub async fn actions(
             return Ok(Json(r));
         }
     }
-    let now = clean_hint(b.now.as_deref());
-    let tz = clean_hint(b.timezone.as_deref());
+    // Without the browser's hints, the user's time zone from their AI settings (see crate::tz).
+    let saved_tz = ai::load_user(&st.db, &u.id).await?.timezone;
+    let mut tz = clean_hint(b.timezone.as_deref());
+    if crate::tz::parse(&tz).is_none() {
+        tz = saved_tz.clone().unwrap_or_default();
+    }
+    let mut now = clean_hint(b.now.as_deref());
+    if now.is_empty() && !tz.is_empty() {
+        let ts = util::now();
+        now = format!("{} {}", crate::tz::format_local(ts, Some(&tz), "%Y-%m-%dT%H:%M"), crate::tz::offset_label(ts, Some(&tz)));
+    }
     let (mail, _) = m.render(1, &u.email, MAX_CONTEXT_CHARS, false);
     let p = format!(
         "User: {} <{}>\nNow (user's local time): {}{}\n\n{mail}\n\nTask: extract from the email above what the user has to do or keep in mind:\n- “tasks”: specific tasks or requests, with “due” if they have a date.\n- “meetings”: proposed or agreed meetings, calls or appointments, with a short title, start and end (user's local time; if there's no end, empty), place or link, and the email addresses of any participants that appear.\n- “deadlines”: deadlines and due dates.\nResolve relative dates (“tomorrow”, “on Thursday”) using the email's date as reference. Date format: YYYY-MM-DD or YYYY-MM-DDTHH:MM; empty if unknown. If there's nothing in a category, leave the list empty. Don't make anything up. Reply in the email's language.",

@@ -122,6 +122,11 @@ export type Room = {
   lobby_enabled: boolean;
   live_count: number;
   waiting_count: number;
+  /** Only for accounts of the organization. */
+  members_are_hosts?: boolean;
+  chat_retention_days?: number;
+  is_owner?: boolean;
+  my_role?: "host" | "member";
 };
 
 // ---------- Setup, account and admin (see docs/ADMIN_API.md) ----------

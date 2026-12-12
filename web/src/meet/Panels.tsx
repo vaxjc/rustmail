@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRightLeft, Check, DoorOpen, Megaphone, Mic, MicOff, Plus, Send, UserX, Video, VideoOff, X, Captions } from "lucide-react";
+import { ArrowRightLeft, Ban, Check, DoorOpen, EyeOff, Megaphone, Mic, MicOff, MoreVertical, Pencil, Plus, Send, ShieldCheck, ShieldOff, UserX, Video, VideoOff, X, Captions } from "lucide-react";
 import { api, type Room } from "../api";
 import { waited } from "../lib/format";
 import { Avatar, IconButton } from "../lib/ui";
@@ -8,6 +8,7 @@ import type { Meeting, Participant } from "./useMeeting";
 import { formatTime } from "../lib/i18n";
 import { t as translate, useT } from "./i18n";
 import { useT as useTx } from "./transcripts.i18n";
+import { useT as useLive } from "./live.i18n";
 
 function useNow(ms: number) {
   const [now, setNow] = useState(Date.now());
@@ -130,11 +131,55 @@ function BreakoutMenu({ m, person, onClose }: { m: Meeting; person: Participant;
   );
 }
 
+/** A host's actions on a person: mute, co-host (owner only), remove, remove and block. */
+function PersonMenu({ m, person, onClose }: { m: Meeting; person: Participant; onClose: () => void }) {
+  const tr = useT();
+  const lt = useLive();
+  const done = (f: () => void) => () => {
+    f();
+    onClose();
+  };
+  const cohost = person.role === "host";
+  return (
+    <Floating onClose={onClose} label={person.name}>
+      {person.mic && (
+        <button type="button" role="menuitem" className="menu-item" onClick={done(() => m.mute(person.id))}>
+          <MicOff size={16} /> {lt("person.mute", { name: person.name })}
+        </button>
+      )}
+      {m.isOwner && person.signed_in && !person.owner && (
+        <button type="button" role="menuitem" className="menu-item" onClick={done(() => m.setCohost(person.id, !cohost))}>
+          {cohost ? <ShieldOff size={16} /> : <ShieldCheck size={16} />} {cohost ? lt("person.removeCohost", { name: person.name }) : lt("person.makeCohost", { name: person.name })}
+        </button>
+      )}
+      {!person.owner && (
+        <>
+          <button type="button" role="menuitem" className="menu-item danger-text" onClick={done(() => confirm(tr("person.kickConfirm", { name: person.name })) && m.kick(person.id))}>
+            <UserX size={16} /> {tr("person.kick", { name: person.name })}
+          </button>
+          <button type="button" role="menuitem" className="menu-item danger-text" onClick={done(() => confirm(lt("person.kickBlockConfirm", { name: person.name })) && m.kick(person.id, true))}>
+            <Ban size={16} /> {lt("person.kickBlock", { name: person.name })}
+          </button>
+        </>
+      )}
+    </Floating>
+  );
+}
+
+function roleLabel(p: Participant, tr: ReturnType<typeof useT>, lt: ReturnType<typeof useLive>): string {
+  if (p.owner) return lt("person.owner");
+  if (p.role === "host") return tr("person.host");
+  if (p.role === "member") return lt("person.member");
+  return tr("person.guest");
+}
+
 function PersonRow({ m, p, menu, setMenu }: { m: Meeting; p: Participant; menu: string | null; setMenu: (v: string | null) => void }) {
   const tr = useT();
   const trx = useTx();
+  const lt = useLive();
   const isHost = m.role === "host";
   const self = p.id === m.selfId;
+  const notRecorded = !!m.recording && p.in_recording !== true;
   return (
     <li className="person">
       <Avatar name={p.name} src={p.avatar_url ?? null} size={32} />
@@ -143,11 +188,12 @@ function PersonRow({ m, p, menu, setMenu }: { m: Meeting; p: Participant; menu: 
           {p.name}
           {self && tr("person.you")}
         </span>
-        <span className="muted small">{p.role === "host" ? tr("person.host") : tr("person.guest")}</span>
+        <span className="muted small">{roleLabel(p, tr, lt)}</span>
       </div>
       <div className="person-actions">
         <span className="media-icons">
           {p.rec && <Captions size={16} aria-label={trx("person.rec")} className="rec-icon" />}
+          {notRecorded && <EyeOff size={16} aria-label={lt("person.notRecorded")} className="muted" />}
           {p.mic ? <Mic size={16} aria-label={tr("person.micOn")} /> : <MicOff size={16} aria-label={tr("person.micOff")} className="muted" />}
           {p.cam ? <Video size={16} aria-label={tr("person.camOn")} /> : <VideoOff size={16} aria-label={tr("person.camOff")} className="muted" />}
         </span>
@@ -174,9 +220,12 @@ function PersonRow({ m, p, menu, setMenu }: { m: Meeting; p: Participant; menu: 
                 />
               )}
             </div>
-            <IconButton label={tr("person.kick", { name: p.name })} className="danger" onClick={() => confirm(tr("person.kickConfirm", { name: p.name })) && m.kick(p.id)}>
-              <UserX size={16} />
-            </IconButton>
+            <div className="popover-anchor">
+              <IconButton label={p.name} onClick={() => setMenu(menu === `p:${p.id}` ? null : `p:${p.id}`)} active={menu === `p:${p.id}`}>
+                <MoreVertical size={16} />
+              </IconButton>
+              {menu === `p:${p.id}` && <PersonMenu m={m} person={p} onClose={() => setMenu(null)} />}
+            </div>
           </>
         )}
       </div>
@@ -217,6 +266,7 @@ function NewBreakout({ m }: { m: Meeting }) {
 
 export function ParticipantsPanel({ m, onClose }: { m: Meeting; onClose: () => void }) {
   const tr = useT();
+  const lt = useLive();
   const now = useNow(1000);
   const [menu, setMenu] = useState<string | null>(null);
   const isHost = m.role === "host";
@@ -262,6 +312,9 @@ export function ParticipantsPanel({ m, onClose }: { m: Meeting; onClose: () => v
                     </IconButton>
                     <IconButton label={tr("people.deny", { name: w.name })} onClick={() => m.deny(w.id)} className="danger">
                       <X size={18} />
+                    </IconButton>
+                    <IconButton label={lt("people.block", { name: w.name })} onClick={() => confirm(lt("people.blockConfirm", { name: w.name })) && m.deny(w.id, true)} className="danger">
+                      <Ban size={18} />
                     </IconButton>
                     <div className="popover-anchor">
                       <IconButton label={tr("person.moveTo", { name: w.name })} onClick={() => setMenu(menu === `m:${w.id}` ? null : `m:${w.id}`)} active={menu === `m:${w.id}`}>
@@ -311,6 +364,17 @@ export function ParticipantsPanel({ m, onClose }: { m: Meeting; onClose: () => v
                     )}
                     {s.id && (
                       <IconButton
+                        label={lt("breakout.rename", { name: s.name })}
+                        onClick={() => {
+                          const name = window.prompt(lt("breakout.renameLabel"), s.name)?.trim();
+                          if (name && name !== s.name) m.renameBreakout(s.id!, name);
+                        }}
+                      >
+                        <Pencil size={16} />
+                      </IconButton>
+                    )}
+                    {s.id && (
+                      <IconButton
                         label={tr("people.closeSpace", { name: s.name })}
                         onClick={() => (s.people.length === 0 || confirm(tr("people.closeSpaceConfirm", { name: s.name }))) && m.closeBreakout(s.id!)}
                       >
@@ -339,6 +403,7 @@ export function ParticipantsPanel({ m, onClose }: { m: Meeting; onClose: () => v
 
 export function ChatPanel({ m, onClose }: { m: Meeting; onClose: () => void }) {
   const tr = useT();
+  const lt = useLive();
   const [text, setText] = useState("");
   const [asAnnounce, setAsAnnounce] = useState(false);
   const canAnnounce = m.role === "host" && m.breakouts.length > 0;
@@ -355,7 +420,7 @@ export function ChatPanel({ m, onClose }: { m: Meeting; onClose: () => void }) {
         </IconButton>
       </div>
       <p className="muted small chat-note">
-        {m.space.breakout ? tr("chat.breakoutNote", { name: m.space.name ?? "" }) : tr("chat.note")}
+        {m.space.breakout ? tr("chat.breakoutNote", { name: m.space.name ?? "" }) : lt("chat.savedNote")}
       </p>
       <div className="chat-list" ref={listRef}>
         {m.chat.map((c, i) =>

@@ -238,6 +238,8 @@ async fn admin_view(st: &AppState, cfg: &AiConfig) -> ApiResult<Value> {
         "monthly_tokens_per_user": cfg.monthly_tokens_per_user,
         "org_instructions": cfg.org_instructions,
         "transcription": transcription_view(&cfg.transcription),
+        "cache_ttl_days": cfg.cache_ttl_days,
+        "triage_max_attempts": cfg.triage_max_attempts,
         "providers": providers_catalog(),
         "usage": {
             "since": since,
@@ -263,6 +265,8 @@ pub struct AdminPut {
     monthly_tokens_per_user: Option<u64>,
     org_instructions: Option<String>,
     transcription: Option<TranscriptionInput>,
+    cache_ttl_days: Option<u32>,
+    triage_max_attempts: Option<u32>,
 }
 
 fn transcription_view(t: &ai::Transcription) -> Value {
@@ -357,6 +361,18 @@ pub async fn admin_put(State(st): State<AppState>, AdminUser(_): AdminUser, Json
     }
     if let Some(t) = b.transcription {
         t.apply(&mut cfg.transcription)?;
+    }
+    if let Some(d) = b.cache_ttl_days {
+        if d > 3650 {
+            return Err(bad("The cache lifetime goes from 0 to 3650 days"));
+        }
+        cfg.cache_ttl_days = d;
+    }
+    if let Some(n) = b.triage_max_attempts {
+        if !(1..=ai::MAX_TRIAGE_ATTEMPTS).contains(&n) {
+            return Err(bad(format!("Classification attempts go from 1 to {}", ai::MAX_TRIAGE_ATTEMPTS)));
+        }
+        cfg.triage_max_attempts = n;
     }
     if let Some(e) = b.enabled {
         if e {
@@ -470,6 +486,7 @@ fn user_view(u: &UserAi, org: &AiConfig) -> Value {
         "triage": u.triage.unwrap_or(true),
         "digest": u.digest.unwrap_or(true),
         "digest_hour": u.digest_hour.unwrap_or(8),
+        "timezone": u.timezone,
         "instructions": u.instructions,
         "allow_user_keys": org.allow_user_keys,
         "org_enabled": org.enabled,
@@ -494,6 +511,8 @@ pub struct UserPut {
     triage: Option<bool>,
     digest: Option<bool>,
     digest_hour: Option<u8>,
+    /// IANA zone; an empty string goes back to the server's.
+    timezone: Option<String>,
     instructions: Option<String>,
 }
 
@@ -527,6 +546,13 @@ pub async fn user_put(State(st): State<AppState>, CurrentUser(u): CurrentUser, J
             return Err(bad("The digest hour goes from 0 to 23"));
         }
         mine.digest_hour = Some(h);
+    }
+    if let Some(tz) = b.timezone {
+        if tz.trim().is_empty() {
+            mine.timezone = None;
+        } else {
+            mine.timezone = Some(crate::tz::clean(&tz).ok_or_else(|| bad("Unknown time zone"))?);
+        }
     }
     if let Some(i) = b.instructions {
         if i.chars().count() > 2000 {

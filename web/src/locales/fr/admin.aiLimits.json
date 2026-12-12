@@ -1,0 +1,8 @@
+{
+  "cacheTtl": "Conserver les résultats en cache (jours)",
+  "cacheTtlHint": "Les résumés, traductions et actions suggérées sont réutilisés pendant cette durée. Avec 0, ils sont conservés jusqu’à ce que le message change.",
+  "cacheTtlInvalid": "Saisissez un nombre de jours entre 0 et 3650.",
+  "triageAttempts": "Tentatives de classement",
+  "triageAttemptsHint": "Si le fournisseur d’IA échoue, le message est réessayé plus tard via la file des tâches, jusqu’à ce nombre de fois au total.",
+  "triageAttemptsInvalid": "Saisissez un nombre entre 1 et 10."
+}

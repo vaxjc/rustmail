@@ -4,10 +4,14 @@ import { chime } from "../lib/toast";
 import { t as tr } from "./i18n";
 import { canRecord, TranscriptRecorder, type RecorderGrant } from "./recorder";
 import { t as trx } from "./transcripts.i18n";
+import { t as trl } from "./live.i18n";
+import { CallRecorder, type RecSource } from "./callRecorder";
+import type { StoredChat } from "./liveApi";
 
-export type Role = "host" | "guest";
+/** `member`: an account of the organization that isn't a host of this room. */
+export type Role = "host" | "member" | "guest";
 /** `avatar_url`: profile photo of someone with an account; the server only sends it to signed-in users. */
-export type Participant = { id: string; name: string; role: Role; mic: boolean; cam: boolean; screen: boolean; breakout?: string | null; avatar_url?: string | null; rec?: boolean };
+export type Participant = { id: string; name: string; role: Role; mic: boolean; cam: boolean; screen: boolean; breakout?: string | null; avatar_url?: string | null; rec?: boolean; owner?: boolean; signed_in?: boolean; in_recording?: boolean | null };
 export type Breakout = { id: string; name: string };
 /** Current space: null = main room. */
 export type Space = { breakout: string | null; name: string | null };
@@ -15,20 +19,26 @@ export type Waiting = { id: string; name: string; since: number };
 export type ChatMsg = { from: string; name: string; text: string; at: number; kind?: "announce" | "system" };
 /** Camera or microphone problem (catalogue key: translated when rendering). */
 export type MediaError = "media.noCamera" | "media.noDevices";
-export type Phase = "prejoin" | "connecting" | "waiting" | "joined" | "denied" | "kicked" | "left" | "lost";
+export type Phase = "prejoin" | "connecting" | "waiting" | "joined" | "reconnecting" | "denied" | "kicked" | "left" | "lost";
+/** The call's recording. `mine`: this browser records it; `consent`: what this person answered (null = not yet). */
+export type RecordingState = { id: string; by: string; mine: boolean; consent: boolean | null } | null;
 
 type Signal = { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
 type ServerMsg =
-  | { type: "welcome"; self_id: string; role: Role; state: "waiting" | "joined"; room: Room }
+  | { type: "welcome"; self_id: string; role: Role; owner?: boolean; state: "waiting" | "joined"; room: Room; resumed?: boolean; resume_token?: string }
+  | { type: "role"; role: Role; owner: boolean }
+  | { type: "muted"; by: string }
+  | { type: "recording"; active: boolean; id?: string; by?: string; by_id?: string | null }
+  | { type: "chat_history"; call_id?: string; messages: StoredChat[] }
   | { type: "participants"; participants: Participant[] }
   | { type: "lobby"; waiting: Waiting[] }
   | { type: "admitted" }
-  | { type: "denied"; reason?: string }
+  | { type: "denied"; reason?: string; banned?: boolean }
   | { type: "moved"; code: string; token: string }
   | { type: "peer_left"; id: string }
   | { type: "signal"; from: string; data: Signal }
   | { type: "chat"; from: string; name: string; text: string; at: number }
-  | { type: "kicked" }
+  | { type: "kicked"; banned?: boolean }
   | { type: "space"; breakout: string | null; name: string | null }
   | { type: "breakouts"; breakouts: Breakout[]; roster: Participant[] }
   | { type: "announce"; from: string; name: string; text: string; at: number }
@@ -40,6 +50,42 @@ type ServerMsg =
 export type TranscriptState = { id: string; by: string; consent: boolean | null; recording: boolean } | null;
 
 type Peer = { pc: RTCPeerConnection; stream: MediaStream; pending: RTCIceCandidateInit[] };
+
+/** Delays between reconnection attempts; after the last one the call is given up as lost. */
+const RECONNECT_DELAYS = [500, 1000, 2000, 3000, 5000, 5000, 10_000, 10_000, 15_000, 15_000, 15_000, 15_000];
+
+const resumeKey = (code: string) => `rustmail.meet.resume.${code}`;
+const readResume = (code: string) => {
+  try {
+    return sessionStorage.getItem(resumeKey(code));
+  } catch {
+    return null;
+  }
+};
+const writeResume = (code: string, token: string | null) => {
+  try {
+    if (token) sessionStorage.setItem(resumeKey(code), token);
+    else sessionStorage.removeItem(resumeKey(code));
+  } catch {
+    /* private mode */
+  }
+};
+/** Random token this browser keeps, so a guest who was removed and blocked is recognised. */
+function guestToken(): string {
+  const key = "rustmail.meet.guest";
+  try {
+    let t = localStorage.getItem(key);
+    if (!t) {
+      const b = new Uint8Array(18);
+      crypto.getRandomValues(b);
+      t = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(key, t);
+    }
+    return t;
+  } catch {
+    return "";
+  }
+}
 
 /**
  * Meeting state: signalling WebSocket + mesh WebRTC.
@@ -58,6 +104,14 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
   const [chat, setChat] = useState<ChatMsg[]>([]);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
   const [deniedReason, setDeniedReason] = useState<string | null>(null);
+  const [banned, setBanned] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [recording, setRecording] = useState<RecordingState>(null);
+  const callRec = useRef<CallRecorder | null>(null);
+  const participantsRef = useRef<Participant[]>([]);
+  const remoteRef = useRef<Record<string, MediaStream>>({});
+  const reconnect = useRef<{ attempt: number; timer: number | null }>({ attempt: 0, timer: null });
+  const codeRef = useRef(initialCode);
   const [space, setSpace] = useState<Space>({ breakout: null, name: null });
   const [breakouts, setBreakouts] = useState<Breakout[]>([]);
   const [roster, setRoster] = useState<Participant[]>([]);
@@ -85,6 +139,9 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
   const stateRef = useRef({ mic: true, cam: true });
   const optsRef = useRef(opts);
   optsRef.current = opts;
+  participantsRef.current = participants;
+  remoteRef.current = remoteStreams;
+  codeRef.current = code;
 
   // --- Local media ------------------------------------------------------------------------------
   const startMedia = useCallback(async () => {
@@ -231,6 +288,8 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
   const onSignal = useCallback(
     async (from: string, data: Signal) => {
       if (data.sdp) {
+        // Offers come once per pair: a new one means that participant reconnected (a fresh connection).
+        if (data.sdp.type === "offer" && peers.current.has(from)) closePeer(from);
         const peer = getPeer(from, false);
         const { pc } = peer;
         if (data.sdp.type === "offer") {
@@ -255,7 +314,7 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
         else peer.pending.push(data.candidate);
       }
     },
-    [getPeer, send],
+    [closePeer, getPeer, send],
   );
 
   // --- Signalling -------------------------------------------------------------------------------
@@ -302,18 +361,76 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
     else recorder.current?.resume();
   }, [space.breakout]);
 
+  // --- Recording (in the browser of the host who started it) -------------------------------------
+  const recordingSources = useCallback((): RecSource[] => {
+    const self = selfRef.current;
+    return participantsRef.current.map((p) =>
+      p.id === self
+        ? { id: p.id, name: p.name, stream: screenRef.current ?? localRef.current, audio: localRef.current, cam: !!screenRef.current || stateRef.current.cam, include: true }
+        : { id: p.id, name: p.name, stream: remoteRef.current[p.id] ?? null, cam: p.cam || p.screen, include: p.in_recording === true },
+    );
+  }, []);
+
+  const stopCallRecorder = useCallback(async () => {
+    const r = callRec.current;
+    callRec.current = null;
+    if (!r) return;
+    await r.stop();
+    optsRef.current.onToast(trl("rec.savedToDrive"));
+  }, []);
+
+  /** Agree (or not) to appear in the recording; can be changed during the call. */
+  const recordingConsent = useCallback(
+    (allow: boolean) => {
+      send({ type: "recording_consent", allow });
+      setRecording((r) => (r ? { ...r, consent: allow } : r));
+    },
+    [send],
+  );
+
+  const welcomed = useRef(false);
+  const connectRef = useRef<(roomCode: string, transfer?: string) => void>(() => {});
+
+  /** The connection dropped without anyone wanting it: try again with the resume token. */
+  const scheduleReconnect = useCallback(() => {
+    const r = reconnect.current;
+    if (r.timer !== null) return;
+    const delay = RECONNECT_DELAYS[r.attempt];
+    if (delay === undefined) {
+      r.attempt = 0;
+      void stopCallRecorder();
+      setRecording(null);
+      setPhase("lost");
+      return;
+    }
+    r.attempt += 1;
+    setPhase("reconnecting");
+    r.timer = window.setTimeout(() => {
+      r.timer = null;
+      connectRef.current(codeRef.current);
+    }, delay);
+  }, [stopCallRecorder]);
+
   const connect = useCallback(
     (roomCode: string, transfer?: string) => {
+      const reconnecting = reconnect.current.attempt > 0;
       intentionalClose.current = false;
       offeredInitial.current = false;
       joinedRef.current = false;
-      spaceRef.current = null;
-      setSpace({ breakout: null, name: null });
-      setBreakouts([]);
-      setRoster([]);
-      setPhase("connecting");
+      welcomed.current = false;
+      if (!reconnecting) {
+        spaceRef.current = null;
+        setSpace({ breakout: null, name: null });
+        setBreakouts([]);
+        setRoster([]);
+        setPhase("connecting");
+      }
       const q = new URLSearchParams({ name: nameRef.current });
       if (transfer) q.set("transfer", transfer);
+      const resume = readResume(roomCode);
+      if (resume && !transfer) q.set("resume", resume);
+      const guest = guestToken();
+      if (guest) q.set("guest", guest);
       const sock = new WebSocket(wsUrl(`/api/meet/ws/${encodeURIComponent(roomCode)}?${q.toString()}`));
       ws.current = sock;
 
@@ -326,20 +443,61 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
         }
         switch (msg.type) {
           case "welcome":
+            welcomed.current = true;
+            if (reconnect.current.attempt > 0 && msg.state === "joined") optsRef.current.onToast(trl("live.reconnected"));
+            reconnect.current.attempt = 0;
             selfRef.current = msg.self_id;
             setSelfId(msg.self_id);
             setRole(msg.role);
+            setIsOwner(!!msg.owner);
             setRoom(msg.room);
+            if (msg.resume_token) writeResume(roomCode, msg.resume_token);
             if (msg.state === "joined") {
               joinedRef.current = true;
               setPhase("joined");
               announceMedia();
+              send({ type: "chat_history" });
             } else setPhase("waiting");
             break;
           case "admitted":
             joinedRef.current = true;
             setPhase("joined");
             announceMedia();
+            send({ type: "chat_history" });
+            break;
+          case "role":
+            setRole(msg.role);
+            setIsOwner(msg.owner);
+            break;
+          case "muted":
+            if (stateRef.current.mic) toggleMic();
+            optsRef.current.onToast(trl("live.mutedBy", { name: msg.by }));
+            break;
+          case "chat_history": {
+            const old: ChatMsg[] = msg.messages.map((c) => ({ from: "", name: c.name, text: c.text, at: c.at, kind: c.kind === "announce" ? "announce" : undefined }));
+            const seen = new Set(old.map((c) => `${c.at}|${c.name}|${c.text}`));
+            // Live messages that arrived meanwhile stay; repeated ones (already stored) don't.
+            setChat((cur) => [...old, ...cur.filter((c) => c.kind === "system" || !seen.has(`${c.at}|${c.name}|${c.text}`))]);
+            break;
+          }
+          case "recording":
+            if (msg.active && msg.id) {
+              const id = msg.id;
+              const mine = !!msg.by_id && msg.by_id === selfRef.current;
+              if (mine && callRec.current?.id !== id) {
+                void callRec.current?.stop();
+                const r = new CallRecorder(id, recordingSources, (err) => optsRef.current.onToast(trl("rec.uploadFailed", { error: err })));
+                if (r.start()) callRec.current = r;
+                else {
+                  optsRef.current.onToast(trl("rec.unsupported"));
+                  send({ type: "stop_recording" });
+                }
+              }
+              setRecording((r) => ({ id, by: msg.by ?? "", mine, consent: mine ? true : r?.id === id ? r.consent : null }));
+            } else {
+              void stopCallRecorder();
+              setRecording(null);
+            }
             break;
           case "participants": {
             setParticipants(msg.participants);
@@ -366,12 +524,18 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
           }
           case "denied":
             intentionalClose.current = true;
+            writeResume(roomCode, null);
+            setBanned(!!msg.banned);
             setDeniedReason(msg.reason ?? null);
             setPhase("denied");
             sock.close();
             break;
           case "kicked":
             intentionalClose.current = true;
+            writeResume(roomCode, null);
+            setBanned(!!msg.banned);
+            void stopCallRecorder();
+            setRecording(null);
             void stopRecorder();
             setTranscript(null);
             setPhase("kicked");
@@ -381,6 +545,9 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
           case "moved":
             // Transferred to another room: camera and microphone are kept; joins directly with the token.
             intentionalClose.current = true;
+            writeResume(roomCode, null);
+            void stopCallRecorder();
+            setRecording(null);
             void stopRecorder();
             setTranscript(null);
             closeAllPeers();
@@ -408,6 +575,8 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
             offeredInitial.current = false;
             const label = msg.breakout ? tr("live.inBreakout", { name: msg.name ?? "" }) : tr("live.backToMain");
             setChat([{ from: "", name: "", text: label, at: Date.now() / 1000, kind: "system" }]);
+            // Back in the main room: its stored chat comes back.
+            if (!msg.breakout) send({ type: "chat_history" });
             optsRef.current.onToast(label);
             break;
           }
@@ -450,14 +619,18 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
         if (ws.current !== sock) return;
         if (!intentionalClose.current) {
           closeAllPeers();
-            void stopRecorder();
-            setTranscript(null);
-          setPhase("lost");
+          void stopRecorder();
+          setTranscript(null);
+          // Someone who was in the call (or reconnecting) tries again; a first connection that never
+          // got in doesn't (wrong link, blocked).
+          if (welcomed.current || reconnect.current.attempt > 0) scheduleReconnect();
+          else setPhase("lost");
         }
       };
     },
-    [announceMedia, closeAllPeers, closePeer, offerTo, onSignal, startRecorder, stopRecorder],
+    [announceMedia, closeAllPeers, closePeer, offerTo, onSignal, recordingSources, scheduleReconnect, send, startRecorder, stopCallRecorder, stopRecorder, toggleMic],
   );
+  connectRef.current = connect;
 
   const join = useCallback(
     async (name: string) => {
@@ -480,14 +653,22 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
 
   const leave = useCallback(() => {
     void stopRecorder();
+    void stopCallRecorder();
+    setRecording(null);
     setTranscript(null);
     intentionalClose.current = true;
+    const r = reconnect.current;
+    if (r.timer !== null) window.clearTimeout(r.timer);
+    r.timer = null;
+    r.attempt = 0;
+    writeResume(codeRef.current, null);
+    send({ type: "leave" });
     ws.current?.close();
     closeAllPeers();
     setParticipants([]);
     setLobby([]);
     setPhase("left");
-  }, [closeAllPeers, stopRecorder]);
+  }, [closeAllPeers, send, stopCallRecorder, stopRecorder]);
 
   const stopMedia = useCallback(() => {
     localRef.current?.getTracks().forEach((t) => t.stop());
@@ -498,9 +679,19 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
     setScreenStream(null);
   }, []);
 
+  // Closing the tab while this browser records would cut the recording: the browser asks first.
+  useEffect(() => {
+    if (!recording?.mine) return;
+    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, [recording?.mine]);
+
   useEffect(
     () => () => {
       intentionalClose.current = true;
+      if (reconnect.current.timer !== null) window.clearTimeout(reconnect.current.timer);
+      void callRec.current?.stop();
       void recorder.current?.stop();
       ws.current?.close();
       for (const p of peers.current.values()) p.pc.close();
@@ -521,6 +712,8 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
     chat,
     remoteStreams,
     deniedReason,
+    banned,
+    isOwner,
     space,
     breakouts,
     roster,
@@ -540,9 +733,11 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
     sendChat: (text: string) => send({ type: "chat", text }),
     admit: (id: string) => send({ type: "admit", id }),
     admitAll: () => send({ type: "admit_all" }),
-    deny: (id: string) => send({ type: "deny", id }),
+    deny: (id: string, ban = false) => send({ type: "deny", id, ban }),
     move: (id: string, to: string) => send({ type: "move", id, code: to }),
-    kick: (id: string) => send({ type: "kick", id }),
+    kick: (id: string, ban = false) => send({ type: "kick", id, ban }),
+    mute: (id: string) => send({ type: "mute", id }),
+    setCohost: (id: string, on: boolean) => send({ type: "set_cohost", id, on }),
     createBreakout: (name: string, take?: string) => send({ type: "create_breakout", name, take: take ?? null }),
     renameBreakout: (id: string, name: string) => send({ type: "rename_breakout", id, name }),
     closeBreakout: (id: string) => send({ type: "close_breakout", id }),
@@ -554,6 +749,10 @@ export function useMeeting(initialCode: string, opts: { onMoved: (code: string) 
     startTranscript: (template: string, language: string) => send({ type: "start_transcript", template, language }),
     stopTranscript: () => send({ type: "stop_transcript" }),
     consentTranscript,
+    recording,
+    startRecording: () => send({ type: "start_recording" }),
+    stopRecording: () => send({ type: "stop_recording" }),
+    recordingConsent,
   };
 }
 

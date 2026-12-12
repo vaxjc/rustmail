@@ -1,6 +1,6 @@
 ---
 title: Meetings
-description: Video call rooms, the waiting room, admitting and moving people, breakout rooms for talking privately with a customer, announcements, privacy, and browser, HTTPS and TURN requirements.
+description: Video call rooms, roles and co-hosts, the waiting room, admitting, moving and blocking people, breakout rooms, the stored chat, recording to Drive, reconnection, privacy, and browser, HTTPS and TURN requirements.
 section: usar
 order: 3
 ---
@@ -15,14 +15,30 @@ A **room** is permanent: it has a name, an owner and a code in the format `abc-d
 
 | Role | Who | What they can do |
 | --- | --- | --- |
-| **Host** | Anyone with a RustMail account who joins while signed in, in **any** room of the organization. | Admit, decline, move and remove people; create and close breakout rooms, move people between them and send announcements. Joins directly, without waiting. |
+| **Owner** | Whoever created the room. | Everything a host can do, plus the room settings: who hosts, co-hosts, the waiting room, how long the chat is kept, unblocking people and deleting the room. Nobody can remove or block the owner. |
+| **Host** | The owner and the room's **co-hosts**. In rooms created before co-hosts existed, and in rooms whose owner chose **Everyone in the organization**, every signed-in account is a host. | Admit, decline, move, mute, remove and block people; create, rename and close breakout rooms, move people between them and send announcements; transcribe and record. Joins directly, without waiting. |
+| **Member** | Anyone else with a RustMail account who joins while signed in. | Joins directly, talks, shares their screen and chats; sees the room's stored chat. Can't manage people. |
 | **Guest** | Anyone who joins with the link without signing in. They only have to type their name. | Talk, watch, share their screen and chat in their space. If the room has a waiting room, they wait until a host admits them. |
+
+New rooms start with **Only the owner and co-hosts**. Roles change live: if the owner makes someone a co-host during the call (⋮ next to their name → **Make co-host**), they get the host controls at once.
 
 In **Meet** you'll see **My rooms** (yours) and **Team rooms** (your colleagues'), with how many people are inside and how many are waiting. To join a room by its code, type it (or paste the link) into the field on the home page.
 
 ### Creating a room
 
 **New meeting** → name (for example, "Product demo – Sales") and the **Waiting room** checkbox (ticked by default). Without a waiting room, anyone with the link joins directly. Only the owner can **delete** the room.
+
+### Room settings
+
+The owner opens them with the gear icon, in **My rooms** or in the call bar:
+
+| Setting | What it does |
+| --- | --- |
+| **Who can host** | **Only the owner and co-hosts** (default) or **Everyone in the organization**. |
+| **Waiting room for guests** | Same as when creating the room. |
+| **Keep the chat** | How many days the main room's chat is kept: not at all, 1, 7, 30 (default), 90 or 365 days. **Delete the stored chat** empties it. |
+| **Co-hosts** | Add an account of the organization by its address, or remove it. |
+| **Blocked** | People removed or declined with **block**; **Unblock** lets them ask again. |
 
 [Calendar](calendar.md) events with **Add a RustMail video call** create their own room, always with a waiting room.
 
@@ -42,6 +58,7 @@ Hosts in the room get the **People** panel opened with an **In the waiting room*
 | **Admit** (✓) | Joins the main room. |
 | **Admit all** | Appears when two or more people are waiting. |
 | **Decline** (✕) | They see "A host declined your request" and are disconnected. They can ask to join again with the same link. |
+| **Decline and block** (⊘) | Same, and they can't ask again: see [Blocking](#removing-and-blocking). |
 | **Move to another meeting** (⇄) | See below. |
 
 If no host is inside, the guest keeps waiting until one joins.
@@ -82,6 +99,8 @@ Guests can't move between breakout rooms on their own: a host moves them. Inside
 
 > Bear in mind that if you take the customer aside and no host is left in the main room, nobody can admit people arriving in the waiting room until you're back.
 
+Hosts can **rename** a breakout room with the pencil next to its name in the people panel; everyone inside sees the new name.
+
 ## Announcements to all breakout rooms
 
 In the chat, hosts have a **Send as an announcement to all breakout rooms** checkbox. The announcement reaches **everyone** in the call, whatever space they're in (for example, "We'll be back in the main room in 2 minutes"). A normal chat message is only seen by people in your own space.
@@ -90,10 +109,23 @@ In the chat, hosts have a **Send as an announcement to all breakout rooms** chec
 
 - **Microphone** and **camera**: buttons in the bottom bar.
 - **Present screen**: shares a screen, window or tab; it's shown prominently to everyone else.
-- **Chat**: messages are only visible to people in the call and are deleted when it ends. They aren't stored on the server.
+- **Chat**: see [The chat that stays](#the-chat-that-stays).
 - **Copy meeting link**: to invite someone else.
-- **Remove** (hosts only): takes a person out of the call. It doesn't block them: if the room has no waiting room, they can rejoin with the link.
+- **Mute** (hosts only, ⋮ next to a name): turns that person's microphone off; they can turn it on again.
+- **Remove** (hosts only, ⋮): takes a person out of the call. It doesn't block them: if the room has no waiting room, they can rejoin with the link.
 - **Leave call**: the red button. You can **Rejoin** from the exit screen.
+
+### Removing and blocking
+
+**Remove and block** (⋮ next to a name) and **Decline and block** (waiting room) stop that person from coming back to the room: a signed-in account is recognised by its account; a guest, by a random token their browser keeps for meetings and, as a fallback, by their name together with their network address. They see "You can't join this meeting". The owner can lift the block in the room settings. The owner can't be removed or blocked.
+
+### The chat that stays
+
+Messages and announcements in the **main room** are kept with the room for as many days as the owner chose (30 by default): whoever joins later sees what was said, and members (not guests) also see the messages of earlier calls in the same room. Guests only see the messages of the call they're in. Messages in **breakout rooms** are never stored: they're private conversations. With **Don't keep it**, the chat behaves as before and disappears when the call ends.
+
+### Reconnection
+
+If the connection drops (a network change, the laptop sleeping, or the server restarting for an update), the call shows **Reconnecting…** and the browser tries again for about two minutes, keeping camera and microphone. Whoever comes back returns **to the same place**: admitted (without going through the waiting room again), in the same breakout room and with the same breakout rooms, recording and chat. This works across a restart because the call's state (who is in, breakout rooms, the recording in progress) is also kept in the database for a few minutes. A transcription in progress is closed by a restart and has to be started again.
 
 ## Transcription and analysis
 
@@ -119,6 +151,19 @@ From the transcript you can also **email the summary** (it opens a message in Ma
 
 **Limits.** The administrator can set the minutes per person per month (`0` = no limit). Each call can be transcribed for as long as it lasts; an uploaded piece can't be longer than 2 minutes or 8 MB.
 
+## Recording
+
+A host with an account can click **Record** (●) in the call bar. The call is recorded **in that host's browser**: a grid with everyone's video and the mixed audio, uploaded in pieces every few seconds while it records. When it stops (the host clicks **Stop recording**, or leaves), RustMail joins the pieces into a WebM file in the host's **Drive** named "Recording – room – date", using their [time zone](ai.md#for-each-user).
+
+- **Notice and consent.** Everyone in the call, guests included, sees a red banner "… is recording this call" and is asked whether they agree to appear. Whoever declines, or hasn't answered yet, is **left out**: their tile shows only their name and their audio isn't mixed in. Anyone can change their mind during the call (**Leave me out** / **Appear in it** in the banner), and the people panel marks who isn't in the recording.
+- **Keep the tab open.** If the browser closes, what was uploaded until then is saved after a couple of minutes. After a server restart, the same host's browser keeps recording.
+- **Recordings** on the Meet home page lists your recordings: **Watch** the saved file, or, if saving failed (for example, the Drive is full), **Try again** or **Discard**. Failed recordings are deleted after 7 days.
+- Only the host's current space is recorded (the main room or the breakout room they're in). It needs a browser that records WebM (Chrome, Edge, Firefox; not Safari). Each piece can't exceed 16 MB, and a recording 4 GB.
+
+## Push notifications
+
+With **Settings → General → Push notifications** on, the room owner and co-hosts who aren't in the call get a notification when someone **asks to join** their room, even with RustMail closed. See [Mail → Push notifications](mail.md#push-notifications).
+
 ## Privacy: who sees what
 
 | Person | What they see |
@@ -127,10 +172,12 @@ From the transcript you can also **email the summary** (it opens a message in Ma
 | Admitted guest | The people in **their own space** (main room or breakout room), with their names and whether their microphone, camera or screen share is on. They don't see who is in other breakout rooms or who is waiting. |
 | Host | Everyone in every space, the waiting room and the breakout room layout. |
 | Transcript readers | Members who took part in a transcribed call (and the room owner) can read its transcript and analysis afterwards. Guests can't. |
+| Recording | Only the host who recorded it, in their Drive (they can share it like any file). |
+| Stored chat | Members and hosts of the room; guests only that of their own call. |
 
-Audio and video travel encrypted (WebRTC uses DTLS-SRTP) **directly between browsers**, or through the TURN server when needed; they never pass through the RustMail server, which only relays the signalling. RustMail doesn't record calls. If someone starts a **transcription** (below), each person who agrees uploads only their own microphone, and the audio is deleted once it's transcribed.
+Audio and video travel encrypted (WebRTC uses DTLS-SRTP) **directly between browsers**, or through the TURN server when needed; they never pass through the RustMail server, which only relays the signalling. The server doesn't record calls by itself: a [recording](#recording) is made in a host's browser, with everyone notified and asked, and a **transcription** uploads only the microphone of each person who agrees (the audio is deleted once it's transcribed).
 
-The live state of calls (who's in, breakout rooms, waiting room) is kept in memory: if the server restarts, ongoing calls are cut off and people have to rejoin. The rooms themselves aren't lost.
+The live state of calls is kept in memory and copied to the database (`meet_live`, `meet_seats`) so that people can [reconnect](#reconnection) after a restart. That copy is deleted a few minutes after a call ends.
 
 ## Requirements: browser, HTTPS and TURN
 
@@ -166,3 +213,16 @@ TURN credentials are handed to every participant's browser, including guests wit
 ## From the API, the CLI or MCP
 
 Creating and listing rooms can be automated (`POST /api/meet/rooms`, `rustmail-cli meet create`, the MCP tool `create_room`). The call itself (waiting room, breakout rooms) is only handled from the web app: the meetings WebSocket doesn't accept API keys. See [API](api-http.md).
+
+| Endpoint | What it does |
+| --- | --- |
+| `PATCH /api/meet/rooms/{code}` | (Owner) name, `lobby_enabled`, `members_are_hosts`, `chat_retention_days` (0–3650). |
+| `GET /api/meet/rooms/{code}/people` | (Hosts) co-hosts and blocked people. |
+| `POST /api/meet/rooms/{code}/cohosts` · `DELETE …/cohosts/{user_id}` | (Owner) add a co-host by `email` / remove one. |
+| `DELETE /api/meet/rooms/{code}/bans/{id}` | (Owner) unblock. |
+| `GET /api/meet/rooms/{code}/chat?before=` · `DELETE …/chat` | The stored chat, newest page first (`before` = id for older pages) / (owner) delete it. |
+| `GET /api/meet/recordings` | Your recordings. |
+| `POST /api/meet/recordings/{id}/chunks?seq=N` | (Browser) a piece of the recording, raw bytes. |
+| `POST /api/meet/recordings/{id}/finish` · `/discard` · `/retry` | Save to Drive / delete what was uploaded / retry a failed save. |
+
+WebSocket messages added for these features: `set_cohost`, `mute`, `kick`/`deny` with `"ban": true`, `rename_breakout`, `chat_history`, `start_recording`, `stop_recording`, `recording_consent`, `leave`; the server sends `role`, `muted`, `recording` and `chat_history`, and `welcome` carries a `resume_token` the browser passes back as `?resume=` to reconnect.

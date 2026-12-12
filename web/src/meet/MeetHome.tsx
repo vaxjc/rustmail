@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Captions, Copy, Keyboard, Link2, Trash2, Video } from "lucide-react";
+import { Captions, Copy, Keyboard, Link2, Settings, Trash2, Video } from "lucide-react";
 import { api, type Room } from "../api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
@@ -9,6 +9,9 @@ import { AppShell } from "../shell/AppShell";
 import { usePageTitle } from "../admin/common";
 import { t, useT } from "./i18n";
 import { useT as useTx } from "./transcripts.i18n";
+import { useT as useLive } from "./live.i18n";
+import { Recordings } from "./Recordings";
+import { RoomSettings } from "./RoomSettings";
 
 /** Accepts a code (abc-defg-hij) or a full link. */
 function parseCode(input: string): string | null {
@@ -73,6 +76,7 @@ export function MeetHome() {
 
         <RoomList title={tr("home.myRooms")} rooms={mine} onCopy={copy} canDelete onDeleted={load} empty={tr("home.myRoomsEmpty")} />
         {others.length > 0 && <RoomList title={tr("home.teamRooms")} rooms={others} onCopy={copy} onDeleted={load} />}
+        <Recordings />
       </div>
       {creating && (
         <NewRoomDialog
@@ -90,8 +94,11 @@ export function MeetHome() {
 function RoomList({ title, rooms, onCopy, canDelete, onDeleted, empty }: { title: string; rooms: Room[]; onCopy: (c: string) => void; canDelete?: boolean; onDeleted: () => void; empty?: string }) {
   const toast = useToast();
   const tr = useT();
+  const lt = useLive();
+  const [settings, setSettings] = useState<string | null>(null);
   return (
     <section className="room-list">
+      {settings && <RoomSettings code={settings} onClose={() => setSettings(null)} onSaved={onDeleted} />}
       <h2>{title}</h2>
       {rooms.length === 0 && empty && <p className="muted">{empty}</p>}
       <ul>
@@ -111,6 +118,11 @@ function RoomList({ title, rooms, onCopy, canDelete, onDeleted, empty }: { title
             <IconButton label={tr("room.copyLink")} onClick={() => onCopy(r.code)}>
               <Copy size={18} />
             </IconButton>
+            {canDelete && (
+              <IconButton label={lt("settings.open")} onClick={() => setSettings(r.code)}>
+                <Settings size={18} />
+              </IconButton>
+            )}
             {canDelete && (
               <IconButton
                 label={tr("room.delete")}

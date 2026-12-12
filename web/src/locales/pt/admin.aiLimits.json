@@ -1,0 +1,8 @@
+{
+  "cacheTtl": "Manter os resultados em cache (dias)",
+  "cacheTtlHint": "Resumos, traduções e ações sugeridas são reutilizados durante este tempo. Com 0, mantêm-se até a mensagem mudar.",
+  "cacheTtlInvalid": "Indique um número de dias entre 0 e 3650.",
+  "triageAttempts": "Tentativas de classificação",
+  "triageAttemptsHint": "Se o fornecedor de IA falhar, a mensagem volta a ser tentada mais tarde através da fila de tarefas, até este número de vezes no total.",
+  "triageAttemptsInvalid": "Indique um número entre 1 e 10."
+}

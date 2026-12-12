@@ -1,0 +1,8 @@
+{
+  "cacheTtl": "Zwischengespeicherte Ergebnisse behalten (Tage)",
+  "cacheTtlHint": "Zusammenfassungen, Übersetzungen und vorgeschlagene Aktionen werden so lange wiederverwendet. Bei 0 bleiben sie, bis sich die Nachricht ändert.",
+  "cacheTtlInvalid": "Gib eine Anzahl von Tagen zwischen 0 und 3650 ein.",
+  "triageAttempts": "Klassifizierungsversuche",
+  "triageAttemptsHint": "Wenn der KI-Anbieter fehlschlägt, wird die Nachricht später über die Auftragswarteschlange erneut versucht, insgesamt höchstens so oft.",
+  "triageAttemptsInvalid": "Gib eine Zahl zwischen 1 und 10 ein."
+}

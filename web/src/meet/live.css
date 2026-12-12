@@ -1,0 +1,25 @@
+/* Meet: room settings and recordings list. */
+.room-settings { display: grid; gap: 12px; min-width: 0; }
+.room-settings fieldset.field { border: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.room-settings legend { font-weight: 500; margin-bottom: 4px; padding: 0; }
+.room-settings .check-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.room-settings > .btn { justify-self: start; }
+.room-settings-h { font-size: 15px; margin: 8px 0 0; }
+.room-settings-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.room-settings-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.room-settings-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meet-recordings { margin-top: 28px; }
+.meet-recordings h2 { font-size: 18px; margin: 0 0 10px; }
+.meet-recordings ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.meet-recordings li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.meet-rec-info { flex: 1 1 200px; min-width: 0; display: grid; }
+.meet-rec-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meet-rec-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.meet-rec-status { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+.meet-rec-status.failed { background: #fef3c7; color: #92400e; }
+.meet-rec-status.saved { background: #d1fae5; color: #065f46; }
+/* A third banner (breakout room + transcription + recording) goes below the other two. */
+.space-banner ~ .space-banner ~ .rec-banner-2 { top: 96px; }
+@media (max-width: 600px) {
+  .space-banner ~ .space-banner ~ .rec-banner-2 { top: 88px; }
+}

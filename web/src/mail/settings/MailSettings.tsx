@@ -16,6 +16,7 @@ import { VacationSettings } from "./VacationSettings";
 import ComposeSettings from "./ComposeSettings";
 import { AiSettings } from "./AiSettings";
 import { PrivacySettings } from "./PrivacySettings";
+import { PushSettings } from "./PushSettings";
 import { HiddenAliasesSettings } from "../protected/HiddenAliasesSettings";
 import { LOCALE_NAMES, useLocale } from "../../lib/i18n";
 import { useT } from "./settings.i18n";
@@ -225,6 +226,7 @@ function GeneralSettings() {
         )}
         {perm === "unsupported" && <p className="mset-note">{t("general.notificationsUnsupported")}</p>}
       </SettingRow>
+      <PushSettings />
       <SettingRow title={t("general.timeFormat")} id="mset-g-time">
         <Radios
           name="time_format"
