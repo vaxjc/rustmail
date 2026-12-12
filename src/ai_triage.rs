@@ -27,7 +27,7 @@ use crate::{
     users::User,
     util,
 };
-use chrono::{Local, NaiveDate, TimeZone, Timelike};
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::HashMap, time::Duration};
@@ -133,13 +133,40 @@ pub fn body_excerpt(text: Option<&str>, html: Option<&str>, snippet: Option<&str
     util::truncate_chars(lines.join("\n").trim(), max)
 }
 
+/// One more failed attempt (status `deferred` until it's retried). Returns how many have failed.
+async fn record_attempt(db: &Db, user_id: &str, message_id: &str, thread_id: &str, reason: &str) -> Result<i32, sqlx::Error> {
+    sqlx::query_scalar(
+        "INSERT INTO ai_triage (message_id, user_id, thread_id, status, reason, attempts, created_at) VALUES ($1, $2, $3, 'deferred', $4, 1, $5)
+         ON CONFLICT(message_id) DO UPDATE SET status = 'deferred', reason = excluded.reason, attempts = ai_triage.attempts + 1, created_at = excluded.created_at
+         RETURNING attempts",
+    )
+    .bind(message_id)
+    .bind(user_id)
+    .bind(thread_id)
+    .bind(util::truncate_chars(reason, 500))
+    .bind(util::now())
+    .fetch_one(db)
+    .await
+}
+
 fn one_line(s: &str, max: usize) -> String {
     util::truncate_chars(&s.split_whitespace().collect::<Vec<_>>().join(" "), max)
 }
 
-fn today_local(now: i64) -> (String, NaiveDate) {
-    let d = Local.timestamp_opt(now, 0).single().map(|d| d.date_naive()).unwrap_or_default();
+/// Today's date in the user's time zone (or the server's).
+fn today_local(now: i64, tz: Option<&str>) -> (String, NaiveDate) {
+    let d = crate::tz::local_date(now, tz);
     (d.format("%Y-%m-%d").to_string(), d)
+}
+
+/// The user's time zone, if they chose one.
+async fn user_tz(db: &Db, user_id: &str) -> Option<String> {
+    ai::load_user(db, user_id).await.ok().and_then(|u| u.timezone)
+}
+
+/// Seconds to wait before classification attempt `n + 1` (`n` attempts failed): 1, 2, 4… minutes, up to an hour.
+pub fn retry_delay(failed: i32) -> i64 {
+    (60i64 << (failed - 1).clamp(0, 6)).min(3600)
 }
 
 // ---------- AI rules ----------
@@ -507,7 +534,8 @@ pub async fn triage_message(ing: &Ingestor, user_id: &str, message_id: &str) -> 
         _ => m.from_addr.clone(),
     };
     let body = body_excerpt(m.text.as_deref(), m.html.as_deref(), m.snippet.as_deref(), MAX_BODY_CHARS);
-    let (today, _) = today_local(util::now());
+    let tz = user_tz(db, &user.id).await;
+    let (today, _) = today_local(util::now(), tz.as_deref());
     let req = triage_request(&labels, &rules, &from, m.subject.as_deref().unwrap_or(""), &body, &today);
     let v = match call(db, &user.id, Feat::Triage, req).await.and_then(|r| r.json()) {
         Ok(v) => v,
@@ -516,7 +544,16 @@ pub async fn triage_message(ing: &Ingestor, user_id: &str, message_id: &str) -> 
             return Ok("skipped".into());
         }
         Err(e) => {
-            // No retries: it's recorded and we move on to the next one.
+            // A provider failure (overloaded, network, timeout) is retried through the job queue, with
+            // backoff, up to the organization's limit; then it's recorded as an error.
+            let max =
+                ai::load(db).await.map(|c| c.triage_max_attempts).unwrap_or(ai::DEFAULT_TRIAGE_ATTEMPTS).clamp(1, ai::MAX_TRIAGE_ATTEMPTS);
+            let attempts = record_attempt(db, &user.id, message_id, &m.thread_id, &e.message()).await?;
+            if matches!(e, AiError::Provider(_) | AiError::Internal(_)) && attempts < max as i32 {
+                let job = TriageJob { message_id: message_id.into(), user_id: user.id.clone() };
+                Queue::new(db.clone()).enqueue_at(TRIAGE_JOB, &job, util::now() + retry_delay(attempts)).await?;
+                return Ok("deferred".into());
+            }
             record_status(db, &user.id, message_id, &m.thread_id, "error", &e.message()).await?;
             return Ok("error".into());
         }
@@ -637,6 +674,16 @@ async fn apply_triage(ing: &Ingestor, user: &User, message_id: &str, m: &MsgInfo
     tx.commit().await?;
     // Notify the web app: it shows the priority and, if needed, fires the desktop notification.
     ing.events.mail(&m.mailbox_id);
+    // Web Push (smart alert): only when the user has no RustMail tab open, which shows its own.
+    if notify {
+        let from = m.from_name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| m.from_addr.clone());
+        let notice = crate::push::Notice {
+            msg: crate::push::Msg::ImportantMail { from, subject: m.subject.clone().unwrap_or_default() },
+            url: format!("/mail/inbox/{}", m.thread_id),
+            tag: format!("mail-{}", m.thread_id),
+        };
+        crate::push::notify(db, &user.id, notice, true);
+    }
     info!(user = user.email, priority = t.priority, rules = t.rule_ids.len(), "mail classified with AI");
     Ok(())
 }
@@ -950,8 +997,8 @@ impl DigestData {
     }
 }
 
-fn hm(ts: i64) -> String {
-    Local.timestamp_opt(ts, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default()
+fn hm(ts: i64, tz: Option<&str>) -> String {
+    crate::tz::format_local(ts, tz, "%H:%M")
 }
 
 pub async fn digest_data(db: &Db, user: &User, now: i64) -> anyhow::Result<DigestData> {
@@ -995,8 +1042,10 @@ pub async fn digest_data(db: &Db, user: &User, now: i64) -> anyhow::Result<Diges
             }
         }
     }
-    let (today, _) = today_local(now);
-    let (week, _) = today_local(now + 7 * 86400);
+    let tz = user_tz(db, &user.id).await;
+    let tz = tz.as_deref();
+    let (today, _) = today_local(now, tz);
+    let (week, _) = today_local(now + 7 * 86400, tz);
     let dl: Vec<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
         "SELECT a.thread_id, m.subject, a.summary, a.deadline FROM ai_triage a JOIN messages m ON m.id = a.message_id
          WHERE a.user_id = $1 AND m.mailbox_id = $2 AND a.deadline IS NOT NULL AND a.deadline >= $3 AND a.deadline <= $4 AND m.folder NOT IN ('spam', 'trash')
@@ -1009,15 +1058,9 @@ pub async fn digest_data(db: &Db, user: &User, now: i64) -> anyhow::Result<Diges
     .fetch_all(db)
     .await?;
     d.deadlines = dl.into_iter().map(|(t, s, sum, dl)| json!({"thread_id": t, "subject": s, "summary": sum, "deadline": dl})).collect();
-    let start = Local
-        .timestamp_opt(now, 0)
-        .single()
-        .and_then(|d| d.date_naive().and_hms_opt(0, 0, 0))
-        .and_then(|n| Local.from_local_datetime(&n).earliest())
-        .map(|d| d.timestamp())
-        .unwrap_or(now);
+    let start = crate::tz::day_start(now, tz);
     for ev in crate::calendar::list(db, user, start, start + 86400).await? {
-        d.events.push(json!({"title": ev.title, "start": if ev.all_day { "All day".to_string() } else { hm(ev.start_at) }, "end": if ev.all_day { String::new() } else { hm(ev.end_at) }, "location": ev.location, "meet": ev.meet_code.is_some()}));
+        d.events.push(json!({"title": ev.title, "start": if ev.all_day { "All day".to_string() } else { hm(ev.start_at, tz) }, "end": if ev.all_day { String::new() } else { hm(ev.end_at, tz) }, "location": ev.location, "meet": ev.meet_code.is_some()}));
     }
     d.followups = active_followups(db, user, 10).await?;
     Ok(d)
@@ -1131,7 +1174,7 @@ async fn digest_job(ing: &Ingestor, p: &DigestJob) -> anyhow::Result<()> {
         set_digest(db, &user.id, &p.day, "skipped", Some("Nothing new"), None, None).await?;
         return Ok(());
     }
-    let (today, _) = today_local(now);
+    let (today, _) = today_local(now, user_tz(db, &user.id).await.as_deref());
     match call(db, &user.id, Feat::Digest, digest_request(&user, &data, &today)).await {
         Ok(r) => {
             let text = r.text().trim().to_string();
@@ -1154,15 +1197,16 @@ async fn digest_job(ing: &Ingestor, p: &DigestJob) -> anyhow::Result<()> {
 pub async fn tick(db: &Db, now: i64, followups: bool) -> anyhow::Result<usize> {
     let users: Vec<User> =
         sqlx::query_as("SELECT id, email, name, is_admin, mailbox_id FROM users WHERE disabled = FALSE").fetch_all(db).await?;
-    let local = Local.timestamp_opt(now, 0).single().unwrap_or_else(Local::now);
-    let (day, _) = today_local(now);
     let queue = Queue::new(db.clone());
     let mut n = 0;
     for user in users {
         let Ok(r) = ai::resolve(db, &user.id).await else { continue };
         if r.features.digest {
+            // Each user's day and hour in their own time zone.
             let mine = ai::load_user(db, &user.id).await?;
-            if local.hour() >= mine.digest_hour.unwrap_or(8).min(23) as u32 {
+            let tz = mine.timezone.as_deref();
+            let (day, _) = today_local(now, tz);
+            if crate::tz::local_hour(now, tz) >= mine.digest_hour.unwrap_or(8).min(23) as u32 {
                 let ins = sqlx::query(
                     "INSERT INTO ai_digests (user_id, day, status, created_at) VALUES ($1, $2, 'pending', $3) ON CONFLICT DO NOTHING",
                 )
@@ -1172,7 +1216,7 @@ pub async fn tick(db: &Db, now: i64, followups: bool) -> anyhow::Result<usize> {
                 .execute(db)
                 .await?;
                 if ins.rows_affected() > 0 {
-                    queue.enqueue(DIGEST_JOB, &DigestJob { user_id: user.id.clone(), day: day.clone() }).await?;
+                    queue.enqueue(DIGEST_JOB, &DigestJob { user_id: user.id.clone(), day }).await?;
                     n += 1;
                 }
             }
@@ -1200,6 +1244,10 @@ pub async fn run_scheduler(db: Db, mut shutdown: watch::Receiver<bool>) {
         }
         if let Err(e) = tick(&db, now, followups).await {
             warn!(error = %e, "error in the AI scheduler");
+        }
+        // Saved summaries, translations and actions past their lifetime (every 30 minutes).
+        if followups && let Err(e) = ai::purge_expired_cache(&db, now).await {
+            warn!(error = %e, "error deleting expired AI results");
         }
         tokio::select! {
             _ = shutdown.changed() => return,

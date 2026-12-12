@@ -7369,6 +7369,104 @@
             "$ref": "#/components/responses/TooManyRequests"
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Change a room",
+        "description": "Owner only. Any of `name`, `lobby_enabled`, `members_are_hosts` and `chat_retention_days` (0–3650). Roles of the people in the call change at once.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "updateRoom",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Room code.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "abc-defg-hij"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "lobby_enabled": {
+                    "type": "boolean"
+                  },
+                  "members_are_hosts": {
+                    "type": "boolean"
+                  },
+                  "chat_retention_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3650
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Room.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "room": {
+                      "$ref": "#/components/schemas/Room"
+                    }
+                  },
+                  "required": [
+                    "room"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You're not the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/meet/ice": {
@@ -34485,6 +34583,1069 @@
           }
         }
       }
+    },
+    "/api/meet/rooms/{code}/people": {
+      "get": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Co-hosts and blocked people",
+        "description": "Hosts of the room only.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getRoomPeople",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Room code.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "abc-defg-hij"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cohosts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MeetCohost"
+                      }
+                    },
+                    "bans": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MeetBan"
+                      }
+                    }
+                  },
+                  "required": [
+                    "cohosts",
+                    "bans"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Not a host.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/rooms/{code}/cohosts": {
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Add a co-host",
+        "description": "Owner only. An active account of the organization, by address.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "addCohost",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Room code.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "abc-defg-hij"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "It's the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You're not the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No account with that address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/rooms/{code}/cohosts/{user_id}": {
+      "delete": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Remove a co-host",
+        "description": "Owner only.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "removeCohost",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Room code.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "abc-defg-hij"
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You're not the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/rooms/{code}/bans/{id}": {
+      "delete": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Unblock someone",
+        "description": "Owner only. They can ask to join again.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "removeBan",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Room code.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "abc-defg-hij"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Block id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You're not the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/rooms/{code}/chat": {
+      "get": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Stored chat",
+        "description": "The room's main chat, oldest first within a page of the newest messages. `before` (a message id) pages back. Accounts of the organization.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getRoomChat",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Room code.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "abc-defg-hij"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MeetChatMessage"
+                      }
+                    }
+                  },
+                  "required": [
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Doesn't exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Delete the stored chat",
+        "description": "Owner only.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "clearRoomChat",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "description": "Room code.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "abc-defg-hij"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You're not the owner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/recordings": {
+      "get": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "List your recordings",
+        "description": "Newest first, up to 200.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "listRecordings",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recordings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recordings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MeetRecording"
+                      }
+                    }
+                  },
+                  "required": [
+                    "recordings"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/meet/recordings/{id}/chunks": {
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Upload a piece of a recording",
+        "description": "Used by the recording browser: the raw bytes of piece `seq` (0, 1, 2…; a repeated number is ignored), at most 16 MB each and 4 GB in all.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "uploadRecordingChunk",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Recording id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seq",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid piece.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The recording has already ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/recordings/{id}/finish": {
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Save a recording to Drive",
+        "description": "Joins the uploaded pieces into one file in your Drive. If nobody calls it, the server does so two minutes after the last piece.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "finishRecording",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Recording id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recording.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recording": {
+                      "$ref": "#/components/schemas/MeetRecording"
+                    }
+                  },
+                  "required": [
+                    "recording"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/recordings/{id}/discard": {
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Discard a recording",
+        "description": "Deletes what was uploaded, while recording or after a failed save.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "discardRecording",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Recording id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meet/recordings/{id}/retry": {
+      "post": {
+        "tags": [
+          "Meet"
+        ],
+        "summary": "Retry saving a recording",
+        "description": "Only for a recording whose save failed (for example, Drive was full).\n\nWith an API key: minimum scope `write`.",
+        "operationId": "retryRecording",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Recording id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recording.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recording": {
+                      "$ref": "#/components/schemas/MeetRecording"
+                    }
+                  },
+                  "required": [
+                    "recording"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It didn't fail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/push/key": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Web Push public key",
+        "description": "The server's VAPID public key (base64url, uncompressed P-256 point) for `PushManager.subscribe`.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getPushKey",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "public_key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "public_key"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/push/subscriptions": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "List push devices",
+        "description": "Your subscribed devices (endpoints and keys aren't returned).\n\nWith an API key: minimum scope `read`.",
+        "operationId": "listPushSubscriptions",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Devices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscriptions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PushSubscription"
+                      }
+                    }
+                  },
+                  "required": [
+                    "subscriptions"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Subscribe a device",
+        "description": "The browser's `PushSubscription` JSON plus a `label` and the `lang` of the notification texts. Subscribing the same endpoint again updates it. Only public HTTPS push services are accepted.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "subscribePush",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "p256dh": {
+                        "type": "string"
+                      },
+                      "auth": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "p256dh",
+                      "auth"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "lang": {
+                    "type": "string",
+                    "example": "es"
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "keys"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subscription": {
+                      "$ref": "#/components/schemas/PushSubscription"
+                    }
+                  },
+                  "required": [
+                    "subscription"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid endpoint or keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/push/subscriptions/{id}": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Remove a push device",
+        "description": "By id, or with id `-` and a body `{\"endpoint\": …}` (the browser removing itself).\n\nWith an API key: minimum scope `write`.",
+        "operationId": "unsubscribePush",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/push/test": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Send a test notification",
+        "description": "To all your devices.\n\nWith an API key: minimum scope `write`.",
+        "operationId": "testPush",
+        "x-rustmail-scope": "write",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many devices it reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sent": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "sent"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -35513,6 +36674,28 @@
           "waiting_count": {
             "type": "integer",
             "description": "People in the waiting room."
+          },
+          "members_are_hosts": {
+            "type": "boolean",
+            "description": "(Accounts of the organization only.) Every signed-in account hosts, not only the owner and co-hosts."
+          },
+          "chat_retention_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "(Accounts only.) Days the main room's chat is kept; 0 = not stored."
+          },
+          "is_owner": {
+            "type": "boolean",
+            "description": "(Accounts only.) You created the room."
+          },
+          "my_role": {
+            "type": "string",
+            "enum": [
+              "host",
+              "member"
+            ],
+            "description": "(Accounts only.) Your role in this room."
           }
         },
         "required": [
@@ -38186,6 +39369,18 @@
           },
           "usage": {
             "$ref": "#/components/schemas/AiUsage"
+          },
+          "cache_ttl_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Days summaries, translations and actions are reused (0 = until the message changes). Default 30."
+          },
+          "triage_max_attempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Total triage attempts when the provider fails, retried through the job queue. Default 4."
           }
         },
         "required": [
@@ -38322,6 +39517,14 @@
             "items": {
               "$ref": "#/components/schemas/AiProviderCatalogItem"
             }
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IANA time zone for the daily digest and dates in extracted actions; null until saved. Send `\"\"` to clear it.",
+            "example": "Europe/Madrid"
           }
         },
         "required": [
@@ -44004,6 +45207,192 @@
             "type": "integer"
           }
         }
+      },
+      "MeetCohost": {
+        "type": "object",
+        "description": "Co-host of a room.",
+        "properties": {
+          "user_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "added_at": {
+            "type": "integer",
+            "description": "Unix seconds."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "email",
+          "added_at"
+        ]
+      },
+      "MeetBan": {
+        "type": "object",
+        "description": "Someone blocked from a room.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account, or null for a guest."
+          },
+          "guest": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "guest",
+          "created_at"
+        ]
+      },
+      "MeetChatMessage": {
+        "type": "object",
+        "description": "Stored message of a room's main chat.",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "call_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "announce"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "at": {
+            "type": "integer",
+            "description": "Unix seconds."
+          }
+        },
+        "required": [
+          "id",
+          "call_id",
+          "kind",
+          "name",
+          "text",
+          "at"
+        ]
+      },
+      "MeetRecording": {
+        "type": "object",
+        "description": "Call recording made in a host's browser and saved to their Drive.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "room_code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "recording",
+              "saving",
+              "saved",
+              "failed",
+              "discarded"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes uploaded."
+          },
+          "started_at": {
+            "type": "integer"
+          },
+          "ended_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "drive_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Drive file once saved."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "room_code",
+          "title",
+          "status",
+          "size",
+          "started_at",
+          "ended_at",
+          "drive_item_id",
+          "error"
+        ]
+      },
+      "PushSubscription": {
+        "type": "object",
+        "description": "A device subscribed to Web Push.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "last_used_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "created_at"
+        ]
       }
     },
     "responses": {

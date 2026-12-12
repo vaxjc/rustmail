@@ -96,6 +96,8 @@ export type UserAiSettings = {
   triage: boolean;
   digest: boolean;
   digest_hour: number;
+  /** IANA time zone for the summary and dates; `null` until it's saved. */
+  timezone: string | null;
   instructions: string;
   allow_user_keys: boolean;
   org_enabled: boolean;

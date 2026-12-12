@@ -105,6 +105,27 @@ follows [Semantic Versioning](https://semver.org/).
   themselves when free and decline when taken.
 - **Team booking pages**: round robin (one free host, taking turns) or collective (every host
   free, all attend).
+- **Meet: roles per room.** Each room has an owner, co-hosts (added by address or from the call)
+  and members; the owner can let everyone in the organization host. Hosts can mute, remove and
+  **remove and block** (also from the waiting room): blocked accounts and guest browsers can't
+  come back until the owner unblocks them. Breakout rooms can be renamed from the people panel.
+- **Meet: the chat stays.** The main room's chat and announcements are kept with the room for
+  the days the owner chooses (30 by default, or not at all); latecomers and later calls see them.
+  Breakout room chat is never stored.
+- **Meet: reconnection.** A dropped connection, or a server restart, puts everyone back in the
+  same place (admitted, same breakout room, same recording) without the waiting room.
+- **Meet: recording to Drive.** A host records the call in their browser (everyone's video in a
+  grid plus mixed audio); everyone is told and asked for consent, and whoever declines is left
+  out of picture and sound. When it stops, the file is saved to the host's Drive; failed saves
+  can be retried or discarded from the Meet home page.
+- **Web Push notifications** (VAPID, RFC 8291) for important mail and for people waiting to join
+  your rooms, even with RustMail closed. Turned on per device in **Settings → General**.
+- **AI: long texts in parts.** Long conversations are summarized from per-part notes and long
+  messages translated part by part, instead of being cut.
+- **AI: per-user time zone** for the daily digest and dates in extracted actions, set in
+  **Settings → AI** (the browser's zone is saved the first time).
+- **AI: administrator settings** for how long summaries, translations and actions are cached
+  (30 days by default) and how many times a failed triage is retried through the job queue.
 
 ### Changed
 
@@ -118,6 +139,13 @@ follows [Semantic Versioning](https://semver.org/).
   `upgrade-insecure-requests` in the app's CSP.
 - Single sign-on settings, the recovery email and the audit log retention are web only: API keys
   can't change them.
+- The assistant's "one reply at a time per conversation" lock is a PostgreSQL advisory lock, so it
+  holds across several RustMail processes.
+- Triage failures caused by the AI provider are retried with backoff instead of being left
+  untriaged at once.
+- Signed-in users who aren't the owner or a co-host join existing rooms as hosts (rooms created
+  before this version keep "everyone in the organization hosts"); new rooms only make the owner
+  and co-hosts hosts.
 
 ## [0.1.0] — 2026-12-11
 

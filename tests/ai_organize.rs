@@ -326,8 +326,10 @@ async fn failures_never_block_delivery() {
     assert_eq!(app.count("SELECT COUNT(*) FROM jobs WHERE kind = 'ai_triage'").await, 0);
     assert_eq!(app.count("SELECT COUNT(*) FROM messages WHERE folder = 'inbox'").await, 1);
 
-    // Provider error: the email arrives, the error is recorded and it isn't retried.
+    // Provider error: the email arrives, the error is recorded and, with a limit of one attempt, it
+    // isn't retried (retries are tested in tests/meet_ai.rs).
     app.enable_ai(&ana, &mock).await;
+    call(&ana, Method::PUT, format!("{b}/admin/ai"), Some(json!({"triage_max_attempts": 1}))).await;
     mock.always(Reply::Error(500, "caído".into()));
     app.receive("ana@rustmail.test", &mail("x@fuera.test", "Proveedor caído", "hola")).await;
     assert_eq!(app.count("SELECT COUNT(*) FROM messages WHERE folder = 'inbox'").await, 2);

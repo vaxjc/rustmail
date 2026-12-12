@@ -89,10 +89,15 @@ rand08 = { package = "rand", version = "0.8" }
 # Profile photos (see src/avatars.rs): decode and re-encode on the server to strip metadata
 # (EXIF, GPS). Only PNG, JPEG and WebP; no rayon or other formats.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# Users' time zones (see src/tz.rs): the IANA database is bundled so it works in minimal containers.
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-bundle-always"] }
+# Web Push (see src/push.rs): VAPID signatures (ES256) and message encryption (RFC 8291: ECDH P-256,
+# HKDF-SHA-256 and AES-128-GCM).
+p256 = { version = "0.14", features = ["ecdh", "ecdsa"] }
+hkdf = "0.13"
+aes-gcm = "0.11"
 
 [dev-dependencies]
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "cookies"] }
 tempfile = "3.27.0"
-# Software authenticator for the passkey tests (tests/security.rs).
-p256 = { version = "0.14", features = ["ecdsa"] }
 tokio-tungstenite = "0.30.0"

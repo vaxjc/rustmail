@@ -46,12 +46,8 @@ This page lists, honestly, what RustMail **doesn't do yet**. Everything here has
 | Missing | Current situation |
 | --- | --- |
 | Media server (SFU) | Calls are a mesh: good up to about 6 to 8 people with cameras. |
-| Recording | Calls can be transcribed, but the audio and video aren't recorded. |
-| Persistent chat | Chat is lost when the call ends. |
-| Renaming breakout rooms from the web app | The server supports `rename_breakout`, but the interface doesn't offer it. |
-| Banning someone who was removed | Removing someone doesn't stop them from rejoining with the link (with a waiting room, they wait again). |
-| Per-room roles | Every user with an account is a host in every room. |
-| State after a restart | Ongoing calls drop when the server restarts. |
+| Server-side recording | Recordings are made in the host's browser (see [Meetings](meetings.md#recording)): the tab must stay open, only the host's current space is recorded, and it needs a browser that records WebM (not Safari). |
+| Transcription after a restart | Calls, chat, breakout rooms and recordings come back after a restart, but a transcription in progress is closed and has to be started again. |
 
 ## Accounts and security
 
@@ -98,7 +94,7 @@ Available (see [Security → Vault and PGP](security.md#vault-and-pgp)). Pending
 | Missing | Current situation |
 | --- | --- |
 | More languages and native review | Nine languages today (English, Spanish, German, French, Portuguese, Italian, Dutch, Polish, Chinese). The seven newest were machine-translated and need review by native speakers. Right-to-left languages (Arabic, Hebrew) need layout work. Spreadsheet function names are localized only in Spanish, and emails sent by the server are in English. |
-| Mobile apps | The web app adapts to small screens, but there are no native apps or push notifications. |
+| Mobile apps | The web app adapts to small screens and sends Web Push notifications, but there are no native apps. |
 
 ## AI
 
@@ -106,13 +102,10 @@ AI features are already available (see [AI](ai.md)). What they don't do yet, or 
 
 | Missing | Current situation |
 | --- | --- |
-| Long texts | At most about 30,000 characters per conversation or message are sent to the model (12,000 per message; long conversations lose their oldest messages), and 20,000 for rewriting. There's no chunking or summarizing in parts. |
+| Very long texts | Long conversations are summarized in parts (up to 8 parts of about 24,000 characters) and long messages are translated in parts (up to 10 of about 12,000); beyond that the text is cut. Rewriting still takes at most 20,000 characters. |
 | Formatting in translations and summaries | They work on the text: HTML (bold, tables, images) is lost. |
-| Cache expiry | A conversation summary is kept with no TTL until a new message arrives; translations and extracted actions, forever. |
-| Time zone | Dates in extracted actions are resolved with the browser's time; the daily digest is sent according to the **server's** local time, not each user's. |
-| Push notifications | Smart alerts only arrive with a RustMail tab open. |
-| Assistant across several processes | The "one reply at a time per conversation" lock lives in memory: it isn't enforced across several RustMail processes. |
-| Triage retries | If the provider fails while categorizing an email, it isn't retried automatically (there's a button to triage recent mail by hand); more than 60 emails per user per hour stay uncategorized. |
+| Push notifications for other events | Web Push covers important mail and people waiting to join a meeting; calendar reminders and task due dates don't use it yet. |
+| Triage volume | Failures are retried through the job queue, but more than 60 emails per user per hour stay uncategorized (there's a button to triage recent mail by hand). |
 
 ## Contributing
 

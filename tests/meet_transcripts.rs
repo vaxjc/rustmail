@@ -260,9 +260,12 @@ async fn transcribe_a_call_end_to_end() {
     let (_, v) = call(&ana, reqwest::Method::GET, format!("{b}/meet/templates"), None).await;
     assert!(!v["templates"].as_array().unwrap().iter().any(|t| t["id"] == bruno_tpl.as_str()), "someone else's own template isn't visible");
 
-    // The call: Ana (host), Bruno (signed in) and a guest; no waiting room.
+    // The call: Ana (owner), Bruno (co-host) and a guest; no waiting room.
     let (_, v) = call(&ana, reqwest::Method::POST, format!("{b}/meet/rooms"), Some(json!({"name": "Demo", "lobby_enabled": false}))).await;
     let code = v["room"]["code"].as_str().unwrap().to_string();
+    let (st, v) =
+        call(&ana, reqwest::Method::POST, format!("{b}/meet/rooms/{code}/cohosts"), Some(json!({"email": "bruno@rustmail.test"}))).await;
+    assert_eq!(st, 200, "{v}");
     let mut ana_ws = ws_connect(app.addr, &format!("/api/meet/ws/{code}"), Some(&ana_cookie)).await;
     wait_for(&mut ana_ws, "welcome").await;
     let mut guest = ws_connect(app.addr, &format!("/api/meet/ws/{code}?name=Cliente"), None).await;

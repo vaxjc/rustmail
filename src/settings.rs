@@ -43,8 +43,18 @@ pub enum InboundMode {
 /// Cloudflare and S3/R2 keys, shared secrets, ACME accounts…): stored fully encrypted
 /// (`"enc:v1:…"`, see `crate::crypto::secret`). By name, besides the existing ones, any
 /// key containing "secret", "token", "password", "credential" or "api_key".
-pub const SENSITIVE: [&str; 9] =
-    [RELAY, INBOUND_SECRET, "cloudflare", "ai", "drive", "privacy_proxy_secret", "mail_tls_acme_accounts", "backup_s3", "oidc"];
+pub const SENSITIVE: [&str; 10] = [
+    RELAY,
+    INBOUND_SECRET,
+    "cloudflare",
+    "ai",
+    "drive",
+    "privacy_proxy_secret",
+    "mail_tls_acme_accounts",
+    "backup_s3",
+    "oidc",
+    crate::push::SETTINGS_KEY,
+];
 
 pub fn is_sensitive(key: &str) -> bool {
     SENSITIVE.contains(&key) || ["secret", "token", "password", "credential", "api_key"].iter().any(|w| key.contains(w))

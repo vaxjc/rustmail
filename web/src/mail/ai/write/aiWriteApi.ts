@@ -226,6 +226,10 @@ export type AdminAi = {
   allow_user_keys: boolean;
   monthly_tokens_per_user: number;
   org_instructions: string;
+  /** Days AI results are reused (0 = until the message changes). */
+  cache_ttl_days: number;
+  /** Total classification attempts when the provider fails (1–10). */
+  triage_max_attempts: number;
   providers: ProviderCatalogItem[];
   transcription: TranscriptionView;
   usage: {
@@ -242,6 +246,8 @@ export type AdminAiUpdate = {
   allow_user_keys?: boolean;
   monthly_tokens_per_user?: number;
   org_instructions?: string;
+  cache_ttl_days?: number;
+  triage_max_attempts?: number;
   transcription?: TranscriptionInput;
 };
 /** Speech-to-text service for meeting transcripts (any OpenAI-compatible `/audio/transcriptions`). */

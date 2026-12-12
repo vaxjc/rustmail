@@ -1,0 +1,8 @@
+{
+  "cacheTtl": "Resultaten in cache bewaren (dagen)",
+  "cacheTtlHint": "Samenvattingen, vertalingen en voorgestelde acties worden zo lang hergebruikt. Bij 0 blijven ze tot het bericht verandert.",
+  "cacheTtlInvalid": "Voer een aantal dagen tussen 0 en 3650 in.",
+  "triageAttempts": "Classificatiepogingen",
+  "triageAttemptsHint": "Als de AI-aanbieder faalt, wordt het bericht later opnieuw geprobeerd via de takenwachtrij, in totaal maximaal zo vaak.",
+  "triageAttemptsInvalid": "Voer een getal tussen 1 en 10 in."
+}

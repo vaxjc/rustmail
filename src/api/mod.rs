@@ -29,6 +29,7 @@ mod meet_transcripts;
 mod ops;
 mod privacy;
 mod protected;
+mod push;
 mod recovery;
 pub(crate) mod security;
 mod send_limits;
@@ -103,11 +104,12 @@ impl AppState {
     pub fn new(db: Db, ing: Ingestor, queue: Queue, events: Events, cfg: HttpConfig) -> Self {
         let mail_tls = crate::mail_tls::TlsHub::new(crate::mail_tls::TlsOptions::disabled(&cfg.hostname));
         Self {
-            db,
+            db: db.clone(),
             ing,
             queue,
             events,
-            meet: Arc::default(),
+            // Stores what a restarted server needs to resume calls (see crate::meet).
+            meet: Arc::new(MeetHub::persistent(db.clone())),
             cfg: Arc::new(cfg),
             setup_lock: Arc::default(),
             key_hits: Arc::default(),
@@ -688,7 +690,25 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/drive/usage", get(drive::admin_usage))
         .route("/admin/drive/quotas/{user_id}", put(drive::admin_put_quota))
         .route("/meet/rooms", get(meet::list_rooms).post(meet::create_room))
-        .route("/meet/rooms/{code}", get(meet::get_room).delete(meet::delete_room))
+        .route("/meet/rooms/{code}", get(meet::get_room).patch(meet::update_room).delete(meet::delete_room))
+        .route("/meet/rooms/{code}/people", get(meet::people))
+        .route("/meet/rooms/{code}/cohosts", post(meet::add_cohost))
+        .route("/meet/rooms/{code}/cohosts/{user_id}", delete(meet::remove_cohost))
+        .route("/meet/rooms/{code}/bans/{id}", delete(meet::remove_ban))
+        .route("/meet/rooms/{code}/chat", get(meet::chat).delete(meet::clear_chat))
+        .route("/meet/recordings", get(meet::recordings))
+        .route(
+            "/meet/recordings/{id}/chunks",
+            post(meet::recording_chunk).layer(DefaultBodyLimit::max(crate::meet_record::MAX_CHUNK_BYTES + 64 * 1024)),
+        )
+        .route("/meet/recordings/{id}/finish", post(meet::recording_finish))
+        .route("/meet/recordings/{id}/discard", post(meet::recording_discard))
+        .route("/meet/recordings/{id}/retry", post(meet::recording_retry))
+        // Web Push (see crate::push).
+        .route("/push/key", get(push::push_key))
+        .route("/push/subscriptions", get(push::push_list).post(push::push_subscribe))
+        .route("/push/subscriptions/{id}", delete(push::push_unsubscribe))
+        .route("/push/test", post(push::push_test))
         .route("/meet/ice", get(meet::ice))
         .route("/meet/ws/{code}", get(meet::socket))
         .route("/meet/transcription/status", get(meet_transcripts::status))

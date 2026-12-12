@@ -273,10 +273,22 @@ The gear icon in the mail header opens **Quick settings** (density, inbox type, 
 | Snippets | Show a bit of the message next to the subject, or the subject only. |
 | Keyboard shortcuts | On (default) or off. |
 | Desktop notifications | A browser notification when new mail arrives in the Inbox and RustMail is in the background. The browser asks for permission the first time. |
+| Push notifications | On or off **for this device**, with the list of your subscribed devices (remove any of them) and **Send a test**. See [Push notifications](#push-notifications). |
 | Time format | Automatic (default: 12-hour in English, 24-hour in Spanish), 24-hour or 12-hour. |
 | Language | English or Spanish. It's changed in **Account settings** (see below). |
 
 The web interface is in English by default, with Spanish as a second language. Each user picks the language in **Account settings**; it can also be chosen on the sign-in page and in the setup wizard. On the first visit, a browser language starting with "es" selects Spanish and anything else selects English. The choice is saved in the browser (per device and per signed-in user).
+
+### Push notifications
+
+Push notifications reach your device **even with RustMail closed**, as long as the browser is running (on a phone, the browser or the app installed from it). Turn them on in **Settings → General → Push notifications**: the browser asks for permission and the device is subscribed. They notify you of:
+
+- **Important mail**: what [smart notifications](ai.md#smart-notifications) would show (high priority or an AI rule with **Notify**), only when you have no RustMail tab open.
+- **Someone waiting to join** one of your meeting rooms (owner and co-hosts), when you aren't in the call.
+
+Clicking the notification opens the conversation or the room. Texts are in the language you used when subscribing that device. Up to 10 devices per account are kept; a device the push service no longer accepts is removed by itself.
+
+It uses the standard Web Push protocol: the server signs with its own **VAPID** key (created on first use and stored encrypted in the `settings` table) and encrypts each notification for the device (RFC 8291), so the browser vendor's push service only relays an encrypted message. The server must reach the push service over HTTPS on the internet; a self-hosted push service on a private network is refused unless `RUSTMAIL_PUSH_ALLOW_PRIVATE=1` is set.
 
 ### Labels
 

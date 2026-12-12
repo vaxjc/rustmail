@@ -1,0 +1,8 @@
+{
+  "cacheTtl": "缓存结果保留天数",
+  "cacheTtlHint": "摘要、翻译和建议操作会在这段时间内重复使用。设为 0 则保留到邮件发生变化为止。",
+  "cacheTtlInvalid": "请输入 0 到 3650 之间的天数。",
+  "triageAttempts": "分类尝试次数",
+  "triageAttemptsHint": "如果 AI 提供商出错，邮件会稍后通过任务队列重试，总次数不超过此值。",
+  "triageAttemptsInvalid": "请输入 1 到 10 之间的数字。"
+}

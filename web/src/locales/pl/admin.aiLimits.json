@@ -1,0 +1,8 @@
+{
+  "cacheTtl": "Przechowuj wyniki w pamięci podręcznej (dni)",
+  "cacheTtlHint": "Podsumowania, tłumaczenia i sugerowane działania są używane ponownie przez ten czas. Przy 0 są przechowywane, dopóki wiadomość się nie zmieni.",
+  "cacheTtlInvalid": "Podaj liczbę dni od 0 do 3650.",
+  "triageAttempts": "Próby klasyfikacji",
+  "triageAttemptsHint": "Jeśli dostawca AI zawiedzie, wiadomość jest ponawiana później przez kolejkę zadań, łącznie najwyżej tyle razy.",
+  "triageAttemptsInvalid": "Podaj liczbę od 1 do 10."
+}

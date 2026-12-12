@@ -54,7 +54,7 @@ In **Settings → AI → AI rules** you describe the condition in plain language
 
 ### Smart notifications
 
-With **Smart notifications** on (and desktop notifications on in **Settings → General**), you're only notified about high-priority mail or mail that matches a rule with **Notify**. The notification comes from the browser, so it only arrives while a RustMail tab is open (in the background).
+With **Smart notifications** on (and desktop notifications on in **Settings → General**), you're only notified about high-priority mail or mail that matches a rule with **Notify**. With a RustMail tab open, the notification comes from that tab. With [push notifications](mail.md#push-notifications) on, it also arrives with RustMail closed, on every device where you turned them on (only when you have no RustMail tab open, so it doesn't arrive twice).
 
 ### RustMail Assistant
 
@@ -71,6 +71,12 @@ What it can do: the same tools as the [MCP server](mcp.md), as you and with your
 Any tool not on the "without confirmation" list asks for confirmation, including tools added in the future. The card shows exactly what will happen (recipients, subject, body, dates in your time zone). If you keep typing without deciding, pending actions are cancelled. An action runs at most once, even if you click twice or have it open in two tabs.
 
 The assistant **only works with a web session**: it can't be used with an API key (`403`).
+
+Each conversation answers **one message at a time**: while a reply is being written, another message to the same conversation gets `409`. The lock is a PostgreSQL advisory lock, so it holds across several RustMail processes sharing the database, and it's released by itself if the process dies.
+
+### Long texts
+
+Conversations too long to send at once are summarized **in parts**: each part (about 24,000 characters, up to 8) gets brief notes from the fast model, and the main model writes the summary from those notes. A long message is translated part by part (about 12,000 characters, up to 10) and joined back. The response says how many parts were used (`parts`), and `truncated` when the text was longer still.
 
 ## Providers
 
@@ -107,6 +113,8 @@ In **Admin → AI**:
 | Allow personal keys | Each user can use their own provider and key, outside the organization's quota. On by default. |
 | Tokens per user per month | Quota with the organization's key (input + output). `0` = no limit (the default). |
 | Organisation instructions | Text added to every request (tone, language, how to sign). Up to 4000 characters. |
+| Keep cached results (days) | How long a summary, translation or list of extracted actions is reused before asking the model again (30 by default; `0` = until the message changes). Expired results are deleted by the scheduler. |
+| Classification attempts | If the provider fails while triaging an email, it's retried later through the job queue (after 1, 2, 4… minutes, at most one hour apart) until this many attempts in all (4 by default, 1 to 10). |
 | Usage this month | Requests and input and output tokens per user (the top 50) and per feature, since the 1st of the month (UTC). Counts both the organization's key and personal keys. |
 
 It's stored in the `settings` table under the `ai` key; see [Configuration](configuration.md#settings-saved-from-the-interface).
@@ -121,7 +129,8 @@ In **Mail → Settings → AI**:
 | Turn off AI for my account | No AI feature reads your mail. |
 | Automatic triage | Triage incoming mail; include newsletters and bulk mail or not; apply suggested labels (off by default; never creates labels); **Triage my recent emails now** (up to 25 from the last week). |
 | Smart notifications | Notifications only for what matters. |
-| Daily digest | Whether to receive it and at what hour (0 to 23, 8 by default; **server time**). Shows the last one prepared and its status. |
+| Daily digest | Whether to receive it and at what hour (0 to 23, 8 by default, in your time zone). Shows the last one prepared and its status. |
+| Time zone | Your IANA time zone (for example `Europe/Madrid`). The first time you open this tab, your browser's zone is saved. It's used for the daily digest (the hour and what "today" is), for dates like "tomorrow" in extracted actions, and for the names of [meeting recordings](meetings.md#recording). |
 | Follow-ups | Days without a reply before suggesting a follow-up (1 to 30; 3 by default). |
 | Personal instructions | Added to all your requests (language, tone, context about your work). Up to 2000 characters. |
 | Own provider | If the organization allows it: your provider, URL, key and models, with **Test**. With your own provider the organization's quota doesn't apply to you. |
@@ -158,20 +167,16 @@ How it protects against malicious mail:
 - Every call to the model is recorded with the user, the feature (`writing`, `triage`, `digest`, `assistant`, `meetings`), the model and the input and output tokens.
 - With the organization's key, each user has a quota of **tokens per month** (`monthly_tokens_per_user`, input + output; `0` = no limit). The month starts on the 1st at 00:00 UTC. Once it's used up, requests return `429` until the next month, unless the user uses their own key.
 - What's spent with a personal key doesn't count towards the quota, but it does appear in the administrator's usage.
-- In addition, automatic triage is limited to **60 emails per user per hour**; anything beyond that is skipped without retries (you can use **Triage my recent emails now**).
+- In addition, automatic triage is limited to **60 emails per user per hour**; anything beyond that is skipped (you can use **Triage my recent emails now**). Provider failures don't count: they're retried as described in [For administrators](#for-administrators).
 
 ## Known limits
 
 | Limit | Current situation |
 | --- | --- |
-| Text sent to the model | About 30,000 characters per conversation or message (12,000 per message within a conversation; long conversations lose the oldest messages). A draft or selection to rewrite, at most 20,000. |
+| Text sent to the model | Longer texts are processed [in parts](#long-texts) up to about 190,000 characters for a summary and 120,000 for a translation; beyond that they're cut. A draft or selection to rewrite, at most 20,000. |
 | Translation and summary | They work on the text: HTML formatting (bold, tables, images) is lost. |
-| Summary cache | A conversation's summary is kept without expiry until a new message arrives; translations and extracted actions, forever. **Summarize again** (or requesting it again with `force`) regenerates it. |
-| Dates in extracted actions | "Tomorrow" or "Thursday" are resolved with the browser's date and time zone. |
-| Daily digest time | The **server's** local time, not the user's. |
-| Smart notifications | Only with a RustMail tab open; no push notifications. |
-| Assistant with several processes | The lock that prevents two simultaneous replies in one conversation is in memory: it doesn't work across several RustMail processes. |
-| Triage errors | A provider failure leaves the email untriaged, with no automatic retries. |
+| Result cache | Reused for the days the administrator set (30 by default) or until a new message arrives. **Summarize again** (or requesting it again with `force`) regenerates it. |
+| Triage errors | After the last attempt, the email stays untriaged (status `error`). |
 
 ## Errors
 

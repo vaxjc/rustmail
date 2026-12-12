@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  Copy, Hand, MessageSquare, Mic, MicOff, MonitorUp, PhoneOff, Users, Video, VideoOff, DoorOpen } from "lucide-react";
+  Copy, Hand, MessageSquare, Mic, MicOff, MonitorUp, PhoneOff, Settings, Users, Video, VideoOff, DoorOpen } from "lucide-react";
 import { api, ApiError, type Room } from "../api";
 import { useAuth } from "../lib/auth";
 import { useMedia } from "../lib/useMedia";
@@ -14,6 +14,9 @@ import { formatTime } from "../lib/i18n";
 import { t, useT } from "./i18n";
 import { usePageTitle } from "../admin/common";
 import { ConsentDialog, TranscriptBanner, TranscriptButton } from "./TranscriptCall";
+import { RecordButton, RecordingBanner, RecordingConsent } from "./RecordingCall";
+import { RoomSettings } from "./RoomSettings";
+import { useT as useLive } from "./live.i18n";
 
 export function MeetRoom() {
   const { code: urlCode = "" } = useParams<{ code: string }>();
@@ -21,6 +24,7 @@ export function MeetRoom() {
   const navigate = useNavigate();
   const toast = useToast();
   const tr = useT();
+  const lt = useLive();
   // The room can change without unmounting (transfer): the hook is in charge; the URL only reflects it.
   const [initialCode] = useState(urlCode);
   const m = useMeeting(initialCode, {
@@ -78,10 +82,14 @@ export function MeetRoom() {
     case "waiting":
       return <Waiting m={m} />;
     case "joined":
-      return <Call m={m} />;
+      return <Call m={m} signedIn={!!user} />;
+    case "reconnecting":
+      return <Reconnecting m={m} />;
     case "denied":
+      if (m.banned) return <EndScreen title={lt("end.banned")} text={lt("end.bannedText")} user={!!user} />;
       return <EndScreen title={tr("end.denied")} text={m.deniedReason ?? tr("end.deniedText")} user={!!user} />;
     case "kicked":
+      if (m.banned) return <EndScreen title={lt("end.banned")} text={lt("end.bannedText")} user={!!user} />;
       return <EndScreen title={tr("end.kicked")} text={tr("end.kickedText")} user={!!user} />;
     case "lost":
       return <EndScreen title={tr("end.lost")} text={tr("end.lostText")} user={!!user} onRetry={() => void m.rejoin()} />;
@@ -187,9 +195,39 @@ function Waiting({ m }: { m: Meeting }) {
   );
 }
 
-function Call({ m }: { m: Meeting }) {
+/** The connection dropped: the hook tries again on its own (camera and microphone stay on). */
+function Reconnecting({ m }: { m: Meeting }) {
+  const tr = useT();
+  const lt = useLive();
+  return (
+    <div className="meet-page prejoin">
+      <header className="meet-top">
+        <Logo size={28} /> <span className="brand-name">{tr("app.meet")}</span>
+      </header>
+      <div className="prejoin-body">
+        <div className="prejoin-side">
+          <h1>{m.room?.name}</h1>
+          <div className="waiting-box" role="status">
+            <Spinner />
+            <div>
+              <strong>{lt("reconnecting.title")}</strong>
+              <p className="muted small">{lt("reconnecting.text")}</p>
+            </div>
+          </div>
+          <button type="button" className="btn text" onClick={m.leave}>
+            {tr("call.leave")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Call({ m, signedIn }: { m: Meeting; signedIn: boolean }) {
   const toast = useToast();
   const tr = useT();
+  const lt = useLive();
+  const [settings, setSettings] = useState(false);
   const [panel, setPanel] = useState<"people" | "chat" | null>(null);
   const [seenChat, setSeenChat] = useState(0);
   const [clock, setClock] = useState(new Date());
@@ -243,6 +281,7 @@ function Call({ m }: { m: Meeting }) {
             </div>
           )}
           <TranscriptBanner m={m} />
+          <RecordingBanner m={m} />
           {presenter && (
             <div className="spotlight">
               <VideoTile stream={m.remoteStreams[presenter.id] ?? null} name={tr("call.presenting", { name: presenter.name })} screen micOff={!presenter.mic} big />
@@ -256,6 +295,8 @@ function Call({ m }: { m: Meeting }) {
         {panel === "chat" && <ChatPanel m={m} onClose={() => setPanel(null)} />}
       </div>
       <ConsentDialog m={m} />
+      <RecordingConsent m={m} />
+      {settings && <RoomSettings code={m.code} onClose={() => setSettings(false)} />}
       <footer className="call-bar">
         <div className="call-info">
           <span>{formatTime(clock)}</span>
@@ -267,6 +308,11 @@ function Call({ m }: { m: Meeting }) {
           <IconButton label={tr("call.copyLink")} className="dark" onClick={() => void navigator.clipboard.writeText(link).then(() => toast(t("home.linkCopied")))}>
             <Copy size={16} />
           </IconButton>
+          {m.isOwner && (
+            <IconButton label={lt("settings.open")} className="dark" onClick={() => setSettings(true)}>
+              <Settings size={16} />
+            </IconButton>
+          )}
         </div>
         <div className="call-controls">
           <MediaToggles m={m} />
@@ -274,6 +320,7 @@ function Call({ m }: { m: Meeting }) {
             <MonitorUp size={22} />
           </button>}
           <TranscriptButton m={m} />
+          <RecordButton m={m} signedIn={signedIn} />
           <button type="button" className="round-btn hangup" aria-label={tr("call.leave")} onClick={m.leave}>
             <PhoneOff size={22} />
           </button>

@@ -12,6 +12,7 @@ import "../mail/ai/write/aiWrite.css";
 import { ModelPicker, ModelsBar, NO_KEY_HINT, modelsReady, useModelDefaults, useProviderModels } from "../lib/ModelPicker";
 import { intlLocale } from "../lib/i18n";
 import { useT } from "./settings.i18n";
+import { useT as useLimitsT } from "./aiLimits.i18n";
 import { TranscriptionSection } from "./TranscriptionSettings";
 
 const KINDS = [
@@ -324,11 +325,14 @@ function ProviderSection({ data, onData }: SectionProps) {
 function FeaturesSection({ data, onData }: SectionProps) {
   const t = useT();
   const toast = useToast();
-  const key = JSON.stringify([data.features, data.allow_user_keys, data.monthly_tokens_per_user, data.org_instructions]);
+  const lt = useLimitsT();
+  const key = JSON.stringify([data.features, data.allow_user_keys, data.monthly_tokens_per_user, data.org_instructions, data.cache_ttl_days, data.triage_max_attempts]);
   const [features, setFeatures] = useState<AiFeatures>(data.features);
   const [allow, setAllow] = useState(data.allow_user_keys);
   const [limit, setLimit] = useState(String(data.monthly_tokens_per_user));
   const [instructions, setInstructions] = useState(data.org_instructions);
+  const [ttl, setTtl] = useState(String(data.cache_ttl_days));
+  const [attempts, setAttempts] = useState(String(data.triage_max_attempts));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -337,6 +341,8 @@ function FeaturesSection({ data, onData }: SectionProps) {
     setAllow(data.allow_user_keys);
     setLimit(String(data.monthly_tokens_per_user));
     setInstructions(data.org_instructions);
+    setTtl(String(data.cache_ttl_days));
+    setAttempts(String(data.triage_max_attempts));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
@@ -344,16 +350,22 @@ function FeaturesSection({ data, onData }: SectionProps) {
     JSON.stringify(features) !== JSON.stringify(data.features) ||
     allow !== data.allow_user_keys ||
     limit !== String(data.monthly_tokens_per_user) ||
-    instructions !== data.org_instructions;
+    instructions !== data.org_instructions ||
+    ttl !== String(data.cache_ttl_days) ||
+    attempts !== String(data.triage_max_attempts);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const lim = Number(limit || "0");
     if (!Number.isInteger(lim) || lim < 0) return setErr(t("ai.limit.invalid"));
+    const days = Number(ttl || "-1");
+    if (!Number.isInteger(days) || days < 0 || days > 3650) return setErr(lt("cacheTtlInvalid"));
+    const tries = Number(attempts || "0");
+    if (!Number.isInteger(tries) || tries < 1 || tries > 10) return setErr(lt("triageAttemptsInvalid"));
     setBusy(true);
     setErr(null);
     try {
-      onData(await adminAi.put({ features, allow_user_keys: allow, monthly_tokens_per_user: lim, org_instructions: instructions }));
+      onData(await adminAi.put({ features, allow_user_keys: allow, monthly_tokens_per_user: lim, org_instructions: instructions, cache_ttl_days: days, triage_max_attempts: tries }));
       toast(t("ai.toast.settingsSaved"));
     } catch (e2) {
       setErr(errMsg(e2));
@@ -390,6 +402,16 @@ function FeaturesSection({ data, onData }: SectionProps) {
         <label className="field">
           <span>{t("ai.monthlyLimit")}</span>
           <input value={limit} inputMode="numeric" onChange={(e) => setLimit(e.target.value.replace(/\D/g, ""))} maxLength={12} />
+        </label>
+        <label className="field">
+          <span>{lt("cacheTtl")}</span>
+          <input value={ttl} inputMode="numeric" onChange={(e) => setTtl(e.target.value.replace(/\D/g, ""))} maxLength={4} />
+          <span className="adm-hint">{lt("cacheTtlHint")}</span>
+        </label>
+        <label className="field">
+          <span>{lt("triageAttempts")}</span>
+          <input value={attempts} inputMode="numeric" onChange={(e) => setAttempts(e.target.value.replace(/\D/g, ""))} maxLength={2} />
+          <span className="adm-hint">{lt("triageAttemptsHint")}</span>
         </label>
         <label className="field">
           <span>{t("ai.orgInstructions")}</span>

@@ -174,7 +174,16 @@ pub struct AiConfig {
     pub org_instructions: String,
     /// Speech-to-text for meetings.
     pub transcription: Transcription,
+    /// Days a saved summary, translation or list of actions is reused (0 = until the message changes).
+    pub cache_ttl_days: u32,
+    /// Classification attempts per message when the provider fails (retried by the job queue).
+    pub triage_max_attempts: u32,
 }
+
+/// Defaults of [`AiConfig::cache_ttl_days`] and [`AiConfig::triage_max_attempts`].
+pub const DEFAULT_CACHE_TTL_DAYS: u32 = 30;
+pub const DEFAULT_TRIAGE_ATTEMPTS: u32 = 4;
+pub const MAX_TRIAGE_ATTEMPTS: u32 = 10;
 
 impl Default for AiConfig {
     fn default() -> Self {
@@ -186,8 +195,46 @@ impl Default for AiConfig {
             monthly_tokens_per_user: 0,
             org_instructions: String::new(),
             transcription: Transcription::default(),
+            cache_ttl_days: DEFAULT_CACHE_TTL_DAYS,
+            triage_max_attempts: DEFAULT_TRIAGE_ATTEMPTS,
         }
     }
+}
+
+// ---------- Long texts (map-reduce) ----------
+
+/// Splits `text` into pieces of at most `max` characters, cutting at the last paragraph break, line
+/// break, end of sentence or space that fits (in that order); a word longer than `max` is cut.
+/// Joining the pieces gives back the text without its leading and trailing whitespace.
+pub fn split_chunks(text: &str, max: usize) -> Vec<String> {
+    let max = max.max(1);
+    let mut out = Vec::new();
+    let mut rest = text.trim();
+    while !rest.is_empty() {
+        let Some((limit, _)) = rest.char_indices().nth(max) else {
+            out.push(rest.to_string());
+            break;
+        };
+        let window = &rest[..limit];
+        let cut = ["\n\n", "\n", ". ", "! ", "? ", "。", " "]
+            .iter()
+            .filter_map(|sep| window.rfind(sep).map(|i| i + sep.len()))
+            .find(|&i| i > limit / 3)
+            .unwrap_or(limit);
+        out.push(rest[..cut].trim_end().to_string());
+        rest = rest[cut..].trim_start();
+    }
+    out
+}
+
+/// Deletes saved writing results (summaries, translations, actions, quick replies) older than the
+/// organization's lifetime (`cache_ttl_days`; 0 keeps them until the message changes). Returns how many.
+pub async fn purge_expired_cache(db: &Db, now: i64) -> anyhow::Result<u64> {
+    let days = load(db).await?.cache_ttl_days;
+    if days == 0 {
+        return Ok(0);
+    }
+    Ok(sqlx::query("DELETE FROM ai_write_cache WHERE created_at < $1").bind(now - days as i64 * 86400).execute(db).await?.rows_affected())
 }
 
 pub async fn load(db: &Db) -> anyhow::Result<AiConfig> {
@@ -242,6 +289,10 @@ pub struct UserAi {
     /// Days without a reply before suggesting a follow-up (3 by default).
     #[serde(default)]
     pub followup_days: Option<u8>,
+    /// IANA time zone (`Europe/Madrid`) for dates of extracted actions and the daily digest; `None` =
+    /// the server's (see `crate::tz`).
+    #[serde(default)]
+    pub timezone: Option<String>,
 }
 
 pub async fn load_user(db: &Db, user_id: &str) -> anyhow::Result<UserAi> {
@@ -1087,6 +1138,19 @@ async fn openai(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn splits_long_text_at_boundaries() {
+        let text = "Uno dos tres. Cuatro cinco seis.\n\nSegundo párrafo con más palabras aquí. Y otra frase.";
+        let parts = split_chunks(text, 40);
+        assert!(parts.iter().all(|p| p.chars().count() <= 40), "{parts:?}");
+        assert_eq!(parts[0], "Uno dos tres. Cuatro cinco seis.");
+        assert_eq!(parts.join(" ").split_whitespace().collect::<Vec<_>>(), text.split_whitespace().collect::<Vec<_>>());
+        assert_eq!(split_chunks("  corto ", 100), vec!["corto"]);
+        assert_eq!(split_chunks("abcdefghij", 4), vec!["abcd", "efgh", "ij"]);
+        assert!(split_chunks("", 10).is_empty());
+    }
+
     use super::*;
 
     #[test]

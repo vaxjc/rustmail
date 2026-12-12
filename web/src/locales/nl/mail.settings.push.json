@@ -1,0 +1,20 @@
+{
+  "push.title": "Pushmeldingen",
+  "push.hint": "Ontvang op dit apparaat meldingen over belangrijke e-mail en mensen die wachten om aan je vergaderingen deel te nemen, ook als RustMail gesloten is.",
+  "push.on": "Aan op dit apparaat",
+  "push.off": "Uit",
+  "push.unsupported": "Deze browser kan geen pushmeldingen ontvangen.",
+  "push.denied": "De browser blokkeert meldingen voor deze site. Sta ze toe in de site-instellingen en probeer het opnieuw.",
+  "push.failed": "Pushmeldingen konden niet worden ingeschakeld.",
+  "push.test": "Test versturen",
+  "push.testSent": "Test verstuurd.",
+  "push.testNone": "Er is geen apparaat aangemeld.",
+  "push.devices": "Aangemelde apparaten",
+  "push.thisDevice": "dit apparaat",
+  "push.remove": "{name} verwijderen",
+  "push.removed": "Apparaat verwijderd.",
+  "tz.title": "Tijdzone",
+  "tz.hint": "Gebruikt voor de dagelijkse samenvatting, de datums in voorgestelde acties en de namen van opnames.",
+  "tz.browser": "Die van deze browser ({zone})",
+  "tz.saved": "Tijdzone opgeslagen."
+}

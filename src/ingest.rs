@@ -464,6 +464,9 @@ async fn handle_job(queue: &Queue, ingestor: &Ingestor, job: &Job) -> anyhow::Re
     if job.kind == crate::mbox::IMPORT_JOB {
         return crate::mbox::handle_job(ingestor, queue, job).await;
     }
+    if crate::meet_record::handles(&job.kind) {
+        return crate::meet_record::handle_job(ingestor, queue, job).await;
+    }
     if crate::meet_ai::handles(&job.kind) {
         return crate::meet_ai::handle_job(ingestor, queue, job).await;
     }

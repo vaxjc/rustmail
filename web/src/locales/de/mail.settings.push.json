@@ -1,0 +1,20 @@
+{
+  "push.title": "Push-Benachrichtigungen",
+  "push.hint": "Erhalte auf diesem Gerät Hinweise zu wichtigen E-Mails und zu Personen, die in deinen Besprechungen warten – auch wenn RustMail geschlossen ist.",
+  "push.on": "Auf diesem Gerät aktiviert",
+  "push.off": "Deaktiviert",
+  "push.unsupported": "Dieser Browser kann keine Push-Benachrichtigungen empfangen.",
+  "push.denied": "Der Browser blockiert Benachrichtigungen für diese Website. Erlaube sie in den Website-Einstellungen und versuche es erneut.",
+  "push.failed": "Push-Benachrichtigungen konnten nicht aktiviert werden.",
+  "push.test": "Test senden",
+  "push.testSent": "Test gesendet.",
+  "push.testNone": "Kein Gerät ist angemeldet.",
+  "push.devices": "Angemeldete Geräte",
+  "push.thisDevice": "dieses Gerät",
+  "push.remove": "{name} entfernen",
+  "push.removed": "Gerät entfernt.",
+  "tz.title": "Zeitzone",
+  "tz.hint": "Wird für die tägliche Zusammenfassung, die Daten in vorgeschlagenen Aktionen und die Namen von Aufnahmen verwendet.",
+  "tz.browser": "Zeitzone dieses Browsers ({zone})",
+  "tz.saved": "Zeitzone gespeichert."
+}
