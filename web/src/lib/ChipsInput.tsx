@@ -10,12 +10,15 @@ export function ChipsInput({
   placeholder,
   label,
   autoFocus,
+  validate = isEmail,
 }: {
   value: string[];
   onChange: (v: string[]) => void;
   placeholder?: string;
   label: string;
   autoFocus?: boolean;
+  /** Whether a chip is valid (invalid ones are shown in red). Default: an email address. */
+  validate?: (v: string) => boolean;
 }) {
   const tr = useT();
   const [text, setText] = useState("");
@@ -38,7 +41,7 @@ export function ChipsInput({
   return (
     <div className="chips">
       {value.map((v) => (
-        <span key={v} className={`chip${isEmail(v) ? "" : " invalid"}`} title={isEmail(v) ? v : tr("chips.invalid")}>
+        <span key={v} className={`chip${validate(v) ? "" : " invalid"}`} title={validate(v) ? v : tr("chips.invalid")}>
           {v}
           <button type="button" aria-label={tr("chips.remove", { value: v })} onClick={() => onChange(value.filter((x) => x !== v))}>
             <X size={12} />

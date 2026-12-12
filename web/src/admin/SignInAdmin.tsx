@@ -153,8 +153,15 @@ function SsoCard() {
           <span>{t("ssoAdmin.redirectUri")}</span>
           <CodeValue value={cfg.redirect_uri} copyLabel={t("action.copy")} />
         </div>
-        <div className="field">
-          <ChipsInput label={t("ssoAdmin.domains")} value={form.allowed_domains} onChange={(v) => set("allowed_domains", v)} placeholder={t("ssoAdmin.domainsPlaceholder")} />
+        <div className="field adm-chips">
+          <span>{t("ssoAdmin.domains")}</span>
+          <ChipsInput
+            label={t("ssoAdmin.domains")}
+            value={form.allowed_domains}
+            onChange={(v) => set("allowed_domains", v)}
+            placeholder={t("ssoAdmin.domainsPlaceholder")}
+            validate={isDomain}
+          />
           <small className="adm-hint">{t("ssoAdmin.domainsHint")}</small>
         </div>
         <label className="adm-check">
@@ -277,4 +284,9 @@ function FailuresCard() {
         ))}
     </section>
   );
+}
+
+/** A domain name such as company.com (the allowed-domains chips). */
+function isDomain(v: string): boolean {
+  return /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(v);
 }
