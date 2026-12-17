@@ -399,6 +399,8 @@ pub fn build_transport(r: &settings::Relay) -> anyhow::Result<AsyncSmtpTransport
 pub enum RelayError {
     /// The relay rejected the message for good (5xx): retrying won't help. Code and response text.
     Permanent { code: Option<u16>, message: String },
+    /// The message went out, but not to these recipients (each one with no further attempts).
+    Partial { failed: Vec<String>, message: String },
     /// Relay down, network, 4xx, no relay configured…: retried with backoff for up to 5 days.
     Temporary(anyhow::Error),
 }
@@ -406,7 +408,9 @@ pub enum RelayError {
 impl std::fmt::Display for RelayError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RelayError::Permanent { message, .. } => write!(f, "rejected by the sending server: {message}"),
+            RelayError::Partial { message, .. } | RelayError::Permanent { message, .. } => {
+                write!(f, "rejected by the sending server: {message}")
+            }
             RelayError::Temporary(e) => write!(f, "{e}"),
         }
     }
@@ -429,6 +433,15 @@ pub async fn deliver_remote(ing: &Ingestor, job: &OutboundJob) -> Result<(), Rel
             return Ok(());
         }
         return Ok(crate::direct_send::enqueue_outbound(&ing.db, ing.blobs.as_ref(), &job.blob_key, &job.from, &job.recipients).await?);
+    }
+    if let Some(r) = settings::relay(&ing.db).await?
+        && r.username == crate::cloudflare::OAUTH_RELAY_USER
+    {
+        let raw = ing.blobs.get(&job.blob_key).await?;
+        let raw = crate::direct_send::dkim::sign(&ing.db, &raw).await.unwrap_or(None).unwrap_or(raw);
+        crate::cloudflare::deliver(&ing.db, &crate::cloudflare::api_base(), &job.from, &job.recipients, raw).await?;
+        crate::metrics::count_sent("relay", job.recipients.len() as u64);
+        return Ok(());
     }
     let transport =
         relay_transport(ing).await?.ok_or_else(|| anyhow::anyhow!("no sending server configured (Admin → Sending and receiving)"))?;

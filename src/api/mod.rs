@@ -29,6 +29,7 @@ mod meet_transcripts;
 mod ops;
 mod privacy;
 mod protected;
+mod providers;
 mod push;
 mod recovery;
 pub(crate) mod security;
@@ -508,6 +509,12 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/domains/{id}/cloudflare", get(cloudflare::domain_status))
         .route("/admin/domains/{id}/cloudflare/receive", post(cloudflare::setup_receive))
         .route("/admin/domains/{id}/cloudflare/send", post(cloudflare::setup_send))
+        .route("/admin/domains/{id}/sending-setup", get(providers::domain_setup).post(providers::setup_domain))
+        .route("/admin/providers/resend/start", post(providers::start_resend))
+        .route("/admin/providers/resend/callback", get(providers::resend_callback))
+        .route("/admin/cloudflare/oauth", axum::routing::put(cloudflare::set_oauth_client))
+        .route("/admin/cloudflare/oauth/start", post(cloudflare::start_oauth))
+        .route("/admin/cloudflare/oauth/callback", get(cloudflare::oauth_callback))
         .route("/admin/cloudflare", get(cloudflare::get_connection).put(cloudflare::connect).delete(cloudflare::disconnect))
         .route("/admin/ai", get(ai::admin_get).put(ai::admin_put))
         .route("/admin/ai/test", post(ai::admin_test))

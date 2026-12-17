@@ -193,5 +193,6 @@
   "creds.domainsHint": "Rozdzielone przecinkami. Puste = dowolne (niezalecane). Ich klucze DKIM zostaną utworzone.",
   "creds.note": "Notatka (opcjonalnie)",
   "creds.notePlaceholder": "RustMail biura w Warszawie",
-  "creds.passwordHint": "Hasło jest generowane podczas tworzenia i pokazywane tylko raz."
+  "creds.passwordHint": "Hasło jest generowane podczas tworzenia i pokazywane tylko raz.",
+  "chooser.autoTip": "Chcesz, aby RustMail skonfigurował to za Ciebie? Otwórz swoją domenę w <link>Administracja → Domeny</link>."
 }

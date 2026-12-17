@@ -378,8 +378,7 @@ async fn upsert_txt(
 
 async fn domain_cloudflare(State(st): State<AppState>, _a: AdminUser, Path(id): Path<String>) -> ApiResult<Json<Value>> {
     let domain = domain_name(&st, &id).await?;
-    let conn = cloudflare_connection(&st).await?.ok_or_else(|| bad("Connect Cloudflare with an API token first"))?;
-    let cl = Client::new(&st.cfg.cloudflare_api, &conn.token);
+    let (_, cl) = super::cloudflare::client(&st).await?;
     let zone = cl
         .zone_for(&domain)
         .await

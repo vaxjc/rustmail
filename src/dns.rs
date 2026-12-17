@@ -187,6 +187,28 @@ pub fn evaluate(domain: &str, hostname: &str, mode: InboundMode, relay_host: Opt
     out
 }
 
+/// Name servers of the zone `domain` is in (its own or those of the closest parent that has them).
+pub async fn nameservers(domain: &str) -> Vec<String> {
+    let Ok(auth) = MessageAuthenticator::new_system_conf() else { return vec![] };
+    let mut name = domain.trim_end_matches('.');
+    while name.contains('.') {
+        if let Ok(Ok(l)) = tokio::time::timeout(TIMEOUT, auth.resolver().ns_lookup(format!("{name}."))).await {
+            let mut v: Vec<String> = l.iter().map(|n| n.to_string().trim_end_matches('.').to_ascii_lowercase()).collect();
+            if !v.is_empty() {
+                v.sort();
+                return v;
+            }
+        }
+        name = name.split_once('.').map(|(_, rest)| rest).unwrap_or("");
+    }
+    vec![]
+}
+
+/// Is the zone's DNS at Cloudflare?
+pub fn at_cloudflare(nameservers: &[String]) -> bool {
+    !nameservers.is_empty() && nameservers.iter().all(|n| n.ends_with(".ns.cloudflare.com"))
+}
+
 /// Real DNS lookup (system resolver). A lookup failure counts as "not published".
 pub async fn lookup(domain: &str, hostname: &str, mode: InboundMode) -> anyhow::Result<Published> {
     let auth = MessageAuthenticator::new_system_conf()?;

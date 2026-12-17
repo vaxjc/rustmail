@@ -82,6 +82,8 @@ Available (see [Security → Vault and PGP](security.md#vault-and-pgp)). Pending
 | Missing | Current situation |
 | --- | --- |
 | Cloudflare Email Service | Automatic sending setup uses Cloudflare's Email Service API, which is in beta and may change. Two of the permissions preselected by the token-creation link (Email Routing rules and Email Sending) use unverified identifiers: if they don't appear checked, add them by hand. |
+| Mail subdomains in Cloudflare | Cloudflare needs one rule per address (200 per zone): `+tag` variants, a RustMail catch-all and the return addresses of forwarded mail don't arrive on a subdomain. |
+| Automatic setup of sending services | Resend, SendGrid, Mailgun, Postmark and Amazon SES. Brevo and ZeptoMail are configured by hand, and there's no CLI command for it yet. |
 | Automatic backups | Scheduled encrypted backups go to S3/R2 or to a local directory (`RUSTMAIL_BACKUP_DIR`), not to SFTP or other remote targets directly, and don't include blobs that are already in S3/R2 (they stay in the bucket); restoring is CLI-only, with the server stopped (see [Backups and upgrades](backups-and-upgrades.md#encrypted-rustmail-backups)). |
 | S3 for mail | Original messages and attachments are always stored on local disk; only Drive can use S3-compatible storage (AWS S3, Cloudflare R2, MinIO). |
 | Multiple servers | A single process; no high availability or secondary MX. |

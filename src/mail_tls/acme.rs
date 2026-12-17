@@ -349,10 +349,9 @@ async fn account(db: &Db, settings: &AcmeSettings) -> anyhow::Result<Account> {
 
 /// Cloudflare connected and with the MX's zone: (client, zone id).
 async fn cloudflare_for(hub: &TlsHub, db: &Db) -> anyhow::Result<Option<(cloudflare::Client, String)>> {
-    let Some(conn) = settings::get::<cloudflare::Connection>(db, cloudflare::SETTINGS_KEY).await? else {
+    let Some((_, cl)) = cloudflare::open(db, &hub.options().cloudflare_api).await? else {
         return Ok(None);
     };
-    let cl = cloudflare::Client::new(&hub.options().cloudflare_api, &conn.token);
     Ok(cl.zone_for(hub.hostname()).await.map_err(|e| anyhow::anyhow!(e.message))?.map(|z| (cl, z.id)))
 }
 

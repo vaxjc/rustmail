@@ -1,8 +1,11 @@
 //! Automatic setup with Cloudflare (admins only).
 //!
 //! - `GET/PUT/DELETE /api/admin/cloudflare`: connect with an API token and list its zones.
+//! - `PUT /api/admin/cloudflare/oauth`, `POST …/oauth/start`, `GET …/oauth/callback`: "Connect with
+//!   Cloudflare" (OAuth with PKCE, see `crate::connect`) instead of pasting a token.
 //! - `GET /api/admin/domains/{id}/cloudflare`: the domain's receiving and sending status in Cloudflare.
-//! - `POST /api/admin/domains/{id}/cloudflare/receive`: Email Routing + Worker + catch-all rule.
+//! - `POST /api/admin/domains/{id}/cloudflare/receive`: Email Routing + Worker + catch-all rule (or one rule
+//!   per address if the domain is below the zone: Cloudflare's catch-all only covers the zone itself).
 //! - `POST /api/admin/domains/{id}/cloudflare/send`: Email Service subdomain + DNS (+ relay).
 //!
 //! Setup steps always return a `steps` list with what was done, so that a failure halfway
@@ -11,13 +14,16 @@
 use super::{AdminUser, ApiError, ApiResult, AppState, bad, not_found};
 use crate::{
     cloudflare::{self, Client, Connection, DnsRecord, Zone},
+    connect, oidc,
     settings::{self, InboundMode, Relay, Security},
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
+    response::{IntoResponse, Redirect, Response},
 };
+use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -31,10 +37,12 @@ async fn connection(st: &AppState) -> ApiResult<Option<Connection>> {
     Ok(settings::get::<Connection>(&st.db, KEY).await?)
 }
 
-async fn client(st: &AppState) -> ApiResult<(Connection, Client)> {
-    let c = connection(st).await?.ok_or_else(|| bad("Connect Cloudflare with an API token first"))?;
-    let cl = Client::new(&st.cfg.cloudflare_api, &c.token);
-    Ok((c, cl))
+/// The connection with a ready client (the OAuth token is renewed if needed).
+pub(super) async fn client(st: &AppState) -> ApiResult<(Connection, Client)> {
+    cloudflare::open(&st.db, &st.cfg.cloudflare_api)
+        .await
+        .map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e.to_string()))?
+        .ok_or_else(|| bad("Connect Cloudflare first"))
 }
 
 async fn domain_name(st: &AppState, id: &str) -> ApiResult<String> {
@@ -50,17 +58,27 @@ fn zone_json(z: &Zone) -> Value {
 }
 
 async fn status_json(st: &AppState) -> ApiResult<Value> {
+    let oauth = json!({
+        "client_id": client_id(st).await?,
+        "from_env": env_client_id().is_some(),
+        "redirect_uri": redirect_uri(st),
+    });
     let Some(c) = connection(st).await? else {
-        return Ok(json!({"connected": false}));
+        return Ok(json!({"connected": false, "oauth": oauth}));
     };
-    let cl = Client::new(&st.cfg.cloudflare_api, &c.token);
-    let (zones, error) = match cl.zones().await {
-        Ok(z) => (z.iter().map(zone_json).collect::<Vec<_>>(), None),
-        Err(e) => (vec![], Some(e.message)),
+    let (zones, error) = match client(st).await {
+        Ok((_, cl)) => match cl.zones().await {
+            Ok(z) => (z.iter().map(zone_json).collect::<Vec<_>>(), None),
+            Err(e) => (vec![], Some(e.message)),
+        },
+        Err(e) => (vec![], Some(e.1)),
     };
     Ok(json!({
         "connected": true,
-        "token_hint": cloudflare::token_hint(&c.token),
+        "method": if c.oauth.is_some() { "oauth" } else { "token" },
+        "oauth": oauth,
+        // An OAuth access token changes every few minutes: showing its end would be meaningless.
+        "token_hint": if c.oauth.is_some() { String::new() } else { cloudflare::token_hint(&c.token) },
         "worker_name": c.worker_name,
         "zones": zones,
         "error": error,
@@ -104,13 +122,210 @@ pub async fn connect(State(st): State<AppState>, _a: AdminUser, Json(b): Json<Co
     if zones.is_empty() {
         return Err(bad("The token works but can't see any zone: under “Zone Resources” choose your domains (or “All zones”)"));
     }
-    settings::set(&st.db, KEY, &Connection { token, worker_name }).await?;
+    let old = connection(&st).await?;
+    settings::set(&st.db, KEY, &Connection::with_token(token.clone(), worker_name)).await?;
+    if let Some(old) = old.filter(|c| c.oauth.is_some()) {
+        // Sending went through the OAuth grant: it goes on with the token, over SMTP.
+        if sends_with_oauth(&st).await? {
+            settings::set(&st.db, settings::RELAY, &relay_for(&Connection::with_token(token, String::new()))).await?;
+        }
+        revoke(&st, &old).await;
+    }
     Ok(Json(status_json(&st).await?))
 }
 
+async fn sends_with_oauth(st: &AppState) -> ApiResult<bool> {
+    Ok(settings::relay(&st.db).await?.is_some_and(|r| r.username == cloudflare::OAUTH_RELAY_USER))
+}
+
+fn relay_for(c: &Connection) -> Relay {
+    let oauth = c.oauth.is_some();
+    Relay {
+        host: cloudflare::SMTP_HOST.into(),
+        port: 465,
+        username: if oauth { cloudflare::OAUTH_RELAY_USER.into() } else { "api_token".into() },
+        password: if oauth { String::new() } else { c.token.clone() },
+        security: Security::Tls,
+    }
+}
+
+/// Takes the permission back in Cloudflare (best effort: it may be expired or revoked already).
+async fn revoke(st: &AppState, c: &Connection) {
+    let Some(o) = &c.oauth else { return };
+    let url = format!("{}/oauth2/revoke", cloudflare::auth_base(&st.cfg.cloudflare_api));
+    for t in o.refresh_token.iter().chain([&c.token]) {
+        if let Err(e) = connect::revoke(&url, &o.client_id, t).await {
+            tracing::warn!(error = %e, "couldn't revoke the Cloudflare authorization");
+        }
+    }
+}
+
 pub async fn disconnect(State(st): State<AppState>, _a: AdminUser) -> ApiResult<Json<Value>> {
+    let c = connection(&st).await?;
+    // With OAuth, sending depends on the connection: without it that relay could never work.
+    if sends_with_oauth(&st).await? {
+        settings::remove(&st.db, settings::RELAY).await?;
+    }
     settings::remove(&st.db, KEY).await?;
-    Ok(Json(json!({"connected": false})))
+    if let Some(c) = c {
+        revoke(&st, &c).await;
+    }
+    Ok(Json(status_json(&st).await?))
+}
+
+// ---------- "Connect with Cloudflare" (OAuth) ----------
+
+const CLIENT_ID_KEY: &str = "cloudflare_oauth_client";
+const STATE_COOKIE: &str = "cf_oauth_state";
+const OAUTH_PATH: &str = "/api/admin/cloudflare/oauth";
+/// Only what the setup uses. Nothing that could create other tokens.
+const SCOPES: &str =
+    "zone.read dns.write zone-settings.write email-routing-rule.write workers-scripts.write email-sending.write offline_access";
+
+fn env_client_id() -> Option<String> {
+    crate::envvar::var("RUSTMAIL_CLOUDFLARE_CLIENT_ID").ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+async fn client_id(st: &AppState) -> ApiResult<Option<String>> {
+    Ok(match env_client_id() {
+        Some(c) => Some(c),
+        None => settings::get::<String>(&st.db, CLIENT_ID_KEY).await?,
+    })
+}
+
+fn redirect_uri(st: &AppState) -> String {
+    format!("{}{OAUTH_PATH}/callback", st.cfg.base_url.trim_end_matches('/'))
+}
+
+#[derive(Deserialize)]
+pub struct OauthClientInput {
+    /// Empty = forget it.
+    client_id: String,
+}
+
+/// Saves the id of the OAuth client the admin created in their Cloudflare account (it isn't a secret).
+pub async fn set_oauth_client(State(st): State<AppState>, _a: AdminUser, Json(b): Json<OauthClientInput>) -> ApiResult<Json<Value>> {
+    if env_client_id().is_some() {
+        return Err(bad("The client ID is set with RUSTMAIL_CLOUDFLARE_CLIENT_ID: change it there"));
+    }
+    let id = b.client_id.trim();
+    if id.is_empty() {
+        settings::remove(&st.db, CLIENT_ID_KEY).await?;
+    } else if id.len() > 200 || !id.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+        return Err(bad("That doesn't look like a client ID"));
+    } else {
+        settings::set(&st.db, CLIENT_ID_KEY, &id).await?;
+    }
+    Ok(Json(status_json(&st).await?))
+}
+
+#[derive(Deserialize)]
+pub struct OauthStartInput {
+    /// Page of the web app to go back to.
+    #[serde(default)]
+    next: Option<String>,
+}
+
+pub(super) fn state_cookie(st: &AppState, name: &'static str, path: &'static str, state: String) -> Cookie<'static> {
+    Cookie::build((name, state))
+        .http_only(true)
+        .same_site(SameSite::Lax)
+        .secure(st.cfg.secure_cookies)
+        .path(path)
+        .max_age(time::Duration::seconds(oidc::REQUEST_SECS))
+        .build()
+}
+
+pub async fn start_oauth(
+    State(st): State<AppState>,
+    _a: AdminUser,
+    jar: CookieJar,
+    Json(b): Json<OauthStartInput>,
+) -> ApiResult<(CookieJar, Json<Value>)> {
+    let id = client_id(&st).await?.ok_or_else(|| bad("Enter the OAuth client ID first"))?;
+    let (state, url) = connect::start(
+        &st.db,
+        &connect::Request {
+            service: "cloudflare",
+            authorize_url: &format!("{}/oauth2/auth", cloudflare::auth_base(&st.cfg.cloudflare_api)),
+            client_id: &id,
+            scope: SCOPES,
+            redirect_uri: &redirect_uri(&st),
+            next: &oidc::safe_next(b.next.as_deref()),
+        },
+    )
+    .await?;
+    Ok((jar.add(state_cookie(&st, STATE_COOKIE, OAUTH_PATH, state)), Json(json!({"url": url}))))
+}
+
+#[derive(Deserialize, Default)]
+pub struct CallbackQuery {
+    #[serde(default)]
+    pub code: Option<String>,
+    #[serde(default)]
+    pub state: Option<String>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+/// `path` with one more query parameter.
+pub(super) fn with_param(path: &str, key: &str, value: &str) -> String {
+    format!("{path}{}{key}={value}", if path.contains('?') { '&' } else { '?' })
+}
+
+/// The browser comes back from Cloudflare. A `GET` by protocol: it only acts on an authorization this
+/// same browser started (cookie = `state`, single-use), like the single sign-on one.
+pub async fn oauth_callback(State(st): State<AppState>, _a: AdminUser, jar: CookieJar, Query(q): Query<CallbackQuery>) -> Response {
+    let cookie = jar.get(STATE_COOKIE).map(|c| c.value().to_string());
+    let jar = jar.remove(Cookie::build(STATE_COOKIE).path(OAUTH_PATH).build());
+    let (next, result) = finish_oauth(&st, cookie, q).await;
+    let to = match result {
+        Ok(()) => with_param(&next, "cloudflare", "connected"),
+        Err(code) => with_param(&next, "cloudflare", code),
+    };
+    (jar, Redirect::to(&to)).into_response()
+}
+
+async fn finish_oauth(st: &AppState, cookie: Option<String>, q: CallbackQuery) -> (String, Result<(), &'static str>) {
+    let fallback = "/admin/domains".to_string();
+    let state = match (q.state, cookie) {
+        (Some(s), Some(c)) if !s.is_empty() && s == c => s,
+        _ => return (fallback, Err("expired")),
+    };
+    let Ok(Some((id, verifier, next))) = connect::take(&st.db, "cloudflare", &state).await else { return (fallback, Err("expired")) };
+    if q.error.is_some() {
+        return (next, Err("denied"));
+    }
+    let Some(code) = q.code.filter(|c| !c.is_empty() && c.len() <= 4096) else { return (next, Err("failed")) };
+    let r: anyhow::Result<bool> = async {
+        let url = format!("{}/oauth2/token", cloudflare::auth_base(&st.cfg.cloudflare_api));
+        let t = connect::exchange(&url, &id, &code, &redirect_uri(st), &verifier).await?;
+        if Client::new(&st.cfg.cloudflare_api, &t.access_token).zones().await?.is_empty() {
+            return Ok(false);
+        }
+        let old = settings::get::<Connection>(&st.db, KEY).await?;
+        let c = Connection {
+            token: t.access_token,
+            worker_name: old.map(|c| c.worker_name).unwrap_or_else(|| cloudflare::DEFAULT_WORKER.into()),
+            oauth: Some(cloudflare::OAuthGrant {
+                client_id: id,
+                refresh_token: t.refresh_token,
+                expires_at: crate::util::now() + t.expires_in,
+            }),
+            accounts: Default::default(),
+        };
+        settings::set(&st.db, KEY, &c).await?;
+        Ok(true)
+    }
+    .await;
+    match r {
+        Ok(true) => (next, Ok(())),
+        Ok(false) => (next, Err("no_zones")),
+        Err(e) => {
+            tracing::warn!(error = %e, "Connect with Cloudflare: the authorization failed");
+            (next, Err("failed"))
+        }
+    }
 }
 
 /// Result of a partial check: the value or the error as text, without cutting off the rest.
@@ -135,7 +350,17 @@ async fn sending_records(cl: &Client, zone: &str, tag: &str) -> Result<Vec<(DnsR
     let mut out = Vec::new();
     for r in wanted {
         let existing = cl.dns_records(zone, &r.kind, &r.name).await?;
-        let present = existing.iter().any(|e| e.same(&r));
+        let text = |s: &str| s.trim_matches('"').to_ascii_lowercase();
+        let want = text(&r.content);
+        // An SPF merged with another provider's, or the owner's own DMARC policy, count as published.
+        let present = existing.iter().any(|e| {
+            let have = text(&e.content);
+            e.same(&r)
+                || (want.starts_with("v=spf1")
+                    && have.starts_with("v=spf1")
+                    && cloudflare::includes_of(&want).iter().all(|i| have.contains(i)))
+                || (want.starts_with("v=dmarc1") && have.starts_with("v=dmarc1"))
+        });
         out.push((r, present));
     }
     Ok(out)
@@ -161,18 +386,33 @@ pub async fn domain_status(State(st): State<AppState>, _a: AdminUser, Path(id): 
     let z = &zone.id;
 
     let routing = cl.routing(z).await;
-    let routing_dns = cl.routing_dns(z).await;
+    let routing_dns = cl.routing_dns(&zone, &domain).await;
+    let below = !zone.name.eq_ignore_ascii_case(&domain);
     let conflicts = conflicting_mx(&cl, z, &domain).await;
-    let catch_all = cl.catch_all(z).await.map(|r| r.points_to_worker(&c.worker_name));
+    // The zone's catch-all doesn't cover domains below it: there, one rule per address.
+    let delivery = if below {
+        let wanted = cloudflare::addresses(&st.db, &domain).await?;
+        cl.rules(z).await.map(|rules| {
+            let to_worker = |a: &String| rules.iter().any(|r| r.address().as_ref() == Some(a) && r.points_to_worker(&c.worker_name));
+            let missing: Vec<&String> = wanted.iter().filter(|a| !to_worker(a)).collect();
+            (missing.is_empty(), json!({"total": wanted.len(), "missing": missing}))
+        })
+    } else {
+        cl.catch_all(z).await.map(|r| {
+            let ok = r.points_to_worker(&c.worker_name);
+            (ok, json!(ok))
+        })
+    };
     let worker = match zone.account.as_ref() {
         Some(a) => cl.worker_exists(&a.id, &c.worker_name).await,
         None => Err(cloudflare::CfError { status: 0, codes: vec![], message: "The zone doesn't report its account".into() }),
     };
     let mode = settings::inbound_mode(&st.db).await?;
-    let receive_ready = routing.as_ref().is_ok_and(|r| r.enabled)
+    // For a domain below the zone, its own MX records tell whether routing is on.
+    let receive_ready = (below || routing.as_ref().is_ok_and(|r| r.enabled))
         && routing_dns.as_ref().is_ok_and(|(_, missing)| missing.is_empty())
         && conflicts.as_ref().is_ok_and(|c| c.is_empty())
-        && catch_all.as_ref().is_ok_and(|ok| *ok)
+        && delivery.as_ref().is_ok_and(|(ok, _)| *ok)
         && worker.as_ref().is_ok_and(|ok| *ok)
         && mode == InboundMode::Cloudflare;
 
@@ -185,7 +425,16 @@ pub async fn domain_status(State(st): State<AppState>, _a: AdminUser, Path(id): 
         ),
         _ => json!({"ok": true, "value": []}),
     };
-    let relay_is_cf = settings::relay(&st.db).await?.is_some_and(|r| r.host == cloudflare::SMTP_HOST);
+    let direct = crate::direct_send::send_mode(&st.db).await? == crate::direct_send::SendMode::Direct;
+    let relay = settings::relay(&st.db).await?;
+    let relay_is_cf = !direct && relay.as_ref().is_some_and(|r| r.host == cloudflare::SMTP_HOST);
+    // What sends today, if it isn't Cloudflare: replacing it is always the admin's decision.
+    let other_relay = match relay {
+        _ if direct => Some(st.cfg.hostname.clone()),
+        Some(r) => Some(r.host),
+        None => st.ing.relay_url.as_ref().map(|_| "RUSTMAIL_RELAY_URL".to_string()),
+    }
+    .filter(|_| !relay_is_cf);
     let send_ready = matches!(&subdomain, Ok(Some(_)))
         && send_records["ok"] == true
         && send_records["value"].as_array().is_some_and(|v| v.iter().all(|r| r["present"] == true))
@@ -201,7 +450,9 @@ pub async fn domain_status(State(st): State<AppState>, _a: AdminUser, Path(id): 
             "routing": part(routing),
             "dns": part(routing_dns.map(|(records, missing)| json!({"records": records, "missing": missing}))),
             "conflicting_mx": part(conflicts),
-            "catch_all_to_worker": part(catch_all),
+            "below_zone": below,
+            "catch_all_to_worker": if below { Value::Null } else { part(delivery.as_ref().map(|d| d.1.clone()).map_err(Clone::clone)) },
+            "address_rules": if below { part(delivery.map(|d| d.1)) } else { Value::Null },
             "worker_deployed": part(worker),
             "inbound_mode": mode,
         },
@@ -210,21 +461,38 @@ pub async fn domain_status(State(st): State<AppState>, _a: AdminUser, Path(id): 
             "subdomain": part(subdomain),
             "records": send_records,
             "relay_is_cloudflare": relay_is_cf,
+            "other_relay": other_relay,
         },
     })))
 }
 
-struct Steps(Vec<Value>);
+/// Publishes a record and notes down what was done.
+pub(super) async fn publish_step(cl: &Client, zone: &str, r: &DnsRecord, steps: &mut Steps) -> Result<(), cloudflare::CfError> {
+    let label = format!("{} {}", r.kind, r.name);
+    match cloudflare::publish(cl, zone, r).await? {
+        cloudflare::Published::Already => steps.skip("dns", format!("{label} was already published")),
+        cloudflare::Published::Created => steps.ok("dns", format!("Published {label}")),
+        cloudflare::Published::Merged(v) => steps.ok("dns", format!("Added to the SPF record of {}: {v}", r.name)),
+        cloudflare::Published::Conflict(why) => steps.warn("dns", why),
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+pub(super) struct Steps(pub(super) Vec<Value>);
 
 impl Steps {
-    fn ok(&mut self, step: &str, detail: impl Into<String>) {
+    pub(super) fn ok(&mut self, step: &str, detail: impl Into<String>) {
         self.0.push(json!({"step": step, "status": "ok", "detail": detail.into()}));
     }
-    fn skip(&mut self, step: &str, detail: impl Into<String>) {
+    pub(super) fn skip(&mut self, step: &str, detail: impl Into<String>) {
         self.0.push(json!({"step": step, "status": "skip", "detail": detail.into()}));
     }
-    fn warn(&mut self, step: &str, detail: impl Into<String>) {
+    pub(super) fn warn(&mut self, step: &str, detail: impl Into<String>) {
         self.0.push(json!({"step": step, "status": "warn", "detail": detail.into()}));
+    }
+    pub(super) fn error(&mut self, step: &str, detail: &str) {
+        self.0.push(json!({"step": step, "status": "error", "detail": detail}));
     }
     fn fail(mut self, step: &str, e: cloudflare::CfError) -> Json<Value> {
         self.0.push(json!({"step": step, "status": "error", "detail": e.message}));
@@ -233,6 +501,40 @@ impl Steps {
     fn done(self) -> Json<Value> {
         Json(json!({"ok": true, "steps": self.0}))
     }
+}
+
+/// Enables Email Routing on `domain`. If it's below the zone, makes sure the zone's own mail isn't
+/// touched: MX records Cloudflare might add to the zone itself are taken back.
+async fn enable_routing(cl: &Client, zone: &Zone, domain: &str) -> Result<(), cloudflare::CfError> {
+    let z = zone.id.as_str();
+    if zone.name.eq_ignore_ascii_case(domain) {
+        return cl.enable_routing(z, &zone.name).await.map(|_| ());
+    }
+    let before: Vec<Option<String>> = cl.dns_records(z, "MX", &zone.name).await?.into_iter().map(|r| r.id).collect();
+    cl.enable_routing(z, domain).await?;
+    let added: Vec<DnsRecord> = cl
+        .dns_records(z, "MX", &zone.name)
+        .await?
+        .into_iter()
+        .filter(|r| cloudflare::is_routing_mx(&r.content) && !before.contains(&r.id))
+        .collect();
+    if added.is_empty() {
+        return Ok(());
+    }
+    let _ = cl.unlock_routing_dns(z, &zone.name).await;
+    for r in &added {
+        if let Some(id) = &r.id {
+            cl.delete_dns(z, id).await?;
+        }
+    }
+    Err(cloudflare::CfError {
+        status: 0,
+        codes: vec![],
+        message: format!(
+            "Cloudflare added its MX records to {} instead of only to {domain}. They've been removed so as not to affect its mail: turn on Email Routing for {domain} in the Cloudflare dashboard and try again",
+            zone.name
+        ),
+    })
 }
 
 #[derive(Deserialize)]
@@ -290,30 +592,53 @@ pub async fn setup_receive(
         steps.ok("mx", format!("Borrado MX {} {}", r.priority.unwrap_or(0), r.content));
     }
 
-    let enabled = cl.routing(z).await.map(|r| r.enabled).unwrap_or(false);
-    let missing = cl.routing_dns(z).await.map(|(_, m)| m.len()).unwrap_or(1);
+    let below = !zone.name.eq_ignore_ascii_case(&domain);
+    let enabled = cl.routing(z).await.map(|r| r.enabled).unwrap_or(false)
+        || (below && cloudflare::routed_subdomains(&st.db).await?.contains_key(&domain));
+    let missing = cl.routing_dns(&zone, &domain).await.map(|(_, m)| m.len()).unwrap_or(1);
     if enabled && missing == 0 {
         steps.skip("routing", "Email Routing was already active with its records");
+    } else if let Err(e) = enable_routing(&cl, &zone, &domain).await {
+        return Ok(steps.fail("routing", e));
     } else {
-        if let Err(e) = cl.enable_routing(z, &zone.name).await {
-            return Ok(steps.fail("routing", e));
-        }
-        steps.ok("routing", "Email Routing enabled; Cloudflare published its MX and SPF records");
+        steps.ok("routing", format!("Email Routing enabled for {domain}; Cloudflare published its MX and SPF records"));
     }
 
-    match cl.catch_all(z).await {
-        Ok(rule) if rule.points_to_worker(&c.worker_name) => {
-            steps.skip("catch_all", "The catch-all rule was already sending mail to the Worker");
+    if below {
+        // The zone's catch-all (and the mail of the zone itself) is left alone.
+        let wanted = cloudflare::addresses(&st.db, &domain).await?;
+        let r = match cloudflare::sync_rules(&cl, z, &c.worker_name, &domain, &wanted).await {
+            Ok(r) => r,
+            Err(e) => return Ok(steps.fail("rules", e)),
+        };
+        cloudflare::mark_routed(&st.db, &domain, &wanted).await?;
+        if r.created + r.deleted == 0 {
+            steps.skip("rules", "Every address already had its rule to the Worker");
+        } else {
+            steps.ok("rules", format!("{} addresses of {domain} go to the Worker; new ones are added on their own", wanted.len()));
         }
-        _ => {
-            if let Err(e) = cl.set_catch_all_worker(z, &c.worker_name).await {
-                return Ok(steps.fail("catch_all", e));
+        if !r.kept.is_empty() {
+            steps.warn(
+                "rules",
+                format!("Not delivered to RustMail, because another rule of yours handles them or they're too long: {}", r.kept.join(", ")),
+            );
+        }
+        steps.warn(
+            "rules",
+            format!("{domain} is below the zone {}: Cloudflare needs one rule per address (200 at most), so a catch-all mailbox and user+tag addresses don't receive there", zone.name),
+        );
+    } else {
+        match cl.catch_all(z).await {
+            Ok(rule) if rule.points_to_worker(&c.worker_name) => {
+                steps.skip("catch_all", "The catch-all rule was already sending mail to the Worker");
             }
-            steps.ok("catch_all", format!("All mail for {} goes to the Worker; RustMail rejects mailboxes that don't exist", zone.name));
+            _ => {
+                if let Err(e) = cl.set_catch_all_worker(z, &c.worker_name).await {
+                    return Ok(steps.fail("catch_all", e));
+                }
+                steps.ok("catch_all", format!("All mail for {domain} goes to the Worker; RustMail rejects mailboxes that don't exist"));
+            }
         }
-    }
-    if zone.name != domain {
-        steps.warn("catch_all", format!("The catch-all rule for zone {} also covers other subdomains", zone.name));
     }
 
     settings::set(&st.db, settings::INBOUND_MODE, &InboundMode::Cloudflare).await?;
@@ -362,47 +687,26 @@ pub async fn setup_send(
         Ok(r) => r,
         Err(e) => return Ok(steps.fail("dns", e)),
     };
-    for (r, present) in records {
-        let label = format!("{} {}", r.kind, r.name);
-        if present {
-            steps.skip("dns", format!("{label} was already published"));
-            continue;
-        }
-        // Two SPF records on the same name invalidate both: the second isn't created, a warning is shown.
-        if r.kind.eq_ignore_ascii_case("TXT") && r.content.trim_matches('"').starts_with("v=spf1") {
-            let txt = match cl.dns_records(z, "TXT", &r.name).await {
-                Ok(t) => t,
-                Err(e) => return Ok(steps.fail("dns", e)),
-            };
-            if let Some(spf) = txt.iter().find(|t| t.content.trim_matches('"').starts_with("v=spf1")) {
-                steps.warn(
-                    "dns",
-                    format!(
-                        "{} already has an SPF record ({}); add what Cloudflare asks for by hand: {}",
-                        r.name,
-                        spf.content.trim_matches('"'),
-                        r.content.trim_matches('"')
-                    ),
-                );
-                continue;
-            }
-        }
-        if let Err(e) = cl.create_dns(z, &r).await {
+    for (r, _) in records {
+        if let Err(e) = publish_step(&cl, z, &r, &mut steps).await {
             return Ok(steps.fail("dns", e));
         }
-        steps.ok("dns", format!("Publicado {label}"));
+    }
+    if let Some(a) = &zone.account {
+        cloudflare::remember_account(&st.db, &domain, &a.id).await?;
     }
 
     if b.set_relay {
-        let relay = Relay {
-            host: cloudflare::SMTP_HOST.into(),
-            port: 465,
-            username: "api_token".into(),
-            password: c.token.clone(),
-            security: Security::Tls,
-        };
-        settings::set(&st.db, settings::RELAY, &relay).await?;
-        steps.ok("relay", "Outgoing server: Cloudflare Email Service (smtp.mx.cloudflare.net:465)");
+        settings::set(&st.db, settings::RELAY, &relay_for(&c)).await?;
+        crate::direct_send::set_send_mode(&st.db, crate::direct_send::SendMode::Relay).await?;
+        steps.ok(
+            "relay",
+            if c.oauth.is_some() {
+                "Outgoing server: Cloudflare Email Service (through its API)"
+            } else {
+                "Outgoing server: Cloudflare Email Service (smtp.mx.cloudflare.net:465)"
+            },
+        );
     }
     Ok(steps.done())
 }

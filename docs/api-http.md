@@ -146,6 +146,8 @@ This way, a leaked key cannot create more keys, change its owner's password, sig
 | | `PUT /api/admin/sending` (`{mode?, settings?}`), `POST …/pause`, `POST …/resume`, `POST …/test` (`{to}`), `POST …/queue/{id}/retry`, `DELETE …/queue/{id}`, `POST`/`PATCH`/`DELETE …/dkim[/{id}]`, `POST`/`PATCH`/`DELETE …/credentials[/{id}]` | Change the mode, pause, test, retry or delete, generate and activate DKIM keys, create credentials (the password is returned only when created). | `admin` |
 | | `GET /api/admin/cloudflare`, `GET /api/admin/domains/{id}/cloudflare` | Cloudflare connection and a domain's status (owner must be an administrator). | `read` |
 | | `PUT`/`DELETE /api/admin/cloudflare`, `POST /api/admin/domains/{id}/cloudflare/receive`, `…/send` | Connect the token and set up receiving and sending. See [Cloudflare](#set-up-cloudflare). | `admin` |
+| | `GET /api/admin/domains/{id}/sending-setup` | Sending services RustMail can set up (owner must be an administrator). | `read` |
+| | `POST /api/admin/domains/{id}/sending-setup` | Set up Resend, SendGrid, Mailgun, Postmark or SES. See [Sending service](#set-up-a-sending-service). | `admin` |
 | AI | `GET /api/ai/status` | Whether you can use AI, with what, and how much you have spent. | `read` |
 | | `POST /api/ai/write/*` | Compose, rewrite, quick replies, summary, translation and actions. See [AI](#ai). | `write` (the summary `GET`, `read`) |
 | | `/api/ai/organize/*` | Triage, priority, notifications, AI rules, daily digest, follow-ups, AI search and cleanup. | `read` / `write` |
@@ -430,14 +432,36 @@ curl -sS -X POST "$RUSTMAIL_URL/api/admin/domains/dom_…/cloudflare/send" "${H[
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/admin/cloudflare` | `{connected, token_hint, worker_name, zones, error}`; when not connected, `{connected: false}`. |
+| `GET /api/admin/cloudflare` | `{connected, method: "oauth" \| "token", oauth: {client_id, from_env, redirect_uri}, token_hint, worker_name, zones, error}`; when not connected, only `connected: false` and `oauth`. |
 | `PUT /api/admin/cloudflare` | `{token, worker_name?}`. `400` if the token cannot see any zone; `502` if Cloudflare rejects it. |
-| `DELETE /api/admin/cloudflare` | Forgets the token; what is already configured in Cloudflare keeps working. |
-| `GET /api/admin/domains/{id}/cloudflare` | Live status: `receive` (Email Routing, DNS, third-party MX records, catch-all, Worker, mode) and `send` (subdomain, records, relay). Each check carries its `ok` or its `error`. `zone: null` if the token cannot see the zone. |
+| `DELETE /api/admin/cloudflare` | Forgets the token; what is already configured in Cloudflare keeps working. With OAuth it gives the permission back and, if you were sending through it, removes that sending server. |
+| `PUT /api/admin/cloudflare/oauth` | `{client_id}`: the ID of your OAuth client (empty = forget it). `400` if it's set with `RUSTMAIL_CLOUDFLARE_CLIENT_ID`. |
+| `POST /api/admin/cloudflare/oauth/start` | `{next?}` → `{url}`: the page where permission is given. It must be opened in the same browser that made the request; on return, `next` gets `?cloudflare=connected`, `expired`, `denied`, `no_zones` or `failed`. |
+| `GET /api/admin/domains/{id}/cloudflare` | Live status: `receive` (Email Routing, DNS, third-party MX records, catch-all, Worker, mode; for a domain below its zone, `below_zone: true`, `catch_all_to_worker: null` and `address_rules: {total, missing}`) and `send` (subdomain, records, relay, and `other_relay`: another sending server in use). Each check carries its `ok` or its `error`. `zone: null` if the token cannot see the zone. |
 | `POST /api/admin/domains/{id}/cloudflare/receive` | `{inbound_url?, replace_mx?}`. If there are MX records from another provider and you don't pass `replace_mx: true`, it responds `409` without touching anything. |
-| `POST /api/admin/domains/{id}/cloudflare/send` | `{set_relay?}`. If there is already a different SPF record, it does not create another: it warns with `status: "warn"`. |
+| `POST /api/admin/domains/{id}/cloudflare/send` | `{set_relay?}`. An existing SPF record is extended, never duplicated; if it can't be merged, it warns with `status: "warn"`. |
 
 Both `POST`s always return the `steps` list (`ok`, `skip` = already in place, `warn`, `error`). If a step fails, the response is `200` with `ok: false`, the `error` and the steps already applied: check `ok`, not just the HTTP status. Repeating them is safe. The sending part uses the Cloudflare Email Service API, which is in beta.
+
+## Set up a sending service
+
+Administrators only. The same as **Admin → Domains → Send with another service**: Resend, SendGrid, Mailgun, Postmark or Amazon SES. See [Sending mail](sending-mail.md#automatic-setup-with-a-provider).
+
+```sh
+# Services, regions and whether the domain's DNS is at Cloudflare
+curl -sS "$RUSTMAIL_URL/api/admin/domains/dom_…/sending-setup" "${H[@]}"
+
+# Set it up. Repeat the same call while it answers "pending": true
+jq -n --arg k "$SENDGRID_KEY" '{provider: "sendgrid", key: $k}' \
+  | curl -sS -X POST "$RUSTMAIL_URL/api/admin/domains/dom_…/sending-setup" "${H[@]}" -d @- \
+  | jq '{ok, pending, error, records}'
+```
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/admin/domains/{id}/sending-setup` | `{domain, nameservers, dns_at_cloudflare, cloudflare_connected, resend_connected, providers: [{id, name, regions, per_domain, connect, active}]}`. |
+| `POST /api/admin/domains/{id}/sending-setup` | `{provider, key?, secret?, region?}` (`secret` only for SES) → `{ok, pending, error, steps, records: [{type, name, content, priority, published}], dns_link}`. `pending: true` means the service hasn't verified the DNS yet: nothing has changed in how RustMail sends. The key isn't saved. |
+| `POST /api/admin/providers/resend/start` | `{next?}` → `{url}` to connect Resend without a key. On return, `next` gets `?resend=connected`, `expired`, `denied` or `failed`; then call the route above with `{"provider": "resend"}`. |
 
 ## AI
 

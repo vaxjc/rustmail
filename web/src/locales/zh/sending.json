@@ -190,5 +190,6 @@
   "creds.domainsHint": "以逗号分隔。留空 = 任意（不推荐）。会为它们创建 DKIM 密钥。",
   "creds.note": "备注（可选）",
   "creds.notePlaceholder": "上海办公室 RustMail",
-  "creds.passwordHint": "密码在创建时生成，且只显示一次。"
+  "creds.passwordHint": "密码在创建时生成，且只显示一次。",
+  "chooser.autoTip": "想让 RustMail 为你完成设置吗？请在<link>管理 → 域名</link>中打开你的域名。"
 }

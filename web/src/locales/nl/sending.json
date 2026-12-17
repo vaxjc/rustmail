@@ -191,5 +191,6 @@
   "creds.domainsHint": "Gescheiden door komma's. Leeg = alle (niet aanbevolen). Hun DKIM-sleutels worden aangemaakt.",
   "creds.note": "Notitie (optioneel)",
   "creds.notePlaceholder": "RustMail kantoor Amsterdam",
-  "creds.passwordHint": "Het wachtwoord wordt bij het aanmaken gegenereerd en maar één keer getoond."
+  "creds.passwordHint": "Het wachtwoord wordt bij het aanmaken gegenereerd en maar één keer getoond.",
+  "chooser.autoTip": "Wil je dat RustMail dit voor je instelt? Open je domein in <link>Beheer → Domeinen</link>."
 }

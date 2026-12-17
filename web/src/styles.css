@@ -1390,6 +1390,7 @@ kbd {
 .cf-result { margin-top: 12px; border-radius: 10px; padding: 10px 12px; border: 1px solid; }
 .cf-result.ok { background: #f0fdf4; border-color: #bbf7d0; }
 .cf-result.bad { background: #fef2f2; border-color: #fecaca; }
+.cf-result.wait { background: var(--hover); border-color: var(--border); }
 .cf-result ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
 .cf-result li { display: flex; gap: 8px; align-items: flex-start; }
 .cf-result li svg { flex: none; margin-top: 1px; }
@@ -1406,6 +1407,13 @@ kbd {
 .cf-oneclick > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 240px; }
 .cf-oneclick .adm-hint { margin: 0; }
 .cf-oneclick + .cf-result { margin: -4px 0 16px; }
+.setup-details { border: 0; padding: 0; margin: 0; }
+.setup-details > summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: inherit; }
+.setup-details > summary::before { content: ""; border: 5px solid transparent; border-left: 7px solid var(--brand); border-right: 0; }
+.setup-details[open] > summary::before { transform: rotate(90deg); }
+.setup-details[open] > summary { margin-bottom: 10px; }
+.setup-details > summary::-webkit-details-marker { display: none; }
+.setup-details > summary h2 { margin: 0; }
 
 /* Compose */
 /* Attachments, drafts, signatures, templates, undo and schedule send. Prefix cmp-. */

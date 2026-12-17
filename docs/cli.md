@@ -216,7 +216,7 @@ The key's owner must be an administrator. Queries work with `read`; changes need
 | `rustmail-cli admin cloudflare check DOMAIN` | Receiving and sending status of the domain in Cloudflare. |
 | `rustmail-cli admin cloudflare receive DOMAIN [--url URL] [--replace-mx]` | Deploys the Worker and turns on Email Routing and the catch-all rule. Without `--replace-mx` it doesn't touch another provider's MX records. |
 | `rustmail-cli admin cloudflare send DOMAIN [--set-relay]` | Enrolls the domain in Email Service, adds the sending DNS records and, with `--set-relay`, sets Cloudflare as the outgoing relay. |
-| `rustmail-cli admin cloudflare disconnect` | Forgets the token. |
+| `rustmail-cli admin cloudflare disconnect` | Forgets the token (or gives back the permission of **Connect with Cloudflare**, which is done from the web app). |
 | `rustmail-cli admin queue [--retry ID]` | Pending and failed jobs; with `--retry`, retries one. |
 
 ```sh

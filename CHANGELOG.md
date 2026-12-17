@@ -7,6 +7,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Connect with Cloudflare**: give permission on Cloudflare's page and RustMail sets up receiving
+  and sending for the domain, with no tokens to copy. Needs an OAuth client in your Cloudflare
+  account, created once. The API token still works.
+- **One-key setup of sending services** on the domain page: Resend (also with a *Connect* button),
+  SendGrid, Mailgun, Postmark and Amazon SES. RustMail registers the domain, publishes the DNS
+  records if Cloudflare is connected (or lists them), waits for verification and only then starts
+  sending through the service. The pasted key isn't saved.
+- The domain page says whether the domain's DNS is at Cloudflare.
 - **Meeting transcription and analysis** in Meet. A host starts it from the call bar with an
   analysis template; every participant, guests included, is asked for consent and only the voices
   of those who agree are transcribed, with a visible banner for everyone. Each browser uploads
@@ -146,6 +154,13 @@ follows [Semantic Versioning](https://semver.org/).
 - Signed-in users who aren't the owner or a co-host join existing rooms as hosts (rooms created
   before this version keep "everyone in the organization hosts"); new rooms only make the owner
   and co-hosts hosts.
+
+### Fixed
+
+- Cloudflare setup for a mail domain below its zone (`mail.example.com` in `example.com`): it set
+  the catch-all rule of the whole zone, which doesn't cover subdomains. It now creates one rule per
+  address, keeps them up to date and leaves the zone's own mail alone.
+- Cloudflare setup extends an existing SPF record instead of only warning about it.
 
 ## [0.1.0] — 2026-12-11
 

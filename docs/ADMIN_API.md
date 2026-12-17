@@ -106,12 +106,17 @@ Typical providers (the interface offers templates; they only fill in host/port/s
 ### Cloudflare (automatic setup)
 | Method | Path | Body → response |
 |---|---|---|
-| GET | `/api/admin/cloudflare` | `{connected: false}` or `{connected: true, token_hint, worker_name, zones: Zone[], error: string \| null}` (the token is never returned) |
+| GET | `/api/admin/cloudflare` | `{connected: false, oauth}` or `{connected: true, method: "oauth" \| "token", oauth: {client_id, from_env, redirect_uri}, token_hint, worker_name, zones: Zone[], error: string \| null}` (the token is never returned) |
 | PUT | `/api/admin/cloudflare` | `{token, worker_name?}` → same as GET. `400` if the token can't see any zone; `502 {error}` if Cloudflare rejects it |
-| DELETE | `/api/admin/cloudflare` | `{connected: false}` (only forgets the token) |
-| GET | `/api/admin/domains/:id/cloudflare` | `{domain, zone, worker_name, inbound_url, receive: {ready, routing, dns, conflicting_mx, catch_all_to_worker, worker_deployed, inbound_mode}, send: {ready, subdomain, records, relay_is_cloudflare}}`; each check is `{ok, value}` or `{ok: false, error}`; `zone: null` if the token can't see it |
+| DELETE | `/api/admin/cloudflare` | `{connected: false, oauth}` (forgets the token; with OAuth, gives the permission back) |
+| PUT | `/api/admin/cloudflare/oauth` | `{client_id}` → same as GET (empty = forget) |
+| POST | `/api/admin/cloudflare/oauth/start` | `{next?}` → `{url}`; the browser returns to `next?cloudflare=connected\|expired\|denied\|no_zones\|failed` |
+| GET | `/api/admin/domains/:id/cloudflare` | `{domain, zone, worker_name, inbound_url, receive: {ready, routing, dns, conflicting_mx, below_zone, catch_all_to_worker (null when `below_zone`), address_rules, worker_deployed, inbound_mode}, send: {ready, subdomain, records, relay_is_cloudflare, other_relay}}`; each check is `{ok, value}` or `{ok: false, error}`; `zone: null` if the token can't see it |
 | POST | `/api/admin/domains/:id/cloudflare/receive` | `{inbound_url?, replace_mx?}` → `{ok, error?, steps: {step, status: "ok"\|"skip"\|"warn"\|"error", detail}[]}`. `409` if there's an MX from another provider and `replace_mx` isn't set |
 | POST | `/api/admin/domains/:id/cloudflare/send` | `{set_relay?}` → `{ok, error?, steps}` |
+| GET | `/api/admin/domains/:id/sending-setup` | `{domain, nameservers, dns_at_cloudflare, cloudflare_connected, resend_connected, providers: {id, name, regions, per_domain, connect, active}[]}` |
+| POST | `/api/admin/domains/:id/sending-setup` | `{provider, key?, secret?, region?}` → `{ok, pending, error, steps, records, dns_link}` |
+| POST | `/api/admin/providers/resend/start` | `{next?}` → `{url}`; the browser returns to `next?resend=connected\|expired\|denied\|failed` |
 
 A step that fails midway answers `200` with `ok: false` and the steps already applied. Details in [Receiving mail](receiving-mail.md#automatic-setup-with-cloudflare) and `docs/openapi.json` (*Cloudflare* tag).
 

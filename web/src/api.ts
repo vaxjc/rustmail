@@ -243,7 +243,14 @@ export type Domain = {
 
 /* Cloudflare (automatic setup) */
 export type CfZone = { id: string; name: string; status: string; account: { id: string; name: string } | null };
-export type CfConnection = { connected: boolean; token_hint?: string; worker_name?: string; zones?: CfZone[]; error?: string | null };
+export type CfConnection = {
+  connected: boolean;
+  /** How it's connected: pasted API token or "Connect with Cloudflare". */
+  method?: "token" | "oauth";
+  oauth: { client_id: string | null; from_env: boolean; redirect_uri: string };
+  token_hint?: string; worker_name?: string; zones?: CfZone[];
+  error?: string | null;
+};
 /** Partial result of a check: the value or the Cloudflare error. */
 export type CfPart<T> = { ok: true; value: T } | { ok: false; error: string };
 export type CfRecord = { id?: string; type: string; name: string; content: string; priority?: number };
@@ -257,7 +264,10 @@ export type CfDomainStatus = {
     routing: CfPart<{ enabled: boolean; status: string }>;
     dns: CfPart<{ records: CfRecord[]; missing: CfRecord[] }>;
     conflicting_mx: CfPart<CfRecord[]>;
-    catch_all_to_worker: CfPart<boolean>;
+    /** The domain is below its zone (mail.company.com in company.com): one rule per address instead of a catch-all. */
+    below_zone: boolean;
+    catch_all_to_worker: CfPart<boolean> | null;
+    address_rules: CfPart<{ total: number; missing: string[] }> | null;
     worker_deployed: CfPart<boolean>;
     inbound_mode: "smtp" | "cloudflare";
   };
@@ -266,9 +276,30 @@ export type CfDomainStatus = {
     subdomain: CfPart<{ tag: string; name: string; enabled: boolean } | null>;
     records: CfPart<{ record: CfRecord; present: boolean }[]>;
     relay_is_cloudflare: boolean;
+    /** Another sending server already in use, or null. */
+    other_relay: string | null;
   };
 };
 export type CfStep = { step: string; status: "ok" | "skip" | "warn" | "error"; detail: string };
+/* Other sending services (setup with one key or with "Connect") */
+export type SendingProviderId = "resend" | "sendgrid" | "mailgun" | "postmark" | "ses";
+export type SendingSetupInfo = {
+  domain: string;
+  nameservers: string[];
+  dns_at_cloudflare: boolean;
+  cloudflare_connected: boolean;
+  resend_connected: boolean;
+  providers: { id: SendingProviderId; name: string; regions: string[]; per_domain: boolean; connect: boolean; active: boolean }[];
+};
+export type SendingSetupResult = {
+  ok: boolean;
+  /** Waiting for the DNS records to be verified: repeating it carries on. */
+  pending: boolean;
+  error: string | null;
+  steps: CfStep[];
+  records: { type: string; name: string; content: string; priority: number | null; published: boolean }[];
+  dns_link: string | null;
+};
 export type CfApplyResult = { ok: boolean; error?: string; steps: CfStep[] };
 
 export type DnsRecord = {
@@ -518,6 +549,12 @@ export const api = {
   adminRetryJob: (id: string | number) => req<{ ok: true }>("POST", `/api/admin/queue/${encodeURIComponent(String(id))}/retry`),
   adminCloudflare: () => req<CfConnection>("GET", "/api/admin/cloudflare"),
   adminCloudflareConnect: (token: string, worker_name?: string) => req<CfConnection>("PUT", "/api/admin/cloudflare", { token, worker_name }),
+  adminCloudflareOauthClient: (client_id: string) => req<CfConnection>("PUT", "/api/admin/cloudflare/oauth", { client_id }),
+  adminCloudflareOauthStart: (next: string) => req<{ url: string }>("POST", "/api/admin/cloudflare/oauth/start", { next }),
+  sendingSetup: (id: string) => req<SendingSetupInfo>("GET", `/api/admin/domains/${encodeURIComponent(id)}/sending-setup`),
+  sendingSetupRun: (id: string, b: { provider: SendingProviderId; key?: string; secret?: string; region?: string }) =>
+    req<SendingSetupResult>("POST", `/api/admin/domains/${encodeURIComponent(id)}/sending-setup`, b),
+  resendStart: (next: string) => req<{ url: string }>("POST", "/api/admin/providers/resend/start", { next }),
   adminCloudflareDisconnect: () => req<CfConnection>("DELETE", "/api/admin/cloudflare"),
   adminCloudflareDomain: (id: string) => req<CfDomainStatus>("GET", `/api/admin/domains/${encodeURIComponent(id)}/cloudflare`),
   adminCloudflareReceive: (id: string, b: { inbound_url?: string; replace_mx?: boolean }) =>

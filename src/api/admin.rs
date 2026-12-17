@@ -546,6 +546,7 @@ pub async fn relay_test(State(st): State<AppState>, AdminUser(me): AdminUser, Js
     if !to.contains('@') || to.contains(char::is_whitespace) {
         return Err(bad("Enter a valid email address"));
     }
+    let oauth = settings::relay(&st.db).await?.is_some_and(|r| r.username == crate::cloudflare::OAUTH_RELAY_USER);
     let transport = send::relay_transport(&st.ing)
         .await
         .map_err(|e| bad(format!("The outgoing server configuration isn't valid: {e}")))?
@@ -561,6 +562,12 @@ pub async fn relay_test(State(st): State<AppState>, AdminUser(me): AdminUser, Js
         .header(ContentType::TEXT_PLAIN)
         .body(format!("If you're reading this, RustMail's outgoing server works.\n\nSent from {} by {}.", st.cfg.base_url, me.email))
         .map_err(|e| bad(e.to_string()))?;
+    if oauth {
+        crate::cloudflare::deliver(&st.db, &st.cfg.cloudflare_api, &me.email, std::slice::from_ref(&to), msg.formatted())
+            .await
+            .map_err(|e| bad(format!("The outgoing server replied: {e}")))?;
+        return Ok(ok());
+    }
     transport.send(msg).await.map_err(|e| bad(format!("The outgoing server replied: {e}")))?;
     Ok(ok())
 }

@@ -192,5 +192,6 @@
   "creds.domainsHint": "Séparés par des virgules. Vide = n’importe lequel (déconseillé). Leurs clés DKIM sont créées.",
   "creds.note": "Note (facultatif)",
   "creds.notePlaceholder": "RustMail du bureau de Lyon",
-  "creds.passwordHint": "Le mot de passe est généré à la création et n’est affiché qu’une seule fois."
+  "creds.passwordHint": "Le mot de passe est généré à la création et n’est affiché qu’une seule fois.",
+  "chooser.autoTip": "Vous voulez que RustMail s’en charge ? Ouvrez votre domaine dans <link>Administration → Domaines</link>."
 }

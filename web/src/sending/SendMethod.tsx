@@ -1,6 +1,7 @@
 // "How will mail be sent to the Internet?": used by the setup wizard ("Sending mail" step)
 // and Admin → Sending mode. Saves the relay in /api/admin/settings and the mode in /api/admin/sending.
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { CheckCircle2, Info, Send } from "lucide-react";
 import { api, type AdminSettings, type RelayInput, type RelaySecurity } from "../api";
 import { errMsg, Loading, ErrorBox } from "../admin/common";
@@ -130,13 +131,16 @@ export function SendMethodChooser({
 
   const hasStoredPassword = !!settings.relay?.has_password && saved === method;
 
+  // "Connect with Cloudflare": there's no password to ask for.
+  const cfConnected = method === "cloudflare" && saved === "cloudflare" && settings.relay?.username === "cloudflare_oauth";
+
   const relayInput = (): RelayInput | string => {
     switch (method) {
       case "ses":
         if (!username.trim()) return t("chooser.needSesUser");
         return { host: `email-smtp.${region}.amazonaws.com`, port: 465, security: "tls", username: username.trim() };
       case "cloudflare":
-        return { host: "smtp.mx.cloudflare.net", port: 465, security: "tls", username: "api_token" };
+        return { host: "smtp.mx.cloudflare.net", port: 465, security: "tls", username: cfConnected && !password ? "cloudflare_oauth" : "api_token" };
       case "zeptomail":
         return { host: "smtp.zeptomail.com", port: 587, security: "starttls", username: "emailapikey" };
       default: {
@@ -162,7 +166,7 @@ export function SendMethodChooser({
         const r = relayInput();
         if (typeof r === "string") throw new Error(r);
         if (password) r.password = password;
-        else if (!hasStoredPassword) throw new Error(method === "cloudflare" || method === "zeptomail" ? t("chooser.needToken") : t("chooser.needPassword"));
+        else if (!hasStoredPassword && !cfConnected) throw new Error(method === "cloudflare" || method === "zeptomail" ? t("chooser.needToken") : t("chooser.needPassword"));
         const s = await api.adminUpdateSettings({ relay: r });
         setSettings(s);
         const st = await sendingApi.update({ mode: "relay" });
@@ -235,6 +239,9 @@ export function SendMethodChooser({
         ))}
       </fieldset>
 
+      {!autoCheck && method !== "direct" && method !== "rustmail" && (
+        <p className="adm-hint">{t.rich("chooser.autoTip", { link: (c) => <Link to="/admin/domains">{c}</Link> })}</p>
+      )}
       <form className="snd-creds" onSubmit={(e) => void save(e)} noValidate>
         {method === "ses" && (
           <>
@@ -321,7 +328,7 @@ export function SendMethodChooser({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              placeholder={hasStoredPassword ? t("chooser.unchanged") : ""}
+              placeholder={hasStoredPassword || cfConnected ? t("chooser.unchanged") : ""}
             />
           </label>
         )}

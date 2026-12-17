@@ -430,7 +430,11 @@ fn cf_check_human(v: &Value) {
         vec!["  Email Routing".into(), part_ok(&r["routing"], |x| x["enabled"] == true)],
         vec!["  MX and SPF".into(), part_ok(&r["dns"], |x| x["missing"].as_array().is_some_and(|m| m.is_empty()))],
         vec!["  Worker".into(), part_ok(&r["worker_deployed"], |x| x == &Value::Bool(true))],
-        vec!["  Catch-all".into(), part_ok(&r["catch_all_to_worker"], |x| x == &Value::Bool(true))],
+        if out::b(r, "below_zone") {
+            vec!["  Address rules".into(), part_ok(&r["address_rules"], |x| x["missing"].as_array().is_some_and(|m| m.is_empty()))]
+        } else {
+            vec!["  Catch-all".into(), part_ok(&r["catch_all_to_worker"], |x| x == &Value::Bool(true))]
+        },
         vec!["  No third-party MX".into(), part_ok(&r["conflicting_mx"], |x| x.as_array().is_some_and(|m| m.is_empty()))],
         vec!["Sending".into(), if out::b(s, "ready") { "ready".into() } else { "pending".into() }],
         vec!["  Email Service".into(), part_ok(&s["subdomain"], |x| !x.is_null())],

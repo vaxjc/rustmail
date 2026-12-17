@@ -56,9 +56,31 @@ In the URL, special characters in the username and password must be percent-enco
 
 Either way, the sender of each message is the address of the user sending it (`ana@example.com`): the domain must be verified with the provider.
 
+## Automatic setup with a provider
+
+In **Admin → Domains → (your domain) → Send with another service**, RustMail sets up **Resend**, **SendGrid**, **Mailgun**, **Postmark** or **Amazon SES** for you. It registers the domain with the service, takes care of the DNS records, waits for the service to verify them and then starts sending through it. Until that moment your current sending server doesn't change.
+
+| Service | What you provide | What RustMail keeps |
+| --- | --- | --- |
+| Resend | Nothing (**Connect with Resend**, if RustMail is served over HTTPS) or a *Full access* API key. | A new key that can only send. |
+| SendGrid | An API key with *Full Access*, or with Sender Authentication and API Keys. | A new key that can only send. |
+| Mailgun | An account API key, and the region. | An SMTP user for the domain. |
+| Postmark | The *Account API Token*. | The token of a Postmark server named *RustMail*. |
+| Amazon SES | An IAM user's access key with SES permissions, and the region. | The access key ID and the SMTP password derived from the key. |
+
+The key you paste is only used for the setup and isn't saved.
+
+**DNS records.** If [Cloudflare is connected](receiving-mail.md#automatic-setup-with-cloudflare) and has the domain, the records are published on their own. Otherwise the page lists them so you can copy them to your DNS provider (some services also offer a link that adds them for you). Verification usually takes a few minutes: with the page open it's checked every 20 seconds for about 5 minutes, and pressing the button again later carries on from there.
+
+**Several domains.** All of RustMail's domains use the same sending server. Set up each one with the same service. With Mailgun the credentials belong to one domain, so the others couldn't send: use another service if you have more than one.
+
+**What it can't do for you.** New SES, SendGrid, Mailgun or Postmark accounts may be limited until the service approves them (in SES, the *sandbox*). RustMail warns you when the service reports it, but asking for approval is up to you. Brevo and ZeptoMail are configured by hand.
+
+Via API: `GET` and `POST /api/admin/domains/{id}/sending-setup`; see [API](api-http.md#set-up-a-sending-service). There's no CLI command for this yet.
+
 ## Cloudflare Email Service
 
-> **Shortcut:** with an API token, RustMail does these steps by itself from the domain page. See [Automatic setup with Cloudflare](receiving-mail.md#automatic-setup-with-cloudflare).
+> **Shortcut:** once Cloudflare is connected, RustMail does these steps by itself from the domain page. See [Automatic setup with Cloudflare](receiving-mail.md#automatic-setup-with-cloudflare).
 
 Cloudflare **Email Service** sends mail to any recipient from a domain you have on Cloudflare. It offers a Workers binding, a REST API and **authenticated SMTP**, which is what RustMail uses. It's in **public beta** (SMTP too), so its behavior and terms may change.
 

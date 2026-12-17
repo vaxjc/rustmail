@@ -30,8 +30,27 @@ pub async fn run_job(queue: &Queue, ing: &Ingestor, job: &Job) -> anyhow::Result
         Ok(p) => p,
         Err(e) => return queue.fail(job, &e.to_string(), true).await,
     };
+    // Cloudflare's API takes a limited number of recipients: one job per group, so that a retry of one
+    // group doesn't send the message again to the others.
+    if p.recipients.len() > crate::cloudflare::MAX_RECIPIENTS
+        && crate::settings::relay(&ing.db).await?.is_some_and(|r| r.username == crate::cloudflare::OAUTH_RELAY_USER)
+    {
+        for group in p.recipients.chunks(crate::cloudflare::MAX_RECIPIENTS) {
+            queue
+                .enqueue(OUTBOUND_JOB, &OutboundJob { blob_key: p.blob_key.clone(), from: p.from.clone(), recipients: group.to_vec() })
+                .await?;
+        }
+        return queue.complete(job).await;
+    }
     match deliver_remote(ing, &p).await {
         Ok(()) => queue.complete(job).await,
+        Err(RelayError::Partial { failed, message }) => {
+            crate::metrics::count_failure("relay", true);
+            warn!(job = job.id, rcpts = failed.len(), error = message, "the sending server rejected some recipients");
+            queue.complete(job).await?;
+            notify_failure(ing, queue, job, &OutboundJob { recipients: failed, ..p }, Some(550), &message).await;
+            Ok(())
+        }
         Err(RelayError::Permanent { code, message }) if p.recipients.len() > 1 => {
             // Find out which recipients are rejected: one job each, right away.
             for r in &p.recipients {

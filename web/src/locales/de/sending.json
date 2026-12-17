@@ -191,5 +191,6 @@
   "creds.domainsHint": "Durch Kommas getrennt. Leer = beliebig (nicht empfohlen). Ihre DKIM-Schlüssel werden erstellt.",
   "creds.note": "Notiz (optional)",
   "creds.notePlaceholder": "RustMail Büro München",
-  "creds.passwordHint": "Das Passwort wird beim Erstellen erzeugt und nur einmal angezeigt."
+  "creds.passwordHint": "Das Passwort wird beim Erstellen erzeugt und nur einmal angezeigt.",
+  "chooser.autoTip": "Soll RustMail das für Sie einrichten? Öffnen Sie Ihre Domain unter <link>Administration → Domains</link>."
 }

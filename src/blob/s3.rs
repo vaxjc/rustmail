@@ -95,7 +95,7 @@ pub struct S3BlobStore {
 
 // ---------- SigV4 signing ----------
 
-fn hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
+pub(crate) fn hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
     const BLOCK: usize = 64;
     let mut k = [0u8; BLOCK];
     if key.len() > BLOCK {
@@ -148,6 +148,25 @@ pub fn sign(
     secret_key: &str,
     amz_date: &str,
 ) -> Signed {
+    sign_for("s3", method, scheme_host, host, path, query, extra, payload_sha256, region, access_key, secret_key, amz_date)
+}
+
+/// Like [`sign`], for any AWS service (`ses`…).
+#[allow(clippy::too_many_arguments)]
+pub fn sign_for(
+    service: &str,
+    method: &str,
+    scheme_host: &str,
+    host: &str,
+    path: &str,
+    query: &[(&str, &str)],
+    extra: &[(&str, &str)],
+    payload_sha256: &str,
+    region: &str,
+    access_key: &str,
+    secret_key: &str,
+    amz_date: &str,
+) -> Signed {
     let date = &amz_date[..8];
     let mut q: Vec<(String, String)> = query.iter().map(|(k, v)| (uri_encode(k, false), uri_encode(v, false))).collect();
     q.sort();
@@ -162,11 +181,11 @@ pub fn sign(
     let canonical_headers: String = headers.iter().map(|(k, v)| format!("{k}:{v}\n")).collect();
     let signed_headers = headers.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(";");
     let canonical = format!("{method}\n{path}\n{canonical_query}\n{canonical_headers}\n{signed_headers}\n{payload_sha256}");
-    let scope = format!("{date}/{region}/s3/aws4_request");
+    let scope = format!("{date}/{region}/{service}/aws4_request");
     let to_sign = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", hex::encode(Sha256::digest(canonical.as_bytes())));
     let k_date = hmac(format!("AWS4{secret_key}").as_bytes(), date.as_bytes());
     let k_region = hmac(&k_date, region.as_bytes());
-    let k_service = hmac(&k_region, b"s3");
+    let k_service = hmac(&k_region, service.as_bytes());
     let k_signing = hmac(&k_service, b"aws4_request");
     let signature = hex::encode(hmac(&k_signing, to_sign.as_bytes()));
     let auth = format!("AWS4-HMAC-SHA256 Credential={access_key}/{scope}, SignedHeaders={signed_headers}, Signature={signature}");

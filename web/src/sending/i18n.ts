@@ -207,6 +207,7 @@ const en = {
   "creds.note": "Note (optional)",
   "creds.notePlaceholder": "Madrid office RustMail",
   "creds.passwordHint": "The password is generated on creation and shown only once.",
+  "chooser.autoTip": "Want RustMail to set it up for you? Open your domain in <link>Admin → Domains</link>.",
 };
 
 const es: Translations<typeof en> = {
@@ -410,6 +411,7 @@ const es: Translations<typeof en> = {
   "creds.note": "Nota (opcional)",
   "creds.notePlaceholder": "RustMail de la oficina de Madrid",
   "creds.passwordHint": "La contraseña se genera al crear y solo se muestra una vez.",
+  "chooser.autoTip": "¿Quieres que RustMail lo configure por ti? Abre tu dominio en <link>Administración → Dominios</link>.",
 };
 
 export const { t, useT, messages, id } = defineCatalog({ en, es }, "sending");

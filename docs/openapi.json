@@ -118,6 +118,10 @@
       "description": "Automatic setup of receiving (Email Routing + Worker) and sending (Email Service) with a Cloudflare API token. Admins only."
     },
     {
+      "name": "Sending services",
+      "description": "Set up Resend, SendGrid, Mailgun, Postmark or Amazon SES for a domain."
+    },
+    {
       "name": "TLS encryption",
       "description": "Encryption of incoming mail: MX certificate (files or ACME/Let's Encrypt), STARTTLS, DANE (TLSA), per-domain MTA-STS and TLS-RPT reports. The `/api/admin/mail-tls*` and `/api/admin/domains/{id}/mail-tls*` routes are admin only; `/.well-known/mta-sts.txt` and `/.well-known/acme-challenge/{token}` are public and live outside `/api`. See docs/receiving-mail.md."
     },
@@ -11137,7 +11141,7 @@
           "Cloudflare"
         ],
         "summary": "View the Cloudflare connection",
-        "description": "Whether a token is saved, which zones it sees and the Worker name. The token is never returned (only its last 4 characters). The key's (or session's) owner must be an admin; otherwise `403`.\n\nWith an API key: minimum scope `read`.",
+        "description": "Whether it's connected (with a token or OAuth), which zones it sees and the Worker name. The token is never returned (only its last 4 characters). The key's (or session's) owner must be an admin; otherwise `403`.\n\nWith an API key: minimum scope `read`.",
         "operationId": "cloudflareStatus",
         "x-rustmail-scope": "read",
         "security": [
@@ -11260,8 +11264,8 @@
         "tags": [
           "Cloudflare"
         ],
-        "summary": "Forget the token",
-        "description": "Deletes the saved token. What's configured in Cloudflare (Worker, Email Routing, DNS) keeps working; revoke the token in Cloudflare too if only RustMail used it.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "summary": "Disconnect Cloudflare",
+        "description": "Deletes the saved token. What's configured in Cloudflare (Worker, Email Routing, DNS) keeps working; revoke the token in Cloudflare too if only RustMail used it.\n\nWith “Connect with Cloudflare” it also gives the permission back and, if mail was sent through it, removes that sending server.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
         "operationId": "cloudflareDisconnect",
         "x-rustmail-scope": "admin",
         "security": [
@@ -11278,22 +11282,236 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "connected": {
-                      "type": "boolean",
-                      "const": false
-                    }
-                  },
-                  "required": [
-                    "connected"
-                  ]
+                  "$ref": "#/components/schemas/CloudflareConnection"
                 },
                 "example": {
-                  "connected": false
+                  "connected": false,
+                  "oauth": {
+                    "client_id": null,
+                    "from_env": false,
+                    "redirect_uri": "https://mail.empresa.com/api/admin/cloudflare/oauth/callback"
+                  }
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/cloudflare/oauth": {
+      "put": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "summary": "Save the OAuth client ID",
+        "description": "The ID of the OAuth client created in your Cloudflare account, for “Connect with Cloudflare”. It isn't a secret. Empty = forget it.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "cloudflareOauthClient",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_id": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "client_id"
+                ]
+              },
+              "example": {
+                "client_id": "0123456789abcdef0123456789abcdef"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudflareConnection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "It doesn't look like a client ID, or it's set with `RUSTMAIL_CLOUDFLARE_CLIENT_ID`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "That doesn't look like a client ID"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/cloudflare/oauth/start": {
+      "post": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "summary": "Start “Connect with Cloudflare”",
+        "description": "Prepares the authorization (OAuth with PKCE) and returns Cloudflare's page. It sets a cookie: the address must be opened in the same browser that made the request.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "cloudflareOauthStart",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "next": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Path of the web app to go back to (default `/mail/inbox`)."
+                  }
+                }
+              },
+              "example": {
+                "next": "/admin/domains/dom_01hx1a"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Address to open in this same browser.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                },
+                "example": {
+                  "url": "https://dash.cloudflare.com/oauth2/auth?client_id=…"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "There's no client ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Enter the OAuth client ID first"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/cloudflare/oauth/callback": {
+      "get": {
+        "tags": [
+          "Cloudflare"
+        ],
+        "summary": "Cloudflare sends the browser back here",
+        "description": "The `state` must match the cookie of the browser that started it, and it only works once. Saves the connection and redirects to `next` with `cloudflare=` and the result: `connected`, `expired`, `denied`, `no_zones` (it sees no domain) or `failed`. It isn't meant to be called by hand.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "cloudflareOauthCallback",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the page it started from, with the result."
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -11518,7 +11736,7 @@
           "Cloudflare"
         ],
         "summary": "Set up sending through Cloudflare",
-        "description": "Registers the domain in Cloudflare Email Service (beta), publishes the DNS records Cloudflare asks for and, with `set_relay`, sets `smtp.mx.cloudflare.net:465` as the sending server with the same token. If the name already has a different SPF, it doesn't create a second one: it returns a warning (`warn`) so you can merge it by hand. Repeating it is safe.\n\nIf a step fails, it responds `200` with `ok: false` and the steps done.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "description": "Registers the domain in Cloudflare Email Service (beta), publishes the DNS records Cloudflare asks for and, with `set_relay`, sets `smtp.mx.cloudflare.net:465` as the sending server (with OAuth, through Cloudflare's API instead of SMTP). An existing SPF is extended, never duplicated; if it can't be merged, it returns a warning (`warn`). Repeating it is safe.\n\nIf a step fails, it responds `200` with `ok: false` and the steps done.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
         "operationId": "cloudflareSetupSend",
         "x-rustmail-scope": "admin",
         "security": [
@@ -11610,6 +11828,332 @@
           },
           "502": {
             "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/api/admin/domains/{id}/sending-setup": {
+      "get": {
+        "tags": [
+          "Sending services"
+        ],
+        "summary": "Sending services for a domain",
+        "description": "Services RustMail can set up, which one is in use, and whether the domain's DNS is at Cloudflare. The key's (or session's) owner must be an admin.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "getSendingSetup",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Domain id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "dom_01hx1a"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Services.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingSetup"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Domain not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "That domain doesn't exist"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sending services"
+        ],
+        "summary": "Set up a sending service",
+        "description": "Registers the domain in the service, publishes its DNS records if Cloudflare is connected and has the domain (otherwise returns them) and, once verified, saves the service as the sending server. Until it's verified it answers `pending: true` and nothing changes in how RustMail sends: repeat the same call. If a step fails, it responds `200` with `ok: false` and the steps done.\n\nThe key is only used for this and isn't saved: RustMail keeps sending-only credentials (for SES, the access key ID and the SMTP password derived from the key).\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "runSendingSetup",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Domain id.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "dom_01hx1a"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "resend",
+                      "sendgrid",
+                      "mailgun",
+                      "postmark",
+                      "ses"
+                    ]
+                  },
+                  "key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "API key (SES: access key ID). Not needed for Resend after connecting it."
+                  },
+                  "secret": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "SES only: secret access key."
+                  },
+                  "region": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "provider"
+                ]
+              },
+              "example": {
+                "provider": "sendgrid",
+                "key": "••••••••"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingSetupResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or malformed key, or unknown region.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Paste the SendGrid API key"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Domain not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "That domain doesn't exist"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/api/admin/providers/resend/start": {
+      "post": {
+        "tags": [
+          "Sending services"
+        ],
+        "summary": "Start “Connect with Resend”",
+        "description": "Registers this server with Resend the first time and returns the page where permission is given. RustMail must be served over HTTPS. The address must be opened in the same browser that made the request.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "resendStart",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "next": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Path of the web app to go back to (default `/mail/inbox`)."
+                  }
+                }
+              },
+              "example": {
+                "next": "/admin/domains/dom_01hx1a"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Address to open in this same browser.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                },
+                "example": {
+                  "url": "https://api.resend.com/oauth/authorize?client_id=…"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        }
+      }
+    },
+    "/api/admin/providers/resend/callback": {
+      "get": {
+        "tags": [
+          "Sending services"
+        ],
+        "summary": "Resend sends the browser back here",
+        "description": "Same guarantees as Cloudflare's. Redirects to `next` with `resend=` and the result: `connected`, `expired`, `denied` or `failed`. Afterwards, set the domain up with `provider: \"resend\"` and no key.\n\nWith an API key: minimum scope `read`.",
+        "operationId": "resendCallback",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the page it started from, with the result."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -38762,6 +39306,41 @@
           "connected": {
             "type": "boolean"
           },
+          "method": {
+            "type": "string",
+            "enum": [
+              "token",
+              "oauth"
+            ],
+            "description": "How it's connected: pasted API token or “Connect with Cloudflare”."
+          },
+          "oauth": {
+            "type": "object",
+            "description": "OAuth client for “Connect with Cloudflare”. Always present.",
+            "properties": {
+              "client_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "null = not configured yet."
+              },
+              "from_env": {
+                "type": "boolean",
+                "description": "It comes from `RUSTMAIL_CLOUDFLARE_CLIENT_ID` and can't be changed here."
+              },
+              "redirect_uri": {
+                "type": "string",
+                "format": "uri",
+                "description": "Redirect URL to register in the OAuth client."
+              }
+            },
+            "required": [
+              "client_id",
+              "from_env",
+              "redirect_uri"
+            ]
+          },
           "token_hint": {
             "type": "string",
             "description": "`…` + last 4 characters of the token. The token is never returned."
@@ -38786,11 +39365,18 @@
           }
         },
         "required": [
-          "connected"
+          "connected",
+          "oauth"
         ],
-        "description": "Without a connection it only includes `connected: false`.",
+        "description": "Without a connection it only includes `connected: false` and `oauth`.",
         "example": {
           "connected": true,
+          "method": "token",
+          "oauth": {
+            "client_id": null,
+            "from_env": false,
+            "redirect_uri": "https://mail.empresa.com/api/admin/cloudflare/oauth/callback"
+          },
           "token_hint": "…x9Qa",
           "worker_name": "rustmail-email",
           "zones": [
@@ -38909,8 +39495,31 @@
                 },
                 "description": "Other providers' MX records on the domain (empty if none)."
               },
+              "below_zone": {
+                "type": "boolean",
+                "description": "The domain is below its zone (mail.empresa.com in empresa.com): one rule per address is used instead of the catch-all."
+              },
               "catch_all_to_worker": {
-                "$ref": "#/components/schemas/CloudflarePart"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CloudflarePart"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null when `below_zone`."
+              },
+              "address_rules": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CloudflarePart"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only when `below_zone`: `value` is `{total, missing}`, the number of addresses and those without a rule yet. Otherwise null."
               },
               "worker_deployed": {
                 "$ref": "#/components/schemas/CloudflarePart"
@@ -38926,7 +39535,9 @@
               "conflicting_mx",
               "catch_all_to_worker",
               "worker_deployed",
-              "inbound_mode"
+              "inbound_mode",
+              "below_zone",
+              "address_rules"
             ]
           },
           "send": {
@@ -38944,13 +39555,21 @@
               "relay_is_cloudflare": {
                 "type": "boolean",
                 "description": "The sending server is `smtp.mx.cloudflare.net`."
+              },
+              "other_relay": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Another sending server already in use (or this server's name with direct delivery); null if there's none."
               }
             },
             "required": [
               "ready",
               "subdomain",
               "records",
-              "relay_is_cloudflare"
+              "relay_is_cloudflare",
+              "other_relay"
             ]
           }
         },
@@ -45393,6 +46012,163 @@
           "label",
           "created_at"
         ]
+      },
+      "SendingSetup": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "nameservers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The domain's nameservers (empty if they couldn't be read)."
+          },
+          "dns_at_cloudflare": {
+            "type": "boolean"
+          },
+          "cloudflare_connected": {
+            "type": "boolean"
+          },
+          "resend_connected": {
+            "type": "boolean",
+            "description": "A permission from “Connect with Resend” is waiting to be used."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "resend",
+                    "sendgrid",
+                    "mailgun",
+                    "postmark",
+                    "ses"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "regions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Empty if the service has no regions; the first one is the default."
+                },
+                "per_domain": {
+                  "type": "boolean",
+                  "description": "Its credentials only send for one domain."
+                },
+                "connect": {
+                  "type": "boolean",
+                  "description": "It can be connected without a key."
+                },
+                "active": {
+                  "type": "boolean",
+                  "description": "It's the current sending server."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "regions",
+                "per_domain",
+                "connect",
+                "active"
+              ]
+            }
+          }
+        },
+        "required": [
+          "domain",
+          "nameservers",
+          "dns_at_cloudflare",
+          "cloudflare_connected",
+          "resend_connected",
+          "providers"
+        ],
+        "description": "Sending services RustMail can set up for a domain."
+      },
+      "SendingSetupResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "The service hasn't verified the DNS yet: repeat the call. The sending server hasn't changed."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CloudflareStep"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "published": {
+                  "type": "boolean",
+                  "description": "Already published through Cloudflare."
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "content",
+                "priority",
+                "published"
+              ]
+            }
+          },
+          "dns_link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Page that adds the records at the DNS provider, if the service offers it."
+          }
+        },
+        "required": [
+          "ok",
+          "pending",
+          "error",
+          "steps",
+          "records",
+          "dns_link"
+        ],
+        "description": "Result of setting up a sending service."
       }
     },
     "responses": {

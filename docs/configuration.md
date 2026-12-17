@@ -44,7 +44,9 @@ With Docker, paths, the database URL and listen addresses are already set in `do
 | `RUSTMAIL_MAX_MESSAGE_BYTES` | `26214400` (25 MiB) | (in `.env`) | Maximum size of an incoming message, over SMTP and `/api/inbound`, and of a sent message with its attachments (and of each file uploaded as an attachment). |
 | `RUSTMAIL_WORKERS` | `4` | (in `.env`) | Queue jobs run in parallel (parsing and delivery of received mail, sending). |
 | `RUSTMAIL_ICE_SERVERS` | `[{"urls":["stun:stun.cloudflare.com:3478"]}]` | (in `.env`) | STUN/TURN servers handed to browsers, as JSON. **The interface setting takes priority.** |
+| `RUSTMAIL_CLOUDFLARE_CLIENT_ID` | (empty) | — | ID of the OAuth client for **Connect with Cloudflare** (not a secret). **It takes priority over the interface setting.** See [Receiving mail](receiving-mail.md#connect-with-cloudflare). |
 | `RUSTMAIL_CLOUDFLARE_API` | `https://api.cloudflare.com/client/v4` | — | Cloudflare API address for automatic setup. Only for tests (a mock server); don't change it in production. |
+| `RUSTMAIL_PROVIDERS_API` | (empty) | — | Base address that replaces the Resend, SendGrid, Mailgun, Postmark and SES APIs. Only for tests (a mock server); don't set it in production. |
 | `RUSTMAIL_MASTER_KEY` | (empty) | (optional, in `.env`) | Master key for encryption at rest: 32 bytes in base64 (`rustmail-cli keys init` generates one). Takes priority over the key file. See [Data at rest](security.md#encryption-at-rest). |
 | `RUSTMAIL_MASTER_KEY_FILE` | `rustmail-master.key` next to the data directory (with `RUSTMAIL_BLOB_DIR=data/blobs`, `./rustmail-master.key`) | `/keys/rustmail-master.key` (volume `rustmail-keys`); systemd: `/var/lib/rustmail-keys/rustmail-master.key` | File holding the master key; permissions must be `0600`. If it doesn't exist and there is no encrypted data, it is generated on first startup with a warning. **If it's lost, the data cannot be recovered**: copy it off the server. |
 | `RUSTMAIL_KMS_KEY_ID` | (empty) | — | Reserved for a KMS provider for the master key. Not implemented yet: if set, the server refuses to start. |
@@ -102,7 +104,8 @@ The settings in **Admin → Sending and receiving** are stored in the database's
 | Receiving mode (`smtp` or `cloudflare`) | `inbound_mode` | Database only. Changes which DNS records the domain check expects. |
 | Inbound secret for Cloudflare | `inbound_secret` | Database only. Generated the first time it's needed; can be rotated. |
 | STUN/TURN servers | `ice_servers` | Over `RUSTMAIL_ICE_SERVERS`. |
-| Cloudflare API token and Worker name (**Admin → Domains → Set up with Cloudflare**) | `cloudflare` | Database only. |
+| Cloudflare connection (API token or OAuth permission) and Worker name (**Admin → Domains → Set up with Cloudflare**) | `cloudflare` | Database only. |
+| OAuth client ID for Cloudflare | `cloudflare_oauth_client` | `RUSTMAIL_CLOUDFLARE_CLIENT_ID` wins if set. |
 | Inbound URL used when setting up Cloudflare | `cloudflare_inbound_url` | Database only; defaults to `RUSTMAIL_BASE_URL` + `/api/inbound`. |
 | AI: provider, key, models, features, quota and instructions (**Admin → AI**) | `ai` | Database only. See [AI](#ai). |
 | Scheduled encrypted backups: enabled, interval in hours, how many to keep and whether they include blobs (**Admin → Encryption at rest**) | `backup_schedule` | Database only. Uploaded to Drive's S3/R2 storage. |

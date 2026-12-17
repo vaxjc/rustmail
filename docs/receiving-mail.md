@@ -190,11 +190,30 @@ RustMail doesn't publish TLSA records on its own, except with **Publish to Cloud
 
 ## Automatic setup with Cloudflare
 
-If the domain uses Cloudflare DNS, RustMail can do the steps of option B (receiving) and of [Cloudflare Email Service](sending-mail.md#cloudflare-email-service) (sending) by itself with a **Cloudflare API token**. It's in **Admin → Domains → (your domain) → Set up with Cloudflare**, and also in the CLI (`rustmail-cli admin cloudflare …`) and the API.
+If the domain uses Cloudflare DNS, RustMail can do the steps of option B (receiving) and of [Cloudflare Email Service](sending-mail.md#cloudflare-email-service) (sending) by itself. It's in **Admin → Domains → (your domain) → Set up with Cloudflare**, and also in the CLI (`rustmail-cli admin cloudflare …`) and the API. The page says whether the domain's DNS is at Cloudflare. There are two ways to connect:
+
+- **Connect with Cloudflare** (one click): you give permission on Cloudflare's page and, when you come back, RustMail sets up receiving and sending on its own. It needs an OAuth client in your Cloudflare account, which you create once.
+- **With an API token**: you create it from a link and paste it.
+
+### Connect with Cloudflare
+
+Cloudflare has no OAuth client shared by every RustMail server: each server uses its own, because the address Cloudflare sends you back to is your server's. To prepare it, once:
+
+1. In the Cloudflare dashboard, **Manage Account → OAuth clients**, create a client. It can stay private: it's only for your own account.
+2. As the redirect URL, paste the one shown on the domain page: `https://<your server>/api/admin/cloudflare/oauth/callback`.
+3. Choose **no authentication** for the token (public client with PKCE): there's no secret to keep.
+4. Add these permissions: `zone.read`, `dns.write`, `zone-settings.write`, `email-routing-rule.write`, `workers-scripts.write`, `email-sending.write` and `offline_access`.
+5. Paste the **client ID** into RustMail and save, or set it with `RUSTMAIL_CLOUDFLARE_CLIENT_ID`.
+
+From then on, **Connect with Cloudflare** is one click. The setup that runs when you come back never replaces anything of yours without asking: if the domain has another provider's MX records it stops and shows them, and if another sending server is in use it leaves it in place. RustMail renews the permission by itself, and **Disconnect** gives it back to Cloudflare.
+
+With this connection, mail is sent through Cloudflare's HTTP API instead of SMTP. If you disconnect, RustMail stops using Cloudflare for sending and you'll need another sending server.
+
+### With an API token
 
 **In three steps:** (1) press **Create the token in Cloudflare**: Cloudflare's form opens with the permissions already checked (Cloudflare's official URL template); press *Continue to summary* and *Create Token*; (2) paste the secret into RustMail and press **Connect**; (3) press **Set up everything**, which does receiving and sending in one go.
 
-Cloudflare doesn't offer a "Connect with Cloudflare" sign-in (OAuth) for third-party applications that each person installs on their own server, so copying and pasting the token once is the minimum. The link preselects all your accounts and zones: if you want, restrict it to your domains before creating the token. If Cloudflare doesn't recognize one of the permissions in the link, it silently omits it; in that case RustMail will tell you which one is missing when setting up.
+The link preselects all your accounts and zones: if you want, restrict it to your domains before creating the token. If Cloudflare doesn't recognize one of the permissions in the link, it silently omits it; in that case RustMail will tell you which one is missing when setting up.
 
 **1. The token** (if you'd rather create it by hand: *My Profile → API Tokens → Create Token → Custom token*) needs these permissions:
 
@@ -214,12 +233,23 @@ Under *Zone Resources* choose your domains and under *Account Resources* your ac
 1. Deploys the `rustmail-email` Worker with the **public URL** of `/api/inbound` (must be HTTPS) and the **inbound secret** as a Worker secret.
 2. If the domain has MX records from **another provider**, it stops and shows them to you; it only deletes them if you check *Replace those MX records* (`--replace-mx` in the CLI). That service will stop receiving the domain's mail.
 3. Turns on Email Routing: Cloudflare publishes its MX and SPF records.
-4. Sets the zone's **catch-all** rule to the Worker. All the domain's mail reaches RustMail and RustMail rejects mailboxes that don't exist, so you don't need a rule per user or alias. Any custom rules you already had in Cloudflare still take priority.
+4. Sets the zone's **catch-all** rule to the Worker (for a subdomain, [one rule per address](#subdomains-in-cloudflare) instead). All the domain's mail reaches RustMail and RustMail rejects mailboxes that don't exist, so you don't need a rule per user or alias. Any custom rules you already had in Cloudflare still take priority.
 5. Switches RustMail's receiving mode to **Cloudflare**.
 
-**3. Send.** **Set up sending** registers the domain in Email Service, publishes the records Cloudflare asks for (DKIM, SPF, DMARC…) and, if you check it, sets Cloudflare as the sending server with the same token. If the domain already has a different SPF record, RustMail **doesn't create a second one** (two SPF records invalidate both): it warns you so you can merge them by hand.
+**3. Send.** **Set up sending** registers the domain in Email Service, publishes the records Cloudflare asks for (DKIM, SPF, DMARC…) and, if you check it, sets Cloudflare as the sending server with the same token. If the domain already has an SPF record, RustMail adds Cloudflare to it and keeps what was there; it never creates a second one (two SPF records invalidate both). If they can't be merged safely, it warns you so you can do it by hand.
 
-Each step is listed (done, already there, warning or error); if something fails halfway, you'll know exactly what changed. Running it again is safe: whatever is already right is skipped. **Disconnect** only forgets the token; what's set up in Cloudflare keeps working.
+Each step is listed (done, already there, warning or error); if something fails halfway, you'll know exactly what changed. Running it again is safe: whatever is already right is skipped. With a token, **Disconnect** only forgets it; what's set up in Cloudflare keeps working.
+
+### Subdomains in Cloudflare
+
+Cloudflare's catch-all rule only covers the zone's own name. If your mail domain is **below** its zone (`mail.example.com` in the zone `example.com`), RustMail creates one Email Routing rule for each address (mailboxes and aliases) and keeps them up to date: a new address gets its rule in about 15 seconds. Rules you created yourself are left alone. The mail and the catch-all rule of `example.com` aren't touched.
+
+This has limits that come from Cloudflare:
+
+- At most 200 rules per zone, and addresses of up to 90 characters.
+- Only addresses that exist in RustMail arrive. Variants such as `ana+shop@mail.example.com`, a catch-all configured in RustMail and the return addresses of forwarded mail have no rule, so Cloudflare rejects them.
+
+If you need any of that, use the zone's own name as the mail domain, or [direct SMTP](#option-a-direct-smtp).
 
 **Via API or CLI.** The same operations, for administrators:
 
@@ -227,7 +257,8 @@ Each step is listed (done, already there, warning or error); if something fails 
 | --- | --- | --- |
 | `GET /api/admin/cloudflare` | `rustmail-cli admin cloudflare status` | Whether there's a token and which zones it sees. |
 | `PUT /api/admin/cloudflare` `{token, worker_name?}` | `rustmail-cli admin cloudflare connect [--worker NAME]` | Verifies and saves the token. |
-| `DELETE /api/admin/cloudflare` | `rustmail-cli admin cloudflare disconnect` | Forgets the token. |
+| `DELETE /api/admin/cloudflare` | `rustmail-cli admin cloudflare disconnect` | Forgets the token, or gives the OAuth permission back. |
+| `PUT /api/admin/cloudflare/oauth` `{client_id}`, `POST /api/admin/cloudflare/oauth/start` `{next?}` | — | Saves the OAuth client ID and starts **Connect with Cloudflare** (it needs a browser). |
 | `GET /api/admin/domains/{id}/cloudflare` | `rustmail-cli admin cloudflare check DOMAIN` | Receiving and sending status for the domain. |
 | `POST /api/admin/domains/{id}/cloudflare/receive` `{inbound_url?, replace_mx?}` | `rustmail-cli admin cloudflare receive DOMAIN [--url URL] [--replace-mx]` | Step 2 (receive). Without `replace_mx`, if there are MX records from another provider it answers `409` and changes nothing. |
 | `POST /api/admin/domains/{id}/cloudflare/send` `{set_relay?}` | `rustmail-cli admin cloudflare send DOMAIN [--set-relay]` | Step 3 (send). |
@@ -236,7 +267,7 @@ Both `POST` routes return the list of steps (`steps`); if one fails, the respons
 
 **Caveats.** The Email Service (sending) routes of Cloudflare's API are in **beta** and may change. Of the permissions preselected by the **Create the token in Cloudflare** link, two (*Email Routing Rules* and *Email Sending*) use identifiers we haven't been able to verify against Cloudflare's documentation: if they don't appear checked when you create the token, add them by hand following the table above.
 
-How it works: RustMail uses a single catch-all rule instead of one rule per address, and doesn't need D1, R2 or queues in Cloudflare: the Worker only forwards the message to your server.
+How it works: RustMail uses a single catch-all rule (one rule per address only for subdomains) and doesn't need D1, R2 or queues in Cloudflare: the Worker only forwards the message to your server.
 
 ## Option B: Cloudflare Email Routing (manual)
 

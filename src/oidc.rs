@@ -433,7 +433,7 @@ pub fn sha256_hex(s: &str) -> String {
     hex::encode(Sha256::digest(s.as_bytes()))
 }
 
-fn random_b64(n: usize) -> String {
+pub(crate) fn random_b64(n: usize) -> String {
     let bytes: Vec<u8> = (0..n).map(|_| rand::random::<u8>()).collect();
     URL_SAFE_NO_PAD.encode(bytes)
 }
@@ -452,25 +452,31 @@ pub fn safe_next(next: Option<&str>) -> String {
     }
 }
 
+/// Remembers a request in progress (also used by `crate::connect`): only the hash of its `state`.
+pub(crate) async fn save_request(db: &Db, state: &str, nonce: &str, verifier: &str, next: &str) -> anyhow::Result<()> {
+    let now = util::now();
+    sqlx::query("DELETE FROM oidc_requests WHERE expires_at <= $1").bind(now).execute(db).await?;
+    sqlx::query(
+        "INSERT INTO oidc_requests (state_hash, nonce, verifier, next_path, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(sha256_hex(state))
+    .bind(nonce)
+    .bind(verifier)
+    .bind(next)
+    .bind(now)
+    .bind(now + REQUEST_SECS)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Starts a sign-in: returns (state for the cookie, URL of the provider).
 pub async fn start(db: &Db, cfg: &OidcConfig, base_url: &str, next: Option<&str>) -> anyhow::Result<(String, String)> {
     let (d, _) = provider(&cfg.issuer, false).await?;
     let state = random_b64(32);
     let nonce = random_b64(32);
     let verifier = random_b64(48);
-    let now = util::now();
-    sqlx::query("DELETE FROM oidc_requests WHERE expires_at <= $1").bind(now).execute(db).await?;
-    sqlx::query(
-        "INSERT INTO oidc_requests (state_hash, nonce, verifier, next_path, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6)",
-    )
-    .bind(sha256_hex(&state))
-    .bind(&nonce)
-    .bind(&verifier)
-    .bind(safe_next(next))
-    .bind(now)
-    .bind(now + REQUEST_SECS)
-    .execute(db)
-    .await?;
+    save_request(db, &state, &nonce, &verifier, &safe_next(next)).await?;
     let mut url = reqwest::Url::parse(&d.authorization_endpoint)?;
     url.query_pairs_mut()
         .append_pair("response_type", "code")
@@ -533,7 +539,7 @@ pub async fn take_request(db: &Db, state: &str) -> anyhow::Result<Option<(String
         .await?)
 }
 
-fn form(pairs: &[(&str, &str)]) -> String {
+pub(crate) fn form(pairs: &[(&str, &str)]) -> String {
     let mut s = form_urlencoded::Serializer::new(String::new());
     for (k, v) in pairs {
         s.append_pair(k, v);

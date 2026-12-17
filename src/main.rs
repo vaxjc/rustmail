@@ -151,6 +151,8 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     let tls_hub = rustmail::mail_tls::TlsHub::new(rustmail::mail_tls::TlsOptions::from_env(&cfg.hostname, &cf_api)?);
     tls_hub.load_initial().await;
     tasks.spawn(tls_hub.clone().run(pool.clone(), stop_rx.clone()));
+    // Domains below a Cloudflare zone: one Email Routing rule per address, kept up to date.
+    tasks.spawn(rustmail::cloudflare::run_rule_sync(pool.clone(), cf_api.clone(), stop_rx.clone()));
     // Sending from the server itself (direct queue) and, in the `relay` role, the authenticated submission server (587/465).
     rustmail::direct_send::start(&cfg, pool.clone(), blobs.clone(), queue.clone(), tls_hub.clone(), stop_rx.clone(), &mut tasks).await?;
     let mut state = AppState::new(

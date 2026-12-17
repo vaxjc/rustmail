@@ -10,6 +10,7 @@ import {
   type ChipTone,
 } from "./common";
 import { CloudflarePanel } from "./CloudflarePanel";
+import { SendingSetup } from "./SendingSetup";
 import { DomainWkd } from "../vault/AdminVault";
 import { DomainMailTlsPanel } from "./MailTls";
 import { useT, type AdminKey } from "./i18n";
@@ -243,6 +244,7 @@ export function DomainDetail() {
       />
 
       <CloudflarePanel domainId={domain.id} domainName={domain.name} onChanged={() => void dns.reload()} />
+      <SendingSetup domainId={domain.id} domainName={domain.name} onChanged={() => void dns.reload()} />
 
       <section className="adm-card" aria-labelledby="dns-title">
         <div className="adm-card-head">

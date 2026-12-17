@@ -1,7 +1,7 @@
 //! Automatic setup with Cloudflare against an in-memory simulated Cloudflare API.
 
 use axum::{
-    Json, Router,
+    Form, Json, Router,
     body::Bytes,
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
@@ -33,6 +33,14 @@ struct Cf {
     catch_all: Value,
     workers: HashMap<String, String>,
     subdomains: Vec<Value>,
+    rules: Vec<Value>,
+    sent: Vec<Value>,
+    /// Extra behavior: turning on a subdomain also adds MX records to the zone.
+    leaks_to_apex: bool,
+    /// Access tokens given by the OAuth server so far, and the verifier's challenge it expects.
+    oauth: u32,
+    challenge: String,
+    revoked: Vec<String>,
 }
 
 type S = Arc<Mutex<Cf>>;
@@ -42,7 +50,8 @@ fn ok(v: Value) -> (StatusCode, Json<Value>) {
 }
 
 fn authed(h: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
-    if h.get("authorization").and_then(|v| v.to_str().ok()) == Some(&format!("Bearer {TOKEN}")) {
+    let given = h.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or("");
+    if given == format!("Bearer {TOKEN}") || given.starts_with("Bearer oauth-access-") {
         Ok(())
     } else {
         Err((
@@ -96,11 +105,20 @@ async fn delete_dns(h: HeaderMap, State(s): State<S>, Path(id): Path<String>) ->
     Ok(ok(json!({"id": id})))
 }
 
-fn routing_records() -> Vec<Value> {
+async fn put_dns(h: HeaderMap, State(s): State<S>, Path(id): Path<String>, Json(mut b): Json<Value>) -> R {
+    authed(&h)?;
+    b["id"] = json!(id);
+    let mut cf = s.lock().unwrap();
+    let r = cf.dns.iter_mut().find(|r| r["id"] == id).unwrap();
+    *r = b.clone();
+    Ok(ok(b))
+}
+
+fn routing_records(name: &str) -> Vec<Value> {
     let mut v: Vec<Value> = (1..=3)
-        .map(|i| json!({"type": "MX", "name": "empresa.test", "content": format!("route{i}.mx.cloudflare.net"), "priority": 10 + i}))
+        .map(|i| json!({"type": "MX", "name": name, "content": format!("route{i}.mx.cloudflare.net"), "priority": 10 + i}))
         .collect();
-    v.push(json!({"type": "TXT", "name": "empresa.test", "content": "v=spf1 include:_spf.mx.cloudflare.net ~all"}));
+    v.push(json!({"type": "TXT", "name": name, "content": "v=spf1 include:_spf.mx.cloudflare.net ~all"}));
     v
 }
 
@@ -110,33 +128,105 @@ async fn routing(h: HeaderMap, State(s): State<S>) -> R {
     Ok(ok(json!({"enabled": on, "status": if on {"ready"} else {"unconfigured"}})))
 }
 
-async fn routing_dns(h: HeaderMap, State(s): State<S>) -> R {
+/// The real shapes: the plain list for the zone, `{errors, records}` for a subdomain.
+async fn routing_dns(h: HeaderMap, State(s): State<S>, Query(q): Query<HashMap<String, String>>) -> R {
     authed(&h)?;
+    let Some(sub) = q.get("subdomain") else { return Ok(ok(json!(routing_records("empresa.test")))) };
     let cf = s.lock().unwrap();
-    let missing: Vec<Value> = routing_records()
+    let missing: Vec<Value> = routing_records(sub)
         .into_iter()
-        .filter(|w| !cf.dns.iter().any(|r| r["type"] == w["type"] && r["content"] == w["content"]))
-        .map(|m| json!({"code": "missing", "missing": m}))
+        .filter(|w| !cf.dns.iter().any(|r| r["type"] == w["type"] && r["name"] == w["name"] && r["content"] == w["content"]))
+        .map(|m| json!({"code": "mx.missing", "missing": m}))
         .collect();
-    Ok(ok(json!({"record": routing_records(), "errors": missing})))
+    Ok(ok(json!({"records": routing_records(sub), "errors": missing})))
 }
 
 async fn enable_routing(h: HeaderMap, State(s): State<S>, Json(b): Json<Value>) -> R {
     authed(&h)?;
-    assert_eq!(b["name"], "empresa.test");
+    let name = b["name"].as_str().unwrap().to_string();
     let mut cf = s.lock().unwrap();
     // Like Cloudflare: it doesn't coexist with another provider's MX.
-    if cf.dns.iter().any(|r| r["type"] == "MX" && !r["content"].as_str().unwrap().ends_with(".mx.cloudflare.net")) {
+    if cf.dns.iter().any(|r| r["type"] == "MX" && r["name"] == name && !r["content"].as_str().unwrap().ends_with(".mx.cloudflare.net")) {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(json!({"success": false, "errors": [{"code": 2008, "message": "MX records conflict"}], "result": null})),
         ));
     }
-    cf.routing = true;
-    for r in routing_records() {
+    cf.routing = name == "empresa.test";
+    for r in routing_records(&name) {
         add_dns(&mut cf, r);
     }
+    if cf.leaks_to_apex {
+        for r in routing_records("empresa.test") {
+            add_dns(&mut cf, r);
+        }
+    }
     Ok(ok(json!({"enabled": true})))
+}
+
+async fn unlock_routing(h: HeaderMap) -> R {
+    authed(&h)?;
+    Ok(ok(json!({})))
+}
+
+async fn list_rules(h: HeaderMap, State(s): State<S>) -> R {
+    authed(&h)?;
+    Ok(ok(json!(s.lock().unwrap().rules)))
+}
+
+async fn create_rule(h: HeaderMap, State(s): State<S>, Json(mut b): Json<Value>) -> R {
+    authed(&h)?;
+    let mut cf = s.lock().unwrap();
+    cf.next_id += 1;
+    b["id"] = json!(format!("rule{}", cf.next_id));
+    cf.rules.push(b.clone());
+    Ok(ok(b))
+}
+
+async fn delete_rule(h: HeaderMap, State(s): State<S>, Path(id): Path<String>) -> R {
+    authed(&h)?;
+    s.lock().unwrap().rules.retain(|r| r["id"] != id);
+    Ok(ok(json!({"id": id})))
+}
+
+async fn send_raw(h: HeaderMap, State(s): State<S>, Json(b): Json<Value>) -> R {
+    authed(&h)?;
+    let bounced: Vec<&Value> = b["recipients"].as_array().unwrap().iter().filter(|r| r.as_str().unwrap().starts_with("rebota")).collect();
+    let out = json!({"message_id": "m1", "delivered": [], "queued": [], "permanent_bounces": bounced, "suppressed_recipients": []});
+    s.lock().unwrap().sent.push(b);
+    Ok(ok(out))
+}
+
+async fn oauth_token(State(s): State<S>, Form(f): Form<HashMap<String, String>>) -> (StatusCode, Json<Value>) {
+    use base64::Engine;
+    use sha2::Digest;
+    let mut cf = s.lock().unwrap();
+    assert_eq!(f["client_id"], "cliente-1");
+    let good = match f["grant_type"].as_str() {
+        "authorization_code" => {
+            let c = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sha2::Sha256::digest(f["code_verifier"].as_bytes()));
+            f["code"] == "codigo-1" && c == cf.challenge && f["redirect_uri"].ends_with("/api/admin/cloudflare/oauth/callback")
+        }
+        // Single-use refresh tokens: only the last one works.
+        "refresh_token" => f["refresh_token"] == format!("oauth-refresh-{}", cf.oauth),
+        _ => false,
+    };
+    if !good {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error": "invalid_grant"})));
+    }
+    cf.oauth += 1;
+    let n = cf.oauth;
+    // The first token is born almost expired, so that the next call has to renew it.
+    let secs = if n == 1 { 10 } else { 3600 };
+    (
+        StatusCode::OK,
+        Json(json!({"access_token": format!("oauth-access-{n}"), "refresh_token": format!("oauth-refresh-{n}"), "expires_in": secs})),
+    )
+}
+
+async fn oauth_revoke(State(s): State<S>, Form(f): Form<HashMap<String, String>>) -> StatusCode {
+    s.lock().unwrap().revoked.push(f["token"].clone());
+    StatusCode::OK
 }
 
 async fn get_catch_all(h: HeaderMap, State(s): State<S>) -> R {
@@ -194,9 +284,14 @@ async fn mock_cloudflare() -> (String, S) {
     let app = Router::new()
         .route("/zones", get(zones))
         .route("/zones/z1/dns_records", get(list_dns).post(create_dns))
-        .route("/zones/z1/dns_records/{id}", axum::routing::delete(delete_dns))
+        .route("/zones/z1/dns_records/{id}", axum::routing::delete(delete_dns).put(put_dns).patch(put_dns))
         .route("/zones/z1/email/routing", get(routing))
-        .route("/zones/z1/email/routing/dns", get(routing_dns).post(enable_routing))
+        .route("/zones/z1/email/routing/dns", get(routing_dns).post(enable_routing).patch(unlock_routing))
+        .route("/zones/z1/email/routing/rules", get(list_rules).post(create_rule))
+        .route("/zones/z1/email/routing/rules/{id}", axum::routing::delete(delete_rule))
+        .route("/accounts/acc1/email/sending/send_raw", axum::routing::post(send_raw))
+        .route("/oauth2/token", axum::routing::post(oauth_token))
+        .route("/oauth2/revoke", axum::routing::post(oauth_revoke))
         .route("/zones/z1/email/routing/rules/catch_all", get(get_catch_all).put(put_catch_all))
         .route("/accounts/acc1/workers/scripts", get(scripts))
         .route("/accounts/{acc}/workers/scripts/{name}", put(upload_script))
@@ -218,14 +313,17 @@ async fn call(c: &reqwest::Client, m: reqwest::Method, url: String, body: Option
     (r.status().as_u16(), r.json().await.unwrap_or(Value::Null))
 }
 
-#[tokio::test]
-async fn cloudflare_connect_receive_and_send() {
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let (cf_api, cf) = mock_cloudflare().await;
-    // Another provider's MX that will have to be replaced.
-    add_dns(&mut cf.lock().unwrap(), json!({"type": "MX", "name": "empresa.test", "content": "mx.otro-proveedor.test", "priority": 10}));
+struct App {
+    ana: reqwest::Client,
+    base: String,
+    domain: String,
+    db: rustmail::db::Db,
+    ing: Ingestor,
+    _keep: (tempfile::TempDir, db::testing::TestDb),
+}
 
+/// RustMail with an admin signed in and a domain.
+async fn start(cf_api: &str, domain: &str) -> App {
     let dir = tempfile::tempdir().unwrap();
     let tdb = db::testing::new().await;
     let db = tdb.pool.clone();
@@ -235,7 +333,7 @@ async fn cloudflare_connect_receive_and_send() {
     let ing = Ingestor::new(db.clone(), blobs, Arc::new(NoAuth), events.clone());
     let state = AppState::new(
         db.clone(),
-        ing,
+        ing.clone(),
         Queue::new(db.clone()),
         events,
         HttpConfig {
@@ -246,7 +344,7 @@ async fn cloudflare_connect_receive_and_send() {
             hostname: "mx.rustmail.test".into(),
             smtp_addr: "127.0.0.1:2525".into(),
             max_message_bytes: 1 << 20,
-            cloudflare_api: cf_api,
+            cloudflare_api: cf_api.into(),
         },
     );
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -265,9 +363,22 @@ async fn cloudflare_connect_receive_and_send() {
         .0,
         200
     );
-    let (st, d) = call(&ana, reqwest::Method::POST, format!("{b}/admin/domains"), Some(json!({"name": "empresa.test"}))).await;
+    let (st, d) = call(&ana, reqwest::Method::POST, format!("{b}/admin/domains"), Some(json!({"name": domain}))).await;
     assert_eq!(st, 200, "{d}");
     let id = d["domain"]["id"].as_str().or(d["id"].as_str()).unwrap().to_string();
+    App { ana, base: b, domain: id, db, ing, _keep: (dir, tdb) }
+}
+
+#[tokio::test]
+async fn cloudflare_connect_receive_and_send() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let (cf_api, cf) = mock_cloudflare().await;
+    // Another provider's MX that will have to be replaced.
+    add_dns(&mut cf.lock().unwrap(), json!({"type": "MX", "name": "empresa.test", "content": "mx.otro-proveedor.test", "priority": 10}));
+
+    let app = start(&cf_api, "empresa.test").await;
+    let (ana, b, id) = (app.ana.clone(), app.base.clone(), app.domain.clone());
     use reqwest::Method as M;
 
     // Not connected: clear error.
@@ -327,6 +438,18 @@ async fn cloudflare_connect_receive_and_send() {
     assert_eq!(cf.lock().unwrap().dns.iter().filter(|r| r["type"] == "MX").count(), 3);
 
     // Sending: domain registration, DKIM and DMARC published, SPF already present, relay with the same token.
+    // Another sending server in use: the status says so, and setting up doesn't hide it.
+    let other = rustmail::settings::Relay {
+        host: "smtp.otro.test".into(),
+        port: 465,
+        username: "u".into(),
+        password: "p".into(),
+        security: rustmail::settings::Security::Tls,
+    };
+    rustmail::settings::set(&app.db, rustmail::settings::RELAY, &other).await.unwrap();
+    let (_, s0) = call(&ana, M::GET, format!("{b}/admin/domains/{id}/cloudflare"), None).await;
+    assert_eq!((&s0["send"]["other_relay"], &s0["send"]["relay_is_cloudflare"]), (&json!("smtp.otro.test"), &json!(false)));
+
     let (st, v) = call(&ana, M::POST, format!("{b}/admin/domains/{id}/cloudflare/send"), Some(json!({"set_relay": true}))).await;
     assert_eq!(st, 200);
     assert_eq!(v["ok"], true, "{v}");
@@ -342,9 +465,222 @@ async fn cloudflare_connect_receive_and_send() {
     assert!(!settings.to_string().contains(TOKEN));
     let (_, s) = call(&ana, M::GET, format!("{b}/admin/domains/{id}/cloudflare"), None).await;
     assert_eq!(s["send"]["ready"], true, "{s}");
+    assert_eq!(s["send"]["other_relay"], Value::Null);
+
+    // An SPF of another provider is kept and gets Cloudflare's added, in a single record.
+    {
+        let mut cf = cf.lock().unwrap();
+        for r in cf.dns.iter_mut().filter(|r| r["content"].as_str().unwrap().starts_with("v=spf1")) {
+            r["content"] = json!("v=spf1 include:otro.test -all");
+        }
+    }
+    let (_, v) = call(&ana, M::POST, format!("{b}/admin/domains/{id}/cloudflare/send"), Some(json!({"set_relay": false}))).await;
+    assert_eq!(v["ok"], true, "{v}");
+    let spf: Vec<String> = cf
+        .lock()
+        .unwrap()
+        .dns
+        .iter()
+        .filter_map(|r| r["content"].as_str().filter(|c| c.starts_with("v=spf1")).map(str::to_string))
+        .collect();
+    assert_eq!(spf, ["v=spf1 include:otro.test include:_spf.mx.cloudflare.net -all"]);
 
     // Disconnecting forgets the token.
     let (_, v) = call(&ana, M::DELETE, format!("{b}/admin/cloudflare"), None).await;
     assert_eq!(v["connected"], false);
     assert_eq!(call(&ana, M::GET, format!("{b}/admin/domains/{id}/cloudflare"), None).await.0, 400);
+}
+
+fn rule_addresses(cf: &S) -> Vec<String> {
+    let mut v: Vec<String> = cf.lock().unwrap().rules.iter().map(|r| r["matchers"][0]["value"].as_str().unwrap().to_string()).collect();
+    v.sort();
+    v
+}
+
+/// The domain is below the zone (`correo.empresa.test` in the zone `empresa.test`, whose mail is elsewhere):
+/// nothing of the zone's own mail may change.
+#[tokio::test]
+async fn subdomain_leaves_the_zone_alone() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    use reqwest::Method as M;
+    let (cf_api, cf) = mock_cloudflare().await;
+    let apex_mx = json!({"type": "MX", "name": "empresa.test", "content": "mx.zoho.test", "priority": 10});
+    add_dns(&mut cf.lock().unwrap(), apex_mx);
+    let theirs = json!({"id": "suya", "enabled": true, "matchers": [{"type": "literal", "field": "to", "value": "ventas@correo.empresa.test"}],
+        "actions": [{"type": "forward", "value": ["otra@parte.test"]}]});
+    cf.lock().unwrap().rules.push(theirs.clone());
+    let app = start(&cf_api, "correo.empresa.test").await;
+    let (ana, b, id) = (&app.ana, &app.base, &app.domain);
+    for a in ["juan", "ventas"] {
+        users::create_user(&app.db, &format!("{a}@correo.empresa.test"), a, "clave-segura-1").await.unwrap();
+    }
+    call(ana, M::PUT, format!("{b}/admin/cloudflare"), Some(json!({"token": TOKEN}))).await;
+    let url = format!("{b}/admin/domains/{id}/cloudflare");
+    let (_, s) = call(ana, M::GET, url.clone(), None).await;
+    assert_eq!(s["receive"]["ready"], false);
+    assert_eq!(s["receive"]["below_zone"], true);
+    assert_eq!(s["receive"]["conflicting_mx"]["value"], json!([]), "the zone's MX isn't a conflict: {s}");
+    assert_eq!(s["receive"]["dns"]["value"]["missing"].as_array().unwrap().len(), 4, "{s}");
+
+    let input = json!({"inbound_url": "https://correo.empresa.test/api/inbound"});
+    let catch_all = cf.lock().unwrap().catch_all.clone();
+    let (st, v) = call(ana, M::POST, format!("{url}/receive"), Some(input.clone())).await;
+    assert_eq!((st, &v["ok"]), (200, &json!(true)), "{v}");
+    {
+        let cf = cf.lock().unwrap();
+        assert_eq!(cf.catch_all, catch_all, "the zone's catch-all isn't touched");
+        let apex: Vec<&str> =
+            cf.dns.iter().filter(|r| r["type"] == "MX" && r["name"] == "empresa.test").map(|r| r["content"].as_str().unwrap()).collect();
+        assert_eq!(apex, ["mx.zoho.test"], "nor its MX");
+        assert_eq!(cf.dns.iter().filter(|r| r["type"] == "MX" && r["name"] == "correo.empresa.test").count(), 3);
+        assert!(cf.rules.contains(&theirs), "nor somebody else's rule");
+    }
+    let bounces = rustmail::srs::bounce_address("correo.empresa.test");
+    let mut want =
+        vec![bounces.clone(), "juan@correo.empresa.test".into(), "tlsrpt@correo.empresa.test".into(), "ventas@correo.empresa.test".into()];
+    want.sort();
+    assert_eq!(rule_addresses(&cf), want);
+    assert!(v["steps"].to_string().contains("ventas@correo.empresa.test"), "warned about the rule that isn't ours: {v}");
+    let (_, s) = call(ana, M::GET, url.clone(), None).await;
+    assert_eq!(s["receive"]["address_rules"]["value"]["missing"], json!(["ventas@correo.empresa.test"]), "{s}");
+    // Once that rule is gone, repeating finishes the job and everything is ready.
+    cf.lock().unwrap().rules.retain(|r| r["id"] != "suya");
+    call(ana, M::POST, format!("{url}/receive"), Some(input.clone())).await;
+    let (_, s) = call(ana, M::GET, url.clone(), None).await;
+    assert_eq!(s["receive"]["ready"], true, "{s}");
+
+    // An account created later and one deleted: the background task brings the rules up to date.
+    users::create_user(&app.db, "nueva@correo.empresa.test", "Nueva", "clave-segura-1").await.unwrap();
+    rustmail::cloudflare::sync_once(&app.db, &cf_api).await.unwrap();
+    assert!(rule_addresses(&cf).contains(&"nueva@correo.empresa.test".to_string()));
+    sqlx::query("DELETE FROM users WHERE email = 'nueva@correo.empresa.test'").execute(&app.db).await.unwrap();
+    sqlx::query("DELETE FROM mailboxes WHERE address = 'nueva@correo.empresa.test'").execute(&app.db).await.unwrap();
+    rustmail::cloudflare::sync_once(&app.db, &cf_api).await.unwrap();
+    assert_eq!(rule_addresses(&cf), want);
+}
+
+/// If Cloudflare also adds its MX to the zone, they're taken back and the setup stops with a clear error.
+#[tokio::test]
+async fn subdomain_takes_back_records_added_to_the_zone() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    use reqwest::Method as M;
+    let (cf_api, cf) = mock_cloudflare().await;
+    cf.lock().unwrap().leaks_to_apex = true;
+    add_dns(&mut cf.lock().unwrap(), json!({"type": "MX", "name": "empresa.test", "content": "mx.zoho.test", "priority": 10}));
+    let app = start(&cf_api, "correo.empresa.test").await;
+    call(&app.ana, M::PUT, format!("{}/admin/cloudflare", app.base), Some(json!({"token": TOKEN}))).await;
+    let (_, v) = call(
+        &app.ana,
+        M::POST,
+        format!("{}/admin/domains/{}/cloudflare/receive", app.base, app.domain),
+        Some(json!({"inbound_url": "https://correo.empresa.test/api/inbound"})),
+    )
+    .await;
+    assert_eq!(v["ok"], false, "{v}");
+    let cf = cf.lock().unwrap();
+    let apex: Vec<&Value> = cf.dns.iter().filter(|r| r["type"] == "MX" && r["name"] == "empresa.test").collect();
+    assert_eq!(apex.len(), 1, "{apex:?}");
+    assert!(cf.rules.is_empty());
+}
+
+/// "Connect with Cloudflare": authorization, renewal, sending through the API and disconnecting.
+#[tokio::test]
+async fn oauth_connection() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    use reqwest::Method as M;
+    let (cf_api, cf) = mock_cloudflare().await;
+    // The outgoing queue takes the address from the environment, not from HttpConfig.
+    unsafe { std::env::set_var("RUSTMAIL_CLOUDFLARE_API", &cf_api) };
+    let app = start(&cf_api, "empresa.test").await;
+    let (b, id) = (&app.base, &app.domain);
+    let ana = &app.ana;
+    let path = "/api/admin/cloudflare/oauth";
+
+    let (st, v) = call(ana, M::POST, format!("{b}/admin/cloudflare/oauth/start"), Some(json!({}))).await;
+    assert_eq!(st, 400, "no client ID yet: {v}");
+    let (_, v) = call(ana, M::PUT, format!("{b}/admin/cloudflare/oauth"), Some(json!({"client_id": " cliente-1 "}))).await;
+    assert_eq!(v["oauth"]["client_id"], "cliente-1", "{v}");
+    assert_eq!(v["oauth"]["redirect_uri"], format!("http://rustmail.test{path}/callback"));
+    let (st, _) = call(ana, M::PUT, format!("{b}/admin/cloudflare/oauth"), Some(json!({"client_id": "con espacios"}))).await;
+    assert_eq!(st, 400);
+
+    let begin = async || {
+        let (_, v) =
+            call(ana, M::POST, format!("{b}/admin/cloudflare/oauth/start"), Some(json!({"next": format!("/admin/domains/{id}")}))).await;
+        let url = reqwest::Url::parse(v["url"].as_str().unwrap()).unwrap();
+        let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
+        assert_eq!(q["code_challenge_method"], "S256");
+        assert!(q["scope"].contains("offline_access") && !q["scope"].contains("api-tokens"), "{}", q["scope"]);
+        cf.lock().unwrap().challenge = q["code_challenge"].clone();
+        q["state"].clone()
+    };
+    // The browser's return isn't followed: what matters is where it's sent.
+    let back = async |c: &reqwest::Client, q: String| {
+        let r = c.get(format!("{b}/admin/cloudflare/oauth/callback?{q}")).send().await.unwrap();
+        r.url().query().unwrap_or("").to_string() + r.url().path()
+    };
+    // A state that isn't this browser's, the admin saying no, and a wrong code: nothing is connected.
+    let state = begin().await;
+    assert!(back(ana, "code=codigo-1&state=otro".into()).await.starts_with("cloudflare=expired"));
+    assert!(back(ana, format!("code=codigo-1&state={state}")).await.starts_with("cloudflare=expired"), "its cookie is gone");
+    let state = begin().await;
+    assert!(back(ana, format!("error=access_denied&state={state}")).await.starts_with("cloudflare=denied"));
+    let state = begin().await;
+    assert!(back(ana, format!("code=malo&state={state}")).await.starts_with("cloudflare=failed"));
+    let (_, v) = call(ana, M::GET, format!("{b}/admin/cloudflare"), None).await;
+    assert_eq!(v["connected"], false);
+    // Without a session the return does nothing.
+    let anon = reqwest::Client::new();
+    assert_eq!(anon.get(format!("{b}/admin/cloudflare/oauth/callback?code=x&state=y")).send().await.unwrap().status(), 401);
+
+    let state = begin().await;
+    assert_eq!(back(ana, format!("code=codigo-1&state={state}")).await, format!("cloudflare=connected/admin/domains/{id}"));
+    assert!(back(ana, format!("code=codigo-1&state={state}")).await.starts_with("cloudflare=expired"), "single-use");
+    let (_, v) = call(ana, M::GET, format!("{b}/admin/cloudflare"), None).await;
+    assert_eq!((&v["connected"], &v["method"]), (&json!(true), &json!("oauth")), "{v}");
+    assert!(!v.to_string().contains("oauth-access") && !v.to_string().contains("oauth-refresh"), "{v}");
+    // The first token was about to expire: it was renewed, and several requests at once renew it once.
+    assert_eq!(cf.lock().unwrap().oauth, 2);
+
+    let (_, v) = call(
+        ana,
+        M::POST,
+        format!("{b}/admin/domains/{id}/cloudflare/receive"),
+        Some(json!({"inbound_url": "https://correo.empresa.test/api/inbound"})),
+    )
+    .await;
+    assert_eq!(v["ok"], true, "{v}");
+    let (_, v) = call(ana, M::POST, format!("{b}/admin/domains/{id}/cloudflare/send"), Some(json!({"set_relay": true}))).await;
+    assert_eq!(v["ok"], true, "{v}");
+    let relay = rustmail::settings::relay(&app.db).await.unwrap().unwrap();
+    assert_eq!((relay.username.as_str(), relay.password.as_str()), (rustmail::cloudflare::OAUTH_RELAY_USER, ""));
+
+    // Sending goes through the API: the sender's account, and the recipients in groups of 50.
+    let raw = b"From: ana@empresa.test\r\nTo: x@fuera.test\r\nSubject: hola\r\n\r\nHola\r\n";
+    let blob_key = app.ing.blobs.put(raw).await.unwrap();
+    let queue = Queue::new(app.db.clone());
+    let recipients: Vec<String> = (0..60).map(|i| format!("p{i}@fuera.test")).chain(["rebota@fuera.test".to_string()]).collect();
+    let job = rustmail::send::OutboundJob { blob_key, from: "ana@empresa.test".into(), recipients };
+    queue.enqueue(rustmail::send::OUTBOUND_JOB, &job).await.unwrap();
+    for _ in 0..3 {
+        let j = queue.claim().await.unwrap().expect("a job");
+        rustmail::outbound::run_job(&queue, &app.ing, &j).await.unwrap();
+    }
+    {
+        let cf = cf.lock().unwrap();
+        let sizes: Vec<usize> = cf.sent.iter().map(|m| m["recipients"].as_array().unwrap().len()).collect();
+        assert_eq!(sizes.iter().sum::<usize>(), 61, "{sizes:?}");
+        assert!(sizes.iter().all(|n| *n <= 50));
+        assert_eq!(cf.sent[0]["from"], "ana@empresa.test");
+        assert!(cf.sent[0]["mime_message"].as_str().unwrap().contains("Subject: hola"));
+    }
+
+    // Disconnecting takes the permission back and stops sending through a connection that's gone.
+    let (_, v) = call(ana, M::DELETE, format!("{b}/admin/cloudflare"), None).await;
+    assert_eq!(v["connected"], false);
+    assert!(rustmail::settings::relay(&app.db).await.unwrap().is_none());
+    assert_eq!(cf.lock().unwrap().revoked, ["oauth-refresh-2", "oauth-access-2"]);
 }

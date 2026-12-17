@@ -192,5 +192,6 @@
   "creds.domainsHint": "Separados por vírgula. Vazio = qualquer um (não recomendado). As chaves DKIM deles são criadas.",
   "creds.note": "Nota (opcional)",
   "creds.notePlaceholder": "RustMail do escritório de São Paulo",
-  "creds.passwordHint": "A senha é gerada na criação e exibida somente uma vez."
+  "creds.passwordHint": "A senha é gerada na criação e exibida somente uma vez.",
+  "chooser.autoTip": "Quer que o RustMail configure para você? Abra o seu domínio em <link>Administração → Domínios</link>."
 }
