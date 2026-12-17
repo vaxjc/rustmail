@@ -37,6 +37,7 @@ mod send_limits;
 mod slides;
 mod sso;
 mod tasks;
+mod updates;
 mod ws;
 
 use crate::{
@@ -503,6 +504,8 @@ pub fn router(state: AppState) -> Router {
         .route("/account/api-keys/{id}", delete(account::revoke_key))
         .route("/openapi.json", get(openapi))
         .route("/admin/overview", get(admin::overview))
+        .route("/admin/updates", get(updates::get).put(updates::put))
+        .route("/admin/updates/check", post(updates::check))
         .route("/admin/domains", get(admin::list_domains).post(admin::create_domain))
         .route("/admin/domains/{id}", patch(admin::update_domain).delete(admin::delete_domain))
         .route("/admin/domains/{id}/dns", get(admin::domain_dns))

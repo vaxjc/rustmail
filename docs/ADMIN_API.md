@@ -34,6 +34,18 @@ mutations only from the same origin. Dates in Unix seconds.
 }
 ```
 
+### New version notice
+`GET /api/admin/updates`, `PUT /api/admin/updates` `{enabled}` and `POST /api/admin/updates/check` →
+```ts
+{
+  current: string; enabled: boolean; available: boolean;
+  locked: boolean;          // turned off with RUSTMAIL_UPDATE_CHECK
+  checked_at: number | null;
+  latest: { version: string; url: string; published_at: string | null } | null;
+  error: string | null;     // last check
+}
+```
+
 ### Domains
 ```ts
 type Domain = { id: string; name: string; created_at: number; users: number; aliases: number; catch_all: string | null /* user email */ };

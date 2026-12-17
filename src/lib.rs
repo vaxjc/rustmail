@@ -71,6 +71,7 @@ pub mod tasks;
 pub mod threading;
 pub mod trust;
 pub mod tz;
+pub mod updates;
 pub mod users;
 pub mod util;
 pub mod vault;

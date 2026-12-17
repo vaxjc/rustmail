@@ -4,6 +4,7 @@ import { api } from "../api";
 import { ErrorBox, Loading, PageHead, RefreshButton, StatusChip, useApi, usePageTitle } from "./common";
 import { intlLocale } from "../lib/i18n";
 import { useT } from "./i18n";
+import { UpdateBanner, UpdateCard, useUpdates } from "./Updates";
 import type { JSX } from "react";
 
 const nf = { format: (n: number) => n.toLocaleString(intlLocale()) };
@@ -12,6 +13,7 @@ export function Overview() {
   const t = useT();
   usePageTitle(t("app.admin"));
   const { data, error, loading, reload } = useApi(() => api.adminOverview());
+  const updates = useUpdates();
 
   return (
     <>
@@ -24,6 +26,7 @@ export function Overview() {
       {!data && loading && <Loading />}
       {data && (
         <>
+          {updates.status && <UpdateBanner status={updates.status} />}
           {!data.relay_configured && (
             <div className="adm-banner warn" role="status">
               <AlertTriangle size={18} />
@@ -95,6 +98,7 @@ export function Overview() {
               <dd className="adm-mono">{data.version}</dd>
             </dl>
           </section>
+          <UpdateCard {...updates} />
         </>
       )}
     </>

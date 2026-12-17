@@ -1,0 +1,19 @@
+{
+  "updates.title": "Nouvelles versions",
+  "updates.available": "RustMail {version} est disponible.",
+  "updates.using": "Vous utilisez la version {current}.",
+  "updates.notes": "Nouveautés",
+  "updates.howTo": "Comment mettre à jour",
+  "updates.backup": "Faites une sauvegarde avant la mise à jour.",
+  "updates.upToDate": "Vous avez la dernière version.",
+  "updates.latest": "Dernière version : {version} ({date})",
+  "updates.never": "Pas encore vérifié.",
+  "updates.checked": "Vérifié : {date}",
+  "updates.failed": "Vérification impossible : {error}",
+  "updates.checkNow": "Vérifier maintenant",
+  "updates.checking": "Vérification…",
+  "updates.toggle": "Vérifier une fois par jour s’il existe une nouvelle version",
+  "updates.hint": "Demande seulement à GitHub quelle est la dernière version. Rien n’est envoyé sur ce serveur ni ses utilisateurs, mais GitHub voit l’IP du serveur. Rien n’est installé automatiquement.",
+  "updates.locked": "Désactivé sur le serveur avec {variable}.",
+  "updates.saveFailed": "Impossible d’enregistrer la modification"
+}

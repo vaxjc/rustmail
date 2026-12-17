@@ -5,6 +5,11 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-16
+
+Upgrading from 0.1.0: the database migrates by itself at startup and can't go back, so make a backup
+first. See [Upgrading](docs/backups-and-upgrades.md#upgrading).
+
 ### Added
 
 - **Connect with Cloudflare**: give permission on Cloudflare's page and RustMail sets up receiving
@@ -15,6 +20,10 @@ follows [Semantic Versioning](https://semver.org/).
   records if Cloudflare is connected (or lists them), waits for verification and only then starts
   sending through the service. The pasted key isn't saved.
 - The domain page says whether the domain's DNS is at Cloudflare.
+- **New version notice** in **Admin → Overview**: once a day the server asks GitHub for the latest
+  release and tells administrators if there's a newer one, with its release notes. It sends nothing
+  about the installation and installs nothing. Turn it off there or with
+  `RUSTMAIL_UPDATE_CHECK=false`.
 - **Reverse DNS help**: the "Can this server send email?" check recognizes the server provider
   (Contabo, Hetzner, OVHcloud, Vultr, Linode, Hostinger, AWS) and says where its panel sets the PTR.
   It runs by itself when direct delivery is turned on, and its results are shown in the user's
@@ -267,4 +276,5 @@ The following is still accepted (with a notice in the log):
   Vault's local store (`orbita-boveda`) keep their names: they are part of the on-disk format and
   renaming them would make existing data unreadable.
 
+[0.2.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.1.0

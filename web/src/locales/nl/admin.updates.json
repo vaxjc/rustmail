@@ -1,0 +1,19 @@
+{
+  "updates.title": "Nieuwe versies",
+  "updates.available": "RustMail {version} is beschikbaar.",
+  "updates.using": "Je gebruikt {current}.",
+  "updates.notes": "Wat is er nieuw",
+  "updates.howTo": "Zo werk je bij",
+  "updates.backup": "Maak een back-up voordat je bijwerkt.",
+  "updates.upToDate": "Je hebt de nieuwste versie.",
+  "updates.latest": "Nieuwste versie: {version} ({date})",
+  "updates.never": "Nog niet gecontroleerd.",
+  "updates.checked": "Gecontroleerd: {date}",
+  "updates.failed": "Controleren lukte niet: {error}",
+  "updates.checkNow": "Nu controleren",
+  "updates.checking": "Controleren…",
+  "updates.toggle": "Eén keer per dag controleren of er een nieuwe versie is",
+  "updates.hint": "Vraagt GitHub alleen naar de nieuwste versie. Er wordt niets over deze server of de gebruikers verstuurd, maar GitHub ziet wel het IP-adres van de server. Er wordt niets automatisch geïnstalleerd.",
+  "updates.locked": "Op de server uitgeschakeld met {variable}.",
+  "updates.saveFailed": "De wijziging kon niet worden opgeslagen"
+}

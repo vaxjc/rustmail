@@ -141,8 +141,15 @@ docker compose logs -f rustmail
 - When it receives the stop signal, RustMail finishes the jobs in progress before exiting (up to 30 seconds); senders retry mail that arrives during the restart.
 - Calls in progress are cut and participants have to rejoin.
 - Read the release notes before upgrading.
+- If you pinned the image to a version or digest (`image: …:0.1.0` or `…@sha256:…`), change it: `docker compose pull` keeps bringing the same one.
 
 Without Docker: `git pull`, `cargo build --release`, `(cd web && npm ci && npm run build)`, copy `target/release/rustmail` to `/opt/rustmail/bin/` and `web/dist` to `/opt/rustmail/web/dist`, and run `sudo systemctl restart rustmail`. The full steps are in [Installation](installation.md).
+
+### New version notice
+
+RustMail doesn't update itself. Once a day the server asks GitHub which is the latest published release and, if it's newer than yours, **Admin → Overview** shows it with links to the release notes and to this page. **Check now** asks right away.
+
+The request carries nothing about your server or its users, not even the version you run; GitHub only sees the server's IP address. Turn it off with the checkbox in **Overview**, or for good with `RUSTMAIL_UPDATE_CHECK=false`. Only releases count: changes in `main` that haven't been released yet, and the `edge` image, aren't announced.
 
 ### Upgrading PostgreSQL
 

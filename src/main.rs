@@ -143,6 +143,8 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
     tasks.spawn(rustmail::cal_sync::run_refresher(pool.clone(), ingestor.events.clone(), stop_rx.clone()));
     // Privacy: deletes IPs older than the "IP retention" period (every hour).
     tasks.spawn(rustmail::privacy::retention::run_cleaner(pool.clone(), stop_rx.clone()));
+    // Is there a new version? Once a day; only a notice for administrators (see updates.rs).
+    tasks.spawn(rustmail::updates::run_scheduler(pool.clone(), stop_rx.clone()));
     // Meet: chat retention, expired seats and recordings nobody finished.
     tasks.spawn(rustmail::meet_record::run_maintenance(ingestor.clone(), stop_rx.clone()));
     let listener = TcpListener::bind(cfg.smtp_addr).await?;

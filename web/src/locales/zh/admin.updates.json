@@ -1,0 +1,19 @@
+{
+  "updates.title": "新版本",
+  "updates.available": "RustMail {version} 已发布。",
+  "updates.using": "您正在使用 {current}。",
+  "updates.notes": "更新内容",
+  "updates.howTo": "如何更新",
+  "updates.backup": "更新前请先备份。",
+  "updates.upToDate": "您使用的是最新版本。",
+  "updates.latest": "最新版本：{version}（{date}）",
+  "updates.never": "尚未检查。",
+  "updates.checked": "检查时间：{date}",
+  "updates.failed": "无法检查：{error}",
+  "updates.checkNow": "立即检查",
+  "updates.checking": "正在检查…",
+  "updates.toggle": "每天检查一次是否有新版本",
+  "updates.hint": "仅向 GitHub 查询最新版本，不会发送有关此服务器或其用户的任何信息，但 GitHub 会看到服务器的 IP。不会自动安装任何内容。",
+  "updates.locked": "已在服务器上通过 {variable} 关闭。",
+  "updates.saveFailed": "无法保存更改"
+}

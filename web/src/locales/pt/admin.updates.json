@@ -1,0 +1,19 @@
+{
+  "updates.title": "Novas versões",
+  "updates.available": "O RustMail {version} está disponível.",
+  "updates.using": "Você usa a {current}.",
+  "updates.notes": "Novidades",
+  "updates.howTo": "Como atualizar",
+  "updates.backup": "Faça um backup antes de atualizar.",
+  "updates.upToDate": "Você tem a versão mais recente.",
+  "updates.latest": "Versão mais recente: {version} ({date})",
+  "updates.never": "Ainda não verificado.",
+  "updates.checked": "Verificado: {date}",
+  "updates.failed": "Não foi possível verificar: {error}",
+  "updates.checkNow": "Verificar agora",
+  "updates.checking": "Verificando…",
+  "updates.toggle": "Verificar uma vez por dia se há uma nova versão",
+  "updates.hint": "Só pergunta ao GitHub qual é a versão mais recente. Não envia nada sobre este servidor nem seus usuários, mas o GitHub vê o IP do servidor. Nada é instalado automaticamente.",
+  "updates.locked": "Desativado no servidor com {variable}.",
+  "updates.saveFailed": "Não foi possível salvar a alteração"
+}

@@ -232,6 +232,17 @@ export type AdminOverview = {
   inbound_mode: InboundMode;
 };
 
+export type UpdateStatus = {
+  current: string;
+  enabled: boolean;
+  /** Turned off on the server with RUSTMAIL_UPDATE_CHECK. */
+  locked: boolean;
+  available: boolean;
+  checked_at: number | null;
+  latest: { version: string; url: string; published_at: string | null } | null;
+  error: string | null;
+};
+
 export type Domain = {
   id: string;
   name: string;
@@ -523,6 +534,9 @@ export const api = {
 
   // Admin
   adminOverview: () => req<AdminOverview>("GET", "/api/admin/overview"),
+  adminUpdates: () => req<UpdateStatus>("GET", "/api/admin/updates"),
+  adminSetUpdates: (enabled: boolean) => req<UpdateStatus>("PUT", "/api/admin/updates", { enabled }),
+  adminCheckUpdates: () => req<UpdateStatus>("POST", "/api/admin/updates/check"),
   adminDomains: () => req<{ domains: Domain[] }>("GET", "/api/admin/domains"),
   adminCreateDomain: (name: string) => req<{ domain: Domain }>("POST", "/api/admin/domains", { name }),
   adminUpdateDomain: (id: string, catch_all: string | null) =>

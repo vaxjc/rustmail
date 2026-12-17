@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RustMail API",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "summary": "Mail, calendar, meetings, tasks and documents on your own server.",
     "description": "RustMail HTTP API: the same one the web app uses. Everything is JSON under `/api`; dates are Unix seconds.\n\n**Authentication.** With an API key (`Authorization: Bearer obk_…`, created in *My account → API keys*) or with the web app's `sid` session cookie. Each operation states in `x-rustmail-scope` the minimum key scope: `read` (`GET` reads), `write` (any other method), `admin` (modifying `/api/admin/*`); `web-only` (web session only: API keys, password, sessions, WebSocket, auto-forwarding `/api/mail/forwarding*`, AI settings `/api/ai/settings*` and `/api/admin/ai*`, the assistant `/api/ai/assistant/*`, sign-in security `/api/auth/mfa/*`, `/api/auth/passkey/*`, `/api/account/security*` and `/api/admin/security*`, Drive storage `/api/admin/drive/storage*`, encryption at rest `/api/admin/encryption*`, the vault key `/api/vault/key`, `/api/vault/key/{secret,public,recovery,password-wrap,options}`, `/api/vault/enable` and `/api/vault/disable`, and real-time editing `/api/office/{id}/ws`) or `public` (no authentication; includes the public routes outside `/api`: WKD `/.well-known/openpgpkey/*`, MTA-STS `/.well-known/mta-sts.txt`, `/.well-known/acme-challenge/*` and `/.well-known/security.txt`).\n\n**Errors.** Always `{\"error\": \"message\"}` with a 4xx/5xx code. Invalid or expired key: `401`. Insufficient scope or web-only operation: `403`.\n\n**Rate limit.** 120 requests per minute per key; above that, `429`.\n\n### Errors and partial updates\nAll errors, including rejections by the HTTP server itself (malformed JSON → `400`, body without `Content-Type: application/json` → `415`, missing fields or fields of the wrong type → `422`, method not allowed → `405`, body too large → `413`), have the form `{\"error\": \"…\"}` with the message in English.\n\nCodes: `400` invalid data; `403` no permission, insufficient scope, web-only route or organization policy (e.g. alias limit reached); `409` conflict with the current state (duplicates, preconditions such as rotating the certificate key without ACME); `429` key request limit (120/min) or the organization's sending rate limit (with `Retry-After`).\n\nAdmin `PUT`/`PATCH` requests are **partial updates**: a field that isn't sent keeps its value; an explicit `null` means whatever each field states (e.g. quota `null` = unlimited, domain `null` = none).",
     "license": {
@@ -10711,6 +10711,151 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/updates": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "New version notice",
+        "description": "Running version and latest release published on GitHub, from the daily check.\n\nWith an API key: scope `read` (and the owner must be an admin).",
+        "operationId": "adminUpdates",
+        "x-rustmail-scope": "read",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Turn the update check on or off",
+        "description": "`{enabled}`. `400` if the server has it turned off with `RUSTMAIL_UPDATE_CHECK`.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "adminUpdatesSet",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "enabled": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/api/admin/updates/check": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check for a new version now",
+        "description": "Asks GitHub (at most once a minute). `400` if the check is turned off.\n\nWith an API key: scope `admin` (and the owner must be an admin).",
+        "operationId": "adminUpdatesCheck",
+        "x-rustmail-scope": "admin",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -46180,6 +46325,57 @@
           "dns_link"
         ],
         "description": "Result of setting up a sending service."
+      },
+      "UpdateStatus": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "Turned off with `RUSTMAIL_UPDATE_CHECK`."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "The latest release is newer than `current`."
+          },
+          "checked_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "latest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "published_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       }
     },
     "responses": {
