@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RustMail API",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "summary": "Mail, calendar, meetings, tasks and documents on your own server.",
     "description": "RustMail HTTP API: the same one the web app uses. Everything is JSON under `/api`; dates are Unix seconds.\n\n**Authentication.** With an API key (`Authorization: Bearer obk_…`, created in *My account → API keys*) or with the web app's `sid` session cookie. Each operation states in `x-rustmail-scope` the minimum key scope: `read` (`GET` reads), `write` (any other method), `admin` (modifying `/api/admin/*`); `web-only` (web session only: API keys, password, sessions, WebSocket, auto-forwarding `/api/mail/forwarding*`, AI settings `/api/ai/settings*` and `/api/admin/ai*`, the assistant `/api/ai/assistant/*`, sign-in security `/api/auth/mfa/*`, `/api/auth/passkey/*`, `/api/account/security*` and `/api/admin/security*`, Drive storage `/api/admin/drive/storage*`, encryption at rest `/api/admin/encryption*`, the vault key `/api/vault/key`, `/api/vault/key/{secret,public,recovery,password-wrap,options}`, `/api/vault/enable` and `/api/vault/disable`, and real-time editing `/api/office/{id}/ws`) or `public` (no authentication; includes the public routes outside `/api`: WKD `/.well-known/openpgpkey/*`, MTA-STS `/.well-known/mta-sts.txt`, `/.well-known/acme-challenge/*` and `/.well-known/security.txt`).\n\n**Errors.** Always `{\"error\": \"message\"}` with a 4xx/5xx code. Invalid or expired key: `401`. Insufficient scope or web-only operation: `403`.\n\n**Rate limit.** 120 requests per minute per key; above that, `429`.\n\n### Errors and partial updates\nAll errors, including rejections by the HTTP server itself (malformed JSON → `400`, body without `Content-Type: application/json` → `415`, missing fields or fields of the wrong type → `422`, method not allowed → `405`, body too large → `413`), have the form `{\"error\": \"…\"}` with the message in English.\n\nCodes: `400` invalid data; `403` no permission, insufficient scope, web-only route or organization policy (e.g. alias limit reached); `409` conflict with the current state (duplicates, preconditions such as rotating the certificate key without ACME); `429` key request limit (120/min) or the organization's sending rate limit (with `Retry-After`).\n\nAdmin `PUT`/`PATCH` requests are **partial updates**: a field that isn't sent keeps its value; an explicit `null` means whatever each field states (e.g. quota `null` = unlimited, domain `null` = none).",
     "license": {
@@ -10875,7 +10875,7 @@
           "Admin"
         ],
         "summary": "Install the latest version",
-        "description": "Backs up the database and then asks the server's update service, or the panel set with `/api/admin/updates/webhook`, to install the latest release. Answers at once: follow `run` in `GET /api/admin/updates`, which fails while the server restarts. `400` if there's no newer version, no `method`, or an update in progress. Admins only.\n\nWeb session only: API keys not accepted.",
+        "description": "Backs up the database, downloads the latest release, checks it and restarts with it. Answers at once: follow `run` in `GET /api/admin/updates`, which fails for the few seconds the server takes to restart. `400` if there's no newer version, `can_install` is `false` or an update is in progress. Admins only.\n\nWeb session only: API keys not accepted.",
         "operationId": "adminUpdatesInstall",
         "x-rustmail-scope": "web-only",
         "security": [
@@ -10906,14 +10906,14 @@
         }
       }
     },
-    "/api/admin/updates/webhook": {
+    "/api/admin/updates/auto": {
       "put": {
         "tags": [
           "Admin"
         ],
-        "summary": "Set the deploy address",
-        "description": "Deploy address (webhook) of the panel that runs the container, called with `POST` to update. `null` removes it. It's stored encrypted and never returned. `https://` only, or `http://` inside the server's own network. Admins only.\n\nWeb session only: API keys not accepted.",
-        "operationId": "adminUpdatesWebhook",
+        "summary": "Turn automatic updates on or off",
+        "description": "With it on, new versions are installed without asking (with a backup first). A version that failed isn't tried again on its own. Admins only.\n\nWeb session only: API keys not accepted.",
+        "operationId": "adminUpdatesAuto",
         "x-rustmail-scope": "web-only",
         "security": [
           {
@@ -10926,13 +10926,12 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "enabled"
+                ],
                 "properties": {
-                  "url": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 2000
+                  "enabled": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -46468,17 +46467,13 @@
               "null"
             ]
           },
-          "method": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "host",
-              "webhook",
-              null
-            ],
-            "description": "Who installs it: the server's update service or the panel's deploy address. `null`: nobody, update by hand."
+          "can_install": {
+            "type": "boolean",
+            "description": "RustMail can update itself on this system."
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "New versions are installed without asking."
           },
           "run": {
             "type": [
@@ -46497,7 +46492,8 @@
                 "type": "string",
                 "enum": [
                   "backup",
-                  "installing",
+                  "downloading",
+                  "restarting",
                   "done",
                   "failed"
                 ]
@@ -46516,10 +46512,8 @@
                 "enum": [
                   "backup",
                   "interrupted",
-                  "request",
-                  "rejected",
-                  "host",
-                  "timeout",
+                  "download",
+                  "start",
                   null
                 ]
               },

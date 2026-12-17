@@ -18,10 +18,11 @@ use rustmail::{
     events::Events,
     ingest::Ingestor,
     queue::Queue,
-    update_install::{self, Method, Reason, Stage},
+    self_update::{self, Reason, Run, Stage},
     updates, users,
 };
 use serde_json::{Value, json};
+use sha2::Digest;
 use std::sync::{Arc, Mutex, OnceLock};
 
 async fn serve(r: Router) -> String {
@@ -148,15 +149,10 @@ async fn only_administrators_see_and_change_it() {
     assert_eq!(s["current"], env!("CARGO_PKG_VERSION"));
     let s: Value = ana.put(&url).json(&json!({"enabled": false})).send().await.unwrap().json().await.unwrap();
     assert_eq!(s["enabled"], false);
-    // The deploy address is a credential: it's checked, stored encrypted and never returned.
-    let hook = format!("{url}/webhook");
-    assert_eq!(bruno.put(&hook).json(&json!({"url": "https://panel.test/x"})).send().await.unwrap().status(), 403);
-    assert_eq!(ana.put(&hook).json(&json!({"url": "http://panel.test/x"})).send().await.unwrap().status(), 400);
-    let r = ana.put(&hook).json(&json!({"url": "https://panel.test/secret-path"})).send().await.unwrap();
-    let body = r.text().await.unwrap();
-    assert!(body.contains(r#""method":"webhook""#) && !body.contains("secret-path"), "{body}");
-    let s: Value = ana.put(&hook).json(&json!({"url": null})).send().await.unwrap().json().await.unwrap();
-    assert!(s["method"].is_null());
+    let auto = format!("{url}/auto");
+    assert_eq!(bruno.put(&auto).json(&json!({"enabled": true})).send().await.unwrap().status(), 403);
+    let s: Value = ana.put(&auto).json(&json!({"enabled": true})).send().await.unwrap().json().await.unwrap();
+    assert_eq!(s["auto"], true);
     // Nothing newer, nothing to install.
     assert_eq!(bruno.post(format!("{url}/install")).send().await.unwrap().status(), 403);
     assert_eq!(ana.post(format!("{url}/install")).send().await.unwrap().status(), 400);
@@ -164,82 +160,91 @@ async fn only_administrators_see_and_change_it() {
     assert_eq!(ana.post(format!("{url}/check")).send().await.unwrap().status(), 400);
 }
 
-#[tokio::test]
-async fn updating_backs_up_first_and_then_asks_the_panel() {
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let dir = tempfile::tempdir().unwrap();
-    let tdb = db::testing::new().await;
-    let db = &tdb.pool;
-    let keyring = Keyring::open(db, master()).await.unwrap();
-    let kek = keyring.master.provider.as_ref();
-    let backups = dir.path().join("update-backups");
-    let files = || std::fs::read_dir(&backups).map(|d| d.count()).unwrap_or(0);
-
-    updates::check(db, &feed(release("v99.0.0", "https://example.test/v99")).await).await.unwrap();
-    assert!(update_install::start(db).await.unwrap().is_err(), "nobody can install it");
-
-    // The panel: says no, then yes.
-    let hits: Arc<Mutex<u32>> = Arc::default();
-    let h = hits.clone();
-    let panel = serve(
-        Router::new()
-            .route("/no", axum::routing::post(|| async { Json(json!({"deployments": 0, "reason": "auto deploy disabled"})) }))
-            .route("/moved", axum::routing::post(|| async { axum::response::Redirect::temporary("/yes") }))
-            .route(
-                "/yes",
-                axum::routing::post(move || async move {
-                    *h.lock().unwrap() += 1;
-                    (StatusCode::ACCEPTED, Json(json!({"deployments": 1})))
-                }),
-            ),
-    )
-    .await;
-    update_install::set_webhook(db, Some(format!("{panel}/no"))).await.unwrap();
-    let stored: String = sqlx::query_scalar("SELECT value FROM settings WHERE key = 'updates_webhook_token'").fetch_one(db).await.unwrap();
-    assert!(!stored.contains("127.0.0.1"), "stored encrypted: {stored}");
-
-    for (path, detail) in [("no", "auto deploy disabled"), ("moved", "HTTP 307")] {
-        update_install::start(db).await.unwrap().unwrap();
-        assert!(update_install::start(db).await.unwrap().is_err(), "one at a time");
-        update_install::perform(db, &tdb.url, kek, &backups, &Method::Webhook(format!("{panel}/{path}"))).await.unwrap();
-        let r = update_install::last_run(db).await.unwrap().unwrap();
-        assert_eq!((r.stage, r.reason, r.detail.as_deref()), (Stage::Failed, Some(Reason::Rejected), Some(detail)));
+/// A release with a file for this system. `program` is what `rustmail` runs; `digest`, what GitHub says about it.
+async fn release_with_file(version: &str, program: &str, digest: Option<&str>) -> String {
+    let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+    for (name, body) in [("rustmail", program), ("web/index.html", "<p>new</p>")] {
+        let mut h = tar::Header::new_gnu();
+        h.set_mode(0o755);
+        h.set_size(body.len() as u64);
+        tar.append_data(&mut h, name, body.as_bytes()).unwrap();
     }
-    assert_eq!(*hits.lock().unwrap(), 0, "redirects aren't followed");
-
-    update_install::start(db).await.unwrap().unwrap();
-    update_install::perform(db, &tdb.url, kek, &backups, &Method::Webhook(format!("{panel}/yes"))).await.unwrap();
-    let r = updates::status(db).await.unwrap().run.unwrap();
-    assert_eq!((r.stage, r.to.as_str(), *hits.lock().unwrap()), (Stage::Installing, "99.0.0", 1));
-    assert!(backups.join(r.backup.unwrap()).is_file() && files() <= 3);
-    // Asked for once: the worker waking up again doesn't repeat it.
-    update_install::perform(db, &tdb.url, kek, &backups, &Method::Webhook(format!("{panel}/yes"))).await.unwrap();
-    assert_eq!(*hits.lock().unwrap(), 1);
+    let file = tar.into_inner().unwrap().finish().unwrap();
+    let sum: String = sha2::Sha256::digest(&file).iter().map(|b| format!("{b:02x}")).collect();
+    let files = serve(Router::new().route("/file", get(move || async move { file }))).await;
+    let mut r = release(&format!("v{version}"), "https://example.test/");
+    r["assets"] = json!([{
+        "name": format!("rustmail-{version}-{}.tar.gz", self_update::target()),
+        "browser_download_url": format!("{files}/file"),
+        "digest": digest.map(String::from).unwrap_or(format!("sha256:{sum}")),
+    }]);
+    feed(r).await
 }
 
 #[tokio::test]
-async fn without_a_backup_nothing_is_installed() {
+async fn backs_up_downloads_checks_and_tries_the_new_version() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
     let tdb = db::testing::new().await;
     let db = &tdb.pool;
     let keyring = Keyring::open(db, master()).await.unwrap();
     let kek = keyring.master.provider.as_ref();
     updates::check(db, &feed(release("v99.0.0", "https://example.test/v99")).await).await.unwrap();
-    update_install::set_webhook(db, Some("https://panel.test/x".into())).await.unwrap();
-    let host = Method::Host(dir.path().to_path_buf());
-    std::fs::create_dir(dir.path().join("request")).unwrap();
-    let request = dir.path().join("request/update");
+    let db_url = tdb.url.as_str();
+    let update = |feed: String, data: std::path::PathBuf| async move {
+        self_update::start(db).await.unwrap().unwrap();
+        assert!(self_update::start(db).await.unwrap().is_err(), "one at a time");
+        let restart = self_update::perform(db, db_url, kek, &data, &feed).await.unwrap();
+        let run: Run = self_update::last_run(db).await.unwrap().unwrap();
+        (restart, run)
+    };
+    let good = "#!/bin/sh\necho rustmail 99.0.0\n";
+    let current = data.join("app/current.json");
 
-    // The backup folder can't be created: there's a file in its place.
-    std::fs::write(dir.path().join("file"), "").unwrap();
-    update_install::start(db).await.unwrap().unwrap();
-    update_install::perform(db, &tdb.url, kek, &dir.path().join("file/backups"), &host).await.unwrap();
-    assert_eq!(update_install::last_run(db).await.unwrap().unwrap().reason, Some(Reason::Backup));
-    assert!(!request.exists());
+    // Without a backup nothing is installed: there's a file where the folder goes.
+    std::fs::write(data.join("file"), "").unwrap();
+    let (restart, run) = update(release_with_file("99.0.0", good, None).await, data.join("file")).await;
+    assert_eq!((restart, run.stage, run.reason), (false, Stage::Failed, Some(Reason::Backup)));
 
-    update_install::start(db).await.unwrap().unwrap();
-    update_install::perform(db, &tdb.url, kek, &dir.path().join("backups"), &host).await.unwrap();
-    assert_eq!(update_install::last_run(db).await.unwrap().unwrap().stage, Stage::Installing);
-    assert!(request.is_file());
+    // No file for this system, a file that isn't what was published, and a program that doesn't run here.
+    let (_, run) = update(feed(release("v99.0.0", "https://example.test/")).await, data.into()).await;
+    assert_eq!(run.reason, Some(Reason::Download));
+    let wrong = format!("sha256:{}", "0".repeat(64));
+    let (_, run) = update(release_with_file("99.0.0", good, Some(&wrong)).await, data.into()).await;
+    assert_eq!((run.reason, run.detail.as_deref()), (Some(Reason::Download), Some("the file doesn't match its checksum")));
+    let broken = "#!/bin/sh\necho missing library >&2\nexit 127\n";
+    let (_, run) = update(release_with_file("99.0.0", broken, None).await, data.into()).await;
+    assert_eq!((run.reason, run.detail.as_deref()), (Some(Reason::Start), Some("missing library")));
+    let (_, run) = update(release_with_file("0.0.1", good, None).await, data.into()).await;
+    assert_eq!(run.reason, Some(Reason::Download), "never an earlier version");
+    assert!(!current.exists() && !data.join("app/99.0.0").exists());
+
+    let (restart, run) = update(release_with_file("99.0.0", good, None).await, data.into()).await;
+    assert_eq!((restart, run.stage, run.to.as_str()), (true, Stage::Restarting, "99.0.0"));
+    assert!(data.join("app/99.0.0/web/index.html").is_file() && current.is_file());
+    let backups = data.join("update-backups");
+    assert!(backups.join(run.backup.unwrap()).is_file() && std::fs::read_dir(&backups).unwrap().count() == 3);
+    // Asked for once: waking up again doesn't repeat it.
+    assert!(!self_update::perform(db, db_url, kek, data, "http://127.0.0.1:9").await.unwrap());
+}
+
+#[tokio::test]
+async fn installs_on_its_own_only_if_turned_on_and_once_per_version() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let tdb = db::testing::new().await;
+    let db = &tdb.pool;
+    updates::check(db, &feed(release("v99.0.0", "https://example.test/v99")).await).await.unwrap();
+    self_update::auto_install(db).await.unwrap();
+    assert!(self_update::last_run(db).await.unwrap().is_none());
+    self_update::set_auto(db, true).await.unwrap();
+    self_update::auto_install(db).await.unwrap();
+    let mut run = self_update::last_run(db).await.unwrap().unwrap();
+    assert_eq!(run.to, "99.0.0");
+    run.stage = Stage::Failed;
+    rustmail::settings::set(db, "updates_run", &run).await.unwrap();
+    self_update::auto_install(db).await.unwrap();
+    assert_eq!(self_update::last_run(db).await.unwrap().unwrap().stage, Stage::Failed);
 }

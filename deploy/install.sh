@@ -614,43 +614,11 @@ if [[ ${#build_args[@]} -gt 0 ]]; then
   fi
   info "Building RustMail (the first time takes 10-20 minutes)"
 fi
-# "Update now" in Admin → Overview: RustMail can't touch Docker; it leaves a request in a directory and this
-# service, outside the container, installs the published image (deploy/update.sh). Not when building here.
-update_dir=/var/lib/rustmail-update
-if [[ ${#build_args[@]} -eq 0 && -d /run/systemd/system ]]; then
-  install -d -m 755 "$update_dir" "$update_dir/status"
-  install -d -m 700 -o 10001 -g 10001 "$update_dir/request"
-  cat > /etc/systemd/system/rustmail-update.service <<EOF_UNIT
-[Unit]
-Description=Install the latest RustMail (requested in Admin → Overview)
-Wants=network-online.target
-After=network-online.target docker.service
-
-[Service]
-Type=oneshot
-ExecStart=/bin/bash "$DEPLOY_DIR/update.sh" $update_dir ${profiles[*]} -- ${services[*]}
-EOF_UNIT
-  cat > /etc/systemd/system/rustmail-update.path <<EOF_UNIT
-[Unit]
-Description=Wait for RustMail update requests
-
-[Path]
-PathExists=$update_dir/request/update
-
-[Install]
-WantedBy=multi-user.target
-EOF_UNIT
-  systemctl daemon-reload
-  if systemctl enable --now --quiet rustmail-update.path; then
-    env_set RUSTMAIL_UPDATE_REQUEST "$update_dir/request"
-    env_set RUSTMAIL_UPDATE_STATUS "$update_dir/status"
-    env_set RUSTMAIL_UPDATE_DIR /update
-    ok "Updates from the web app ready (Admin → Overview)"
-  else
-    warn "Updates from the web app could not be set up; update by running this installer again."
-  fi
-elif [[ -n "$(env_get RUSTMAIL_UPDATE_DIR)" ]]; then
+# 0.3.0 set up a service for "Update now"; RustMail now does it by itself.
+if [[ -e /etc/systemd/system/rustmail-update.path ]]; then
   systemctl disable --now --quiet rustmail-update.path 2>/dev/null || true
+  rm -rf /etc/systemd/system/rustmail-update.{path,service} /var/lib/rustmail-update
+  systemctl daemon-reload
   env_set RUSTMAIL_UPDATE_DIR ""
 fi
 docker compose "${profiles[@]}" up -d "${build_args[@]}" "${services[@]}"

@@ -5,6 +5,23 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-17
+
+### Added
+
+- **Install new versions automatically**, in Admin → Overview (off by default).
+
+### Changed
+
+- **Update now** works on its own, with nothing to set up: RustMail backs up the database, downloads the
+  release, checks it and restarts with it in a few seconds, whatever runs the container. If the new
+  version doesn't start, the previous one runs again. See
+  [Updating from the web app](docs/backups-and-upgrades.md#updating-from-the-web-app).
+
+### Removed
+
+- The deploy address and the server's update service that 0.3.0 needed for **Update now**.
+
 ## [0.3.0] — 2026-12-17
 
 ### Added
@@ -297,6 +314,7 @@ The following is still accepted (with a notice in the log):
   Vault's local store (`orbita-boveda`) keep their names: they are part of the on-disk format and
   renaming them would make existing data unreadable.
 
+[0.4.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.4.0
 [0.3.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.3.0
 [0.2.1]: https://github.com/vaxjc/rustmail/releases/tag/v0.2.1
 [0.2.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.2.0

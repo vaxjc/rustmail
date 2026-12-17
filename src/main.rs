@@ -28,15 +28,31 @@ const USAGE: &str = "Usage:
   rustmail backup create --out FILE [--no-blobs] | restore --in FILE [--key-file K] [--force]
   rustmail direct-check [--domain D]... [--hostname H] [--no-probe] [--json]   Can this server send mail? (DNS records to create)";
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "--version") {
+        println!("rustmail {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    // A newer version downloaded by "Update now" takes over this process here.
+    rustmail::self_update::launch(&args);
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    runtime.block_on(run(args.clone()))?;
+    if rustmail::self_update::restarting() {
+        runtime.shutdown_timeout(std::time::Duration::from_secs(5));
+        rustmail::self_update::restart(&args);
+        anyhow::bail!("the new version could not be started");
+    }
+    Ok(())
+}
+
+async fn run(args: Vec<String>) -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
     let cfg = Config::from_env()?;
     // Trusted proxies (RUSTMAIL_TRUSTED_PROXIES): a value that can't be parsed stops startup.
     rustmail::trust::validate_env()?;
-    let args: Vec<String> = std::env::args().skip(1).collect();
     // Encryption-at-rest commands: they work with the key and the DB on their own (they don't generate keys).
     if let Some(res) = crypto_command(&args).await {
         return res;
@@ -46,6 +62,7 @@ async fn main() -> anyhow::Result<()> {
     let started = match rustmail::crypto::startup(&cfg.database_url, &cfg.blob_dir).await {
         Ok(s) => s,
         Err(e) => {
+            rustmail::self_update::startup_failed(&e);
             eprintln!("RustMail can't start: {e}");
             std::process::exit(1);
         }
@@ -120,8 +137,8 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
         work_dir.clone(),
         stop_rx.clone(),
     ));
-    // "Update now" in Admin → Overview: backs up the database and asks for the new version.
-    tasks.spawn(rustmail::update_install::run_worker(
+    // "Update now" in Admin → Overview: backs up the database, downloads the new version and restarts with it.
+    tasks.spawn(rustmail::self_update::run_worker(
         pool.clone(),
         cfg.database_url.clone(),
         keyring.master.clone(),
@@ -213,12 +230,24 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
         }
     });
 
-    shutdown_signal().await;
+    rustmail::self_update::confirm();
+
+    tokio::select! {
+        _ = shutdown_signal() => {}
+        _ = rustmail::self_update::restart_requested() => {}
+    }
     // Calls aren't ended while the server stops: their participants reconnect when it's back.
     meet_hub.set_closing();
     info!("shutting down: finishing in-progress jobs…");
     let _ = stop_tx.send(true);
-    while tasks.join_next().await.is_some() {}
+    let finish = async { while tasks.join_next().await.is_some() {} };
+    if rustmail::self_update::restarting() {
+        // Nobody stops this process from outside: a connection that doesn't close can't hold up the update.
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(25), finish).await;
+        tasks.abort_all();
+    } else {
+        finish.await;
+    }
     Ok(())
 }
 

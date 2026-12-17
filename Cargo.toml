@@ -1,6 +1,6 @@
 [package]
 name = "rustmail"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "Suite autoalojada de correo, calendario, reuniones, tareas y documentos"
 license = "AGPL-3.0-or-later"
@@ -69,6 +69,7 @@ instant-acme = { version = "0.8.6", default-features = false, features = ["ring"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem", "crypto"] }
 x509-parser = "0.18"
 flate2 = "1"
+tar = { version = "0.4", default-features = false }
 # Single sign-on (see src/oidc.rs): ID token signatures (RSA, ECDSA, Ed25519) with ring, already used
 # by rustls; URLs and form bodies with the `url` crate already used by reqwest.
 ring = "0.17"

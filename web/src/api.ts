@@ -235,16 +235,18 @@ export type AdminOverview = {
 export type UpdateRun = {
   from: string;
   to: string;
-  stage: "backup" | "installing" | "done" | "failed";
+  stage: "backup" | "downloading" | "restarting" | "done" | "failed";
   started_at: number;
   updated_at: number;
-  reason: "backup" | "interrupted" | "request" | "rejected" | "host" | "timeout" | null;
+  reason: "backup" | "interrupted" | "download" | "start" | null;
   detail: string | null;
   backup: string | null;
 };
 export type UpdateStatus = {
-  /** Who installs it when "Update now" is pressed; `null`: it can only be done on the server. */
-  method: "host" | "webhook" | null;
+  /** RustMail can update itself on this system. */
+  can_install: boolean;
+  /** New versions are installed without asking. */
+  auto: boolean;
   run: UpdateRun | null;
   current: string;
   enabled: boolean;
@@ -551,7 +553,7 @@ export const api = {
   adminSetUpdates: (enabled: boolean) => req<UpdateStatus>("PUT", "/api/admin/updates", { enabled }),
   adminCheckUpdates: () => req<UpdateStatus>("POST", "/api/admin/updates/check"),
   adminInstallUpdate: () => req<UpdateStatus>("POST", "/api/admin/updates/install"),
-  adminSetUpdateWebhook: (url: string | null) => req<UpdateStatus>("PUT", "/api/admin/updates/webhook", { url }),
+  adminSetAutoUpdate: (enabled: boolean) => req<UpdateStatus>("PUT", "/api/admin/updates/auto", { enabled }),
   adminDomains: () => req<{ domains: Domain[] }>("GET", "/api/admin/domains"),
   adminCreateDomain: (name: string) => req<{ domain: Domain }>("POST", "/api/admin/domains", { name }),
   adminUpdateDomain: (id: string, catch_all: string | null) =>

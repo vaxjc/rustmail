@@ -507,7 +507,7 @@ pub fn router(state: AppState) -> Router {
         .route("/admin/updates", get(updates::get).put(updates::put))
         .route("/admin/updates/check", post(updates::check))
         .route("/admin/updates/install", post(updates::install))
-        .route("/admin/updates/webhook", put(updates::put_webhook))
+        .route("/admin/updates/auto", put(updates::put_auto))
         .route("/admin/domains", get(admin::list_domains).post(admin::create_domain))
         .route("/admin/domains/{id}", patch(admin::update_domain).delete(admin::delete_domain))
         .route("/admin/domains/{id}/dns", get(admin::domain_dns))

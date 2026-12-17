@@ -1,11 +1,11 @@
 //! "There's a new version" notice for administrators. Once a day the server asks GitHub which is the
 //! latest published release and stores the answer. Nothing is installed unless an administrator presses
-//! "Update now" (see `crate::update_install`).
+//! "Update now" or turned on automatic updates (see `crate::self_update`).
 //!
 //! The request carries no data about the installation (not even its version): GitHub only sees the
 //! server's IP. It's turned off in Admin → Overview or with `RUSTMAIL_UPDATE_CHECK=false`.
 
-use crate::{db::Db, envvar, settings, update_install, util};
+use crate::{db::Db, envvar, self_update, settings, util};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -46,10 +46,12 @@ pub struct Status {
     pub locked: bool,
     /// The latest release is newer than this version.
     pub available: bool,
-    /// Who can install it from the web app: `host`, `webhook` or nobody.
-    pub method: Option<&'static str>,
+    /// RustMail can install it by itself on this system.
+    pub can_install: bool,
+    /// New versions are installed without asking.
+    pub auto: bool,
     /// Last update asked for from the web app.
-    pub run: Option<update_install::Run>,
+    pub run: Option<self_update::Run>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -75,7 +77,11 @@ fn parse(v: &str) -> Option<(u64, u64, u64)> {
     it.next().is_none().then_some(out)
 }
 
-fn newer(latest: &str, current: &str) -> bool {
+pub(crate) fn is_version(s: &str) -> bool {
+    parse(s).is_some_and(|(a, b, c)| format!("{a}.{b}.{c}") == s)
+}
+
+pub(crate) fn newer(latest: &str, current: &str) -> bool {
     matches!((parse(latest), parse(current)), (Some(l), Some(c)) if l > c)
 }
 
@@ -100,23 +106,39 @@ pub async fn status(db: &Db) -> anyhow::Result<Status> {
     let state = state(db).await?;
     let enabled = enabled(db).await?;
     let available = enabled && state.latest.as_ref().is_some_and(|r| newer(&r.version, current()));
-    let method = update_install::method(db).await?.map(|m| m.name());
-    let run = update_install::last_run(db).await?;
-    Ok(Status { current: current(), enabled, locked: locked(), available, method, run, state })
+    let auto = self_update::auto(db).await?;
+    let run = self_update::last_run(db).await?;
+    Ok(Status { current: current(), enabled, locked: locked(), available, can_install: self_update::supported(), auto, run, state })
 }
 
 #[derive(Deserialize)]
-struct GithubRelease {
+pub(crate) struct GithubRelease {
     tag_name: String,
     html_url: Option<String>,
     published_at: Option<String>,
+    #[serde(default)]
+    pub assets: Vec<Asset>,
     #[serde(default)]
     draft: bool,
     #[serde(default)]
     prerelease: bool,
 }
 
-async fn fetch(url: &str) -> anyhow::Result<Release> {
+#[derive(Deserialize)]
+pub(crate) struct Asset {
+    pub name: String,
+    pub browser_download_url: String,
+    /// `sha256:…`, worked out by GitHub when the file is uploaded.
+    pub digest: Option<String>,
+}
+
+impl GithubRelease {
+    pub fn version(&self) -> String {
+        self.tag_name.trim().trim_start_matches('v').to_string()
+    }
+}
+
+pub(crate) async fn fetch_release(url: &str) -> anyhow::Result<GithubRelease> {
     let http = reqwest::Client::builder().timeout(Duration::from_secs(20)).user_agent("RustMail").build()?;
     let mut res = http.get(url).header("accept", "application/vnd.github+json").send().await.map_err(|e| e.without_url())?;
     anyhow::ensure!(res.status().is_success(), "HTTP {}", res.status().as_u16());
@@ -127,8 +149,13 @@ async fn fetch(url: &str) -> anyhow::Result<Release> {
     }
     let r: GithubRelease = serde_json::from_slice(&body).map_err(|_| anyhow::anyhow!("unexpected response"))?;
     anyhow::ensure!(!r.draft && !r.prerelease && parse(&r.tag_name).is_some(), "unexpected version");
+    Ok(r)
+}
+
+async fn fetch(url: &str) -> anyhow::Result<Release> {
+    let r = fetch_release(url).await?;
     Ok(Release {
-        version: r.tag_name.trim().trim_start_matches('v').to_string(),
+        version: r.version(),
         // It ends up in a link: only https.
         url: r.html_url.filter(|u| u.starts_with("https://")).unwrap_or_else(|| RELEASES_PAGE.into()),
         published_at: r.published_at,
@@ -164,7 +191,7 @@ async fn check_if_due(db: &Db) -> anyhow::Result<()> {
     if st.checked_at.is_none_or(|t| util::now() - t >= wait) {
         check(db, &feed_url()).await?;
     }
-    Ok(())
+    self_update::auto_install(db).await
 }
 
 pub async fn run_scheduler(db: Db, mut stop: watch::Receiver<bool>) {

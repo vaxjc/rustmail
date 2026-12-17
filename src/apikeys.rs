@@ -146,7 +146,7 @@ pub fn check(method: &str, path: &str, scope: Scope) -> Result<(), Denied> {
     // (The handlers check it too, as defense in depth.)
     // Single sign-on (the provider and its secret), the recovery email and the audit log's retention:
     // whoever controls them can take over accounts or erase the trail; web session only.
-    // Updating from the web app and the deploy URL it uses: web session only.
+    // Updating from the web app, by hand or automatically: web session only.
     // Profile photo (`/account/avatar`): NOT web-only; changing or removing your own requires `write` scope
     // (like the name in PATCH /account) and someone else's (`/admin/users/{id}/avatar`), `admin` scope.
     const WEB_ONLY: [&str; 24] = [
@@ -173,7 +173,7 @@ pub fn check(method: &str, path: &str, scope: Scope) -> Result<(), Denied> {
         "/account/recovery-email",
         "/admin/audit/settings",
         "/admin/updates/install",
-        "/admin/updates/webhook",
+        "/admin/updates/auto",
     ];
     // Read-only exceptions inside a web-only route: sending limits aren't secret (each
     // user sees their own at /mail/send-limits) and an admin automation can use reading them.
@@ -252,7 +252,7 @@ mod tests {
         assert_eq!(check("GET", "/admin/security", Admin), Err(Denied::WebOnly));
         assert_eq!(check("PUT", "/admin/sso", Admin), Err(Denied::WebOnly));
         assert_eq!(check("POST", "/admin/updates/install", Admin), Err(Denied::WebOnly));
-        assert_eq!(check("PUT", "/admin/updates/webhook", Admin), Err(Denied::WebOnly));
+        assert_eq!(check("PUT", "/admin/updates/auto", Admin), Err(Denied::WebOnly));
         assert_eq!(check("POST", "/admin/updates/check", Admin), Ok(()));
         assert_eq!(check("GET", "/admin/sso", Admin), Err(Denied::WebOnly));
         assert_eq!(check("PUT", "/account/recovery-email", Admin), Err(Denied::WebOnly));

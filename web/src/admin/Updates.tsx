@@ -1,6 +1,6 @@
-// Admin → Overview: new version notice, "Update now" and its settings. RustMail only asks for the update: the
-// server's update service or the panel that runs the container installs it.
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+// Admin → Overview: new version notice, "Update now" and its settings. The server
+// downloads the new version and restarts with it: no Docker, no set-up.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpCircle, CheckCircle2, Circle, RefreshCw, XCircle } from "lucide-react";
 import { api, type UpdateRun, type UpdateStatus } from "../api";
 import { Dialog } from "../lib/ui";
@@ -11,10 +11,8 @@ import { useT } from "./updates.i18n";
 
 const HOW_TO = `${DEFAULT_SOURCE_URL}/blob/main/docs/backups-and-upgrades.md#upgrading`;
 
-const IMAGE = "ghcr.io/vaxjc/rustmail:latest";
 const POLL_MS = 3000;
 
-export type UpdateDialog = "install" | "setup" | null;
 export type Updates = {
   status: UpdateStatus | null;
   busy: boolean;
@@ -22,18 +20,18 @@ export type Updates = {
   check: () => void;
   setEnabled: (on: boolean) => void;
   install: () => void;
-  setWebhook: (url: string | null) => Promise<boolean>;
-  dialog: UpdateDialog;
-  open: (d: UpdateDialog) => void;
+  setAuto: (on: boolean) => void;
+  dialog: boolean;
+  setDialog: (open: boolean) => void;
 };
 
-const running = (r: UpdateRun | null | undefined) => r?.stage === "backup" || r?.stage === "installing";
+const running = (r: UpdateRun | null | undefined) => r?.stage === "backup" || r?.stage === "downloading" || r?.stage === "restarting";
 
 export function useUpdates(): Updates {
   const t = useT();
   const { data } = useApi(() => api.adminUpdates());
   const [changed, setChanged] = useState<UpdateStatus | null>(null);
-  const [dialog, setDialog] = useState<UpdateDialog>(null);
+  const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (fn: () => Promise<UpdateStatus>) => {
@@ -41,10 +39,8 @@ export function useUpdates(): Updates {
     setError(null);
     try {
       setChanged(await fn());
-      return true;
     } catch (e) {
       setError(errMsg(e, t("updates.saveFailed")));
-      return false;
     } finally {
       setBusy(false);
     }
@@ -63,10 +59,6 @@ export function useUpdates(): Updates {
     const timer = setInterval(() => void api.adminUpdates().then(setChanged, () => {}), POLL_MS);
     return () => clearInterval(timer);
   }, [active]);
-  const open = useCallback((d: UpdateDialog) => {
-    setError(null);
-    setDialog(d);
-  }, []);
   return {
     status,
     busy,
@@ -74,37 +66,32 @@ export function useUpdates(): Updates {
     check: () => void run(api.adminCheckUpdates),
     setEnabled: (on) => void run(() => api.adminSetUpdates(on)),
     install: () => void run(api.adminInstallUpdate),
-    setWebhook: (url) => run(() => api.adminSetUpdateWebhook(url)),
+    setAuto: (on) => void run(() => api.adminSetAutoUpdate(on)),
     dialog,
-    open,
+    setDialog,
   };
 }
 
-export function UpdateBanner({ status, open }: { status: UpdateStatus; open: (d: UpdateDialog) => void }) {
+export function UpdateBanner({ status, open }: { status: UpdateStatus; open: () => void }) {
   const t = useT();
   if (!status.available || !status.latest) return null;
   return (
     <div className="adm-banner warn" role="status">
       <ArrowUpCircle size={18} />
       <span className="grow">
-        <strong>{t("updates.available", { version: status.latest.version })}</strong> {t("updates.using", { current: status.current })} {!status.method && t("updates.backup")}
+        <strong>{t("updates.available", { version: status.latest.version })}</strong> {t("updates.using", { current: status.current })} {!status.can_install && t("updates.backup")}
       </span>
       <a href={status.latest.url} target="_blank" rel="noopener noreferrer" className="btn text small">
         {t("updates.notes")}
       </a>
-      {status.method ? (
-        <button type="button" className="btn primary small" onClick={() => open("install")}>
-          {running(status.run) ? t("updates.stepInstall") : t("updates.now")}
+      {status.can_install ? (
+        <button type="button" className="btn primary small" onClick={open}>
+          {running(status.run) ? t("updates.running") : t("updates.now")}
         </button>
       ) : (
-        <>
-          <a href={HOW_TO} target="_blank" rel="noopener noreferrer" className="btn text small">
-            {t("updates.howTo")}
-          </a>
-          <button type="button" className="btn outline small" onClick={() => open("setup")}>
-            {t("updates.setUp")}
-          </button>
-        </>
+        <a href={HOW_TO} target="_blank" rel="noopener noreferrer" className="btn outline small">
+          {t("updates.howTo")}
+        </a>
       )}
     </div>
   );
@@ -132,15 +119,22 @@ function Step({ state, children }: { state: "done" | "now" | "todo" | "failed"; 
   );
 }
 
+const STEPS = ["backup", "downloading", "restarting"] as const;
+const FAILED_AT = { backup: 0, interrupted: 0, download: 1, start: 2 } as const;
+
 export function RunProgress({ run }: { run: UpdateRun }) {
   const t = useT();
   const { stage, reason } = run;
-  const backedUp = run.backup !== null;
+  const labels = [t("updates.stepBackup"), t("updates.stepDownload"), t("updates.stepInstall")];
+  const at = stage === "done" ? STEPS.length : stage === "failed" ? Math.max(FAILED_AT[reason ?? "backup"], run.backup ? 1 : 0) : STEPS.indexOf(stage);
   return (
     <>
       <ol className="upd-steps" role="status">
-        <Step state={backedUp ? "done" : stage === "failed" ? "failed" : "now"}>{t("updates.stepBackup")}</Step>
-        <Step state={stage === "done" ? "done" : !backedUp ? "todo" : stage === "failed" ? "failed" : "now"}>{t("updates.stepInstall")}</Step>
+        {labels.map((label, i) => (
+          <Step key={label} state={i < at ? "done" : i > at ? "todo" : stage === "failed" ? "failed" : "now"}>
+            {label}
+          </Step>
+        ))}
         {stage === "done" && <Step state="done">{t("updates.stepDone", { version: run.to })}</Step>}
       </ol>
       {stage === "failed" && reason && (
@@ -154,10 +148,10 @@ export function RunProgress({ run }: { run: UpdateRun }) {
   );
 }
 
-function InstallDialog({ status: s, busy, error, install, open }: Updates) {
+export function UpdateDialog({ status: s, busy, error, install, dialog, setDialog }: Updates) {
   const t = useT();
-  const close = useCallback(() => open(null), [open]);
-  if (!s?.latest) return null;
+  const close = useCallback(() => setDialog(false), [setDialog]);
+  if (!dialog || !s?.latest) return null;
   // A run from an earlier version says nothing about this one.
   const run = s.run?.to === s.latest.version || running(s.run) ? s.run : null;
   const version = run?.to ?? s.latest.version;
@@ -201,63 +195,7 @@ function InstallDialog({ status: s, busy, error, install, open }: Updates) {
   );
 }
 
-function SetupDialog({ status: s, busy, error, setWebhook, open }: Updates) {
-  const t = useT();
-  const [url, setUrl] = useState("");
-  const close = useCallback(() => open(null), [open]);
-  const b = (c: ReactNode) => <strong>{c}</strong>;
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await setWebhook(url.trim())) close();
-  };
-  return (
-    <Dialog
-      title={t("updates.setupTitle")}
-      onClose={close}
-      width={560}
-      footer={
-        <>
-          {s?.method === "webhook" && (
-            <button type="button" className="btn text danger" disabled={busy} onClick={() => void setWebhook(null).then((ok) => ok && close())}>
-              {t("updates.remove")}
-            </button>
-          )}
-          <button type="submit" form="upd-webhook" className="btn primary" disabled={busy || !url.trim()}>
-            {t("updates.save")}
-          </button>
-        </>
-      }
-    >
-      <p>{t("updates.setupLead")}</p>
-      <ul className="upd-ways">
-        <li>{t.rich("updates.setupInstaller", { b })}</li>
-        <li>
-          {t.rich("updates.setupPanel", { b })} {t.rich("updates.setupImage", { image: <code>{IMAGE}</code> })}
-        </li>
-      </ul>
-      <form id="upd-webhook" onSubmit={(e) => void save(e)}>
-        <label className="field">
-          <span>{t("updates.webhook")}</span>
-          <input type="password" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" autoComplete="off" spellCheck={false} />
-        </label>
-        <p className="adm-hint">{t("updates.webhookHint")}</p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-    </Dialog>
-  );
-}
-
-export function UpdateDialogs(u: Updates) {
-  if (u.dialog === "install") return <InstallDialog {...u} />;
-  if (u.dialog === "setup") return <SetupDialog {...u} />;
-  return null;
-}
-
-export function UpdateCard({ status: s, busy, error, check, setEnabled, dialog, open }: Updates) {
+export function UpdateCard({ status: s, busy, error, check, setEnabled, setAuto, dialog }: Updates) {
   const t = useT();
   if (!s) return null;
   return (
@@ -280,15 +218,14 @@ export function UpdateCard({ status: s, busy, error, check, setEnabled, dialog, 
         <span>{t("updates.toggle")}</span>
       </label>
       <p className="adm-hint">{s.locked ? t("updates.locked", { variable: "RUSTMAIL_UPDATE_CHECK" }) : t("updates.hint")}</p>
-      {s.enabled && (
-        <p className="upd-way">
-          {t("updates.oneClick")} {s.method === "host" ? t("updates.viaHost") : s.method === "webhook" ? t("updates.viaWebhook") : t("updates.notSet")}
-          {s.method !== "host" && (
-            <button type="button" className="btn text small" onClick={() => open("setup")}>
-              {s.method ? t("updates.change") : t("updates.setUp")}
-            </button>
-          )}
-        </p>
+      {s.enabled && s.can_install && (
+        <>
+          <label className="adm-check">
+            <input type="checkbox" checked={s.auto} disabled={busy} onChange={(e) => setAuto(e.target.checked)} />
+            <span>{t("updates.auto")}</span>
+          </label>
+          <p className="adm-hint">{t("updates.autoHint")}</p>
+        </>
       )}
       {error && !dialog && (
         <p className="form-error" role="alert">

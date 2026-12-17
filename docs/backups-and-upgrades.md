@@ -147,20 +147,24 @@ Without Docker: `git pull`, `cargo build --release`, `(cd web && npm ci && npm r
 
 ### Updating from the web app
 
-When there's a new version, **Admin → Overview** shows **Update now**. RustMail backs up the database, asks for the new version to be installed and restarts; the page reloads by itself when it's back. If the backup fails, nothing is installed.
+When there's a new version, **Admin → Overview** shows **Update now**. There's nothing to set up, whether you run RustMail with Docker Compose, a panel (Forja, Portainer…) or without Docker on Linux. It:
 
-A container can't replace itself, and RustMail has no access to Docker (that would give it the whole machine). Something outside has to do it:
+1. backs up the database (if that fails, nothing is installed);
+2. downloads the new version from its GitHub release, checks it against the checksum GitHub publishes and tries it out;
+3. restarts with it. It's unavailable for a few seconds and the page reloads by itself.
 
-- **Installed with `deploy/install.sh`**: the installer sets up `rustmail-update`, a small systemd service on the server. RustMail can only ask it to "update"; it always installs the image in `deploy/.env` (or the published one). If you installed before this existed, run `git pull && bash deploy/install.sh` once. It isn't set up if you build the image yourself. Log: `journalctl -u rustmail-update`.
-- **Forja, Portainer or another panel**: in the panel, use the image `ghcr.io/vaxjc/rustmail:latest`, not a version or a digest, and turn on automatic deploys; copy its deploy address (webhook) and paste it in **Overview → Set up**. RustMail calls it with `POST` only when you press the button. In Portainer, the webhook has to pull the image again. The address is stored encrypted and isn't shown again.
+To have new versions installed as they come out, turn on **Install new versions automatically** in the same place.
 
-The backup is `update-backups/before-update-<date>-<id>.obk` in the data volume (`/data`). The last three are kept. It holds the **database only**, encrypted with your master key: it's for going back after an update, not a replacement for your regular backups. There's no automatic way back: to return to the earlier version, set its image and [restore](#restoring-an-encrypted-backup) that file.
+The downloaded version is kept in the data volume (`/data/app`). The container isn't recreated: the image stays the same and, each time it starts, runs the downloaded version if it's newer than its own. Once you bring an image as new or newer, the downloaded copy is deleted.
 
-If the version hasn't changed after 15 minutes, the update counts as failed. The usual cause is an image pinned to a version.
+- **If the new version doesn't start** three times in a row (the container has to restart on failure: `restart: unless-stopped`), the previous one runs again and **Overview** says so. If it had already migrated the database, the previous version can't use it: see below.
+- **Going back**: there's no button, because migrations only go forward. Start the earlier image with `RUSTMAIL_SELF_UPDATE=false` (it then ignores the downloaded version) and [restore](#restoring-an-encrypted-backup) the backup.
+- **The backup** is `update-backups/before-update-<date>-<id>.obk` in the data volume. The last three are kept. It holds the **database only**, encrypted with your master key; it doesn't replace your regular backups.
+- **The image still matters**: it brings the system libraries and `pg_dump`. Update it now and then as explained above, for their security fixes.
 
 ### New version notice
 
-RustMail never installs anything unless an administrator asks for it. Once a day the server asks GitHub which is the latest published release and, if it's newer than yours, **Admin → Overview** shows it with links to the release notes and to this page. **Check now** asks right away.
+Once a day the server asks GitHub which is the latest published release and, if it's newer than yours, **Admin → Overview** shows it with links to the release notes and to this page. **Check now** asks right away.
 
 The request carries nothing about your server or its users, not even the version you run; GitHub only sees the server's IP address. Turn it off with the checkbox in **Overview**, or for good with `RUSTMAIL_UPDATE_CHECK=false`. Only releases count: changes in `main` that haven't been released yet, and the `edge` image, aren't announced.
 

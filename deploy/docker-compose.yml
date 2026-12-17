@@ -72,10 +72,6 @@ services:
     volumes:
       - rustmail-data:/data # attachments and mail blobs (the database lives in postgres-data)
       - rustmail-keys:/keys # do not delete it: without the master key the data is unreadable
-      # "Update now" in the web app: RustMail leaves the request in one and reads the result in the other.
-      # Unused unless install.sh sets up the update service (it points them to /var/lib/rustmail-update).
-      - ${RUSTMAIL_UPDATE_REQUEST:-update-request}:/update/request
-      - ${RUSTMAIL_UPDATE_STATUS:-update-status}:/update/status:ro
     ports:
       # Inbound mail over direct SMTP: the host's port 25 maps to the container's 2525.
       # If you receive through Cloudflare Email Routing you can comment this line out.
@@ -155,7 +151,5 @@ volumes:
   postgres-data:
   rustmail-data:
   rustmail-keys:
-  update-request:
-  update-status:
   caddy-data:
   caddy-config:

@@ -2,6 +2,10 @@
 # doesn't have to compile RustMail. Runs when a version tag (v1.2.3) is pushed, or by hand.
 # Each architecture is built on its own native runner (no emulation), then both are joined into one
 # multi-architecture tag: <version> and latest.
+#
+# With a tag it also leaves a draft release with the files that "Update now" downloads (see
+# src/self_update.rs): rustmail-<version>-linux-<amd64|arm64>.tar.gz, taken from those same images. Servers
+# only see the version when the draft is published, so publish it once this has finished.
 name: Release image
 
 on:
@@ -23,8 +27,10 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
+            arch: amd64
             runner: ubuntu-24.04
           - platform: linux/arm64
+            arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
@@ -56,6 +62,25 @@ jobs:
         with:
           name: digest-${{ matrix.runner }}
           path: /tmp/digests/*
+          retention-days: 1
+      - name: Take the program and the web app out of the image
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          id="$(docker create "$IMAGE@$DIGEST")"
+          mkdir -p /tmp/app /tmp/files
+          docker cp "$id:/usr/local/bin/rustmail" /tmp/app/rustmail
+          docker cp "$id:/app/web/dist" /tmp/app/web
+          docker rm "$id"
+          [[ "$(docker run --rm --entrypoint rustmail "$IMAGE@$DIGEST" --version)" == "rustmail ${GITHUB_REF_NAME#v}" ]]
+          tar -C /tmp/app --owner=0 --group=0 -czf "/tmp/files/rustmail-${GITHUB_REF_NAME#v}-linux-$ARCH.tar.gz" rustmail web
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: files-${{ matrix.arch }}
+          path: /tmp/files/*
           retention-days: 1
 
   merge:
@@ -89,3 +114,24 @@ jobs:
           [[ "$VERSION" != edge ]] && tags+=(-t "$IMAGE:latest")
           docker buildx imagetools create "${tags[@]}" $(printf "$IMAGE@sha256:%s " *)
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: merge
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: /tmp/files
+          pattern: files-*
+          merge-multiple: true
+      - name: Leave the draft release with its files
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "RustMail ${GITHUB_REF_NAME#v}" --notes ""
+          gh release upload "$GITHUB_REF_NAME" /tmp/files/* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
