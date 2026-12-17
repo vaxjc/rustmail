@@ -5,6 +5,15 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-17
+
+### Added
+
+- **Update now** in Admin → Overview: backs up the database, installs the latest version and reloads
+  the page when it's back. With `deploy/install.sh`, run the installer once more to set it up; with
+  Forja, Portainer or another panel, paste its deploy address. RustMail gets no access to Docker. See
+  [Updating from the web app](docs/backups-and-upgrades.md#updating-from-the-web-app).
+
 ## [0.2.1] — 2026-12-17
 
 ### Changed
@@ -288,6 +297,7 @@ The following is still accepted (with a notice in the log):
   Vault's local store (`orbita-boveda`) keep their names: they are part of the on-disk format and
   renaming them would make existing data unreadable.
 
+[0.3.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.3.0
 [0.2.1]: https://github.com/vaxjc/rustmail/releases/tag/v0.2.1
 [0.2.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.1.0

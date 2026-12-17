@@ -145,9 +145,22 @@ docker compose logs -f rustmail
 
 Without Docker: `git pull`, `cargo build --release`, `(cd web && npm ci && npm run build)`, copy `target/release/rustmail` to `/opt/rustmail/bin/` and `web/dist` to `/opt/rustmail/web/dist`, and run `sudo systemctl restart rustmail`. The full steps are in [Installation](installation.md).
 
+### Updating from the web app
+
+When there's a new version, **Admin → Overview** shows **Update now**. RustMail backs up the database, asks for the new version to be installed and restarts; the page reloads by itself when it's back. If the backup fails, nothing is installed.
+
+A container can't replace itself, and RustMail has no access to Docker (that would give it the whole machine). Something outside has to do it:
+
+- **Installed with `deploy/install.sh`**: the installer sets up `rustmail-update`, a small systemd service on the server. RustMail can only ask it to "update"; it always installs the image in `deploy/.env` (or the published one). If you installed before this existed, run `git pull && bash deploy/install.sh` once. It isn't set up if you build the image yourself. Log: `journalctl -u rustmail-update`.
+- **Forja, Portainer or another panel**: in the panel, use the image `ghcr.io/vaxjc/rustmail:latest`, not a version or a digest, and turn on automatic deploys; copy its deploy address (webhook) and paste it in **Overview → Set up**. RustMail calls it with `POST` only when you press the button. In Portainer, the webhook has to pull the image again. The address is stored encrypted and isn't shown again.
+
+The backup is `update-backups/before-update-<date>-<id>.obk` in the data volume (`/data`). The last three are kept. It holds the **database only**, encrypted with your master key: it's for going back after an update, not a replacement for your regular backups. There's no automatic way back: to return to the earlier version, set its image and [restore](#restoring-an-encrypted-backup) that file.
+
+If the version hasn't changed after 15 minutes, the update counts as failed. The usual cause is an image pinned to a version.
+
 ### New version notice
 
-RustMail doesn't update itself. Once a day the server asks GitHub which is the latest published release and, if it's newer than yours, **Admin → Overview** shows it with links to the release notes and to this page. **Check now** asks right away.
+RustMail never installs anything unless an administrator asks for it. Once a day the server asks GitHub which is the latest published release and, if it's newer than yours, **Admin → Overview** shows it with links to the release notes and to this page. **Check now** asks right away.
 
 The request carries nothing about your server or its users, not even the version you run; GitHub only sees the server's IP address. Turn it off with the checkbox in **Overview**, or for good with `RUSTMAIL_UPDATE_CHECK=false`. Only releases count: changes in `main` that haven't been released yet, and the `edge` image, aren't announced.
 

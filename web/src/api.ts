@@ -232,7 +232,20 @@ export type AdminOverview = {
   inbound_mode: InboundMode;
 };
 
+export type UpdateRun = {
+  from: string;
+  to: string;
+  stage: "backup" | "installing" | "done" | "failed";
+  started_at: number;
+  updated_at: number;
+  reason: "backup" | "interrupted" | "request" | "rejected" | "host" | "timeout" | null;
+  detail: string | null;
+  backup: string | null;
+};
 export type UpdateStatus = {
+  /** Who installs it when "Update now" is pressed; `null`: it can only be done on the server. */
+  method: "host" | "webhook" | null;
+  run: UpdateRun | null;
   current: string;
   enabled: boolean;
   /** Turned off on the server with RUSTMAIL_UPDATE_CHECK. */
@@ -537,6 +550,8 @@ export const api = {
   adminUpdates: () => req<UpdateStatus>("GET", "/api/admin/updates"),
   adminSetUpdates: (enabled: boolean) => req<UpdateStatus>("PUT", "/api/admin/updates", { enabled }),
   adminCheckUpdates: () => req<UpdateStatus>("POST", "/api/admin/updates/check"),
+  adminInstallUpdate: () => req<UpdateStatus>("POST", "/api/admin/updates/install"),
+  adminSetUpdateWebhook: (url: string | null) => req<UpdateStatus>("PUT", "/api/admin/updates/webhook", { url }),
   adminDomains: () => req<{ domains: Domain[] }>("GET", "/api/admin/domains"),
   adminCreateDomain: (name: string) => req<{ domain: Domain }>("POST", "/api/admin/domains", { name }),
   adminUpdateDomain: (id: string, catch_all: string | null) =>

@@ -42,9 +42,19 @@ mutations only from the same origin. Dates in Unix seconds.
   locked: boolean;          // turned off with RUSTMAIL_UPDATE_CHECK
   checked_at: number | null;
   latest: { version: string; url: string; published_at: string | null } | null;
+  method: "host" | "webhook" | null;   // who can install it; null: only by hand
+  run: {                               // last update asked for from the web app
+    from: string; to: string; stage: "backup" | "installing" | "done" | "failed";
+    started_at: number; updated_at: number;
+    reason: "backup" | "interrupted" | "request" | "rejected" | "host" | "timeout" | null;
+    detail: string | null; backup: string | null;
+  } | null;
   error: string | null;     // last check
 }
 ```
+
+Web session only (no API keys): `POST /api/admin/updates/install` backs up the database and asks for the latest
+version; `PUT /api/admin/updates/webhook` `{url: string | null}` saves the panel's deploy address. Both return the same.
 
 ### Domains
 ```ts

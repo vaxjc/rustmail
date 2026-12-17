@@ -796,6 +796,16 @@ kbd {
 .adm-banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; border: 1px solid; }
 .adm-banner > svg { flex: none; margin-top: 1px; }
 .adm-banner .btn { flex: none; align-self: center; }
+.upd-steps { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; gap: 12px; }
+.upd-steps li { display: flex; align-items: center; gap: 10px; }
+.upd-steps svg { flex: none; }
+.upd-ok { color: var(--ok); }
+.upd-bad { color: var(--danger); }
+.upd-spin { color: var(--brand); animation: spin 1s linear infinite; }
+.upd-detail { overflow-wrap: anywhere; }
+.upd-ways { margin: 12px 0 16px; padding-left: 20px; display: grid; gap: 8px; }
+.upd-ways code { overflow-wrap: anywhere; }
+.upd-way { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 12px 0 0; }
 .adm-banner.warn { background: #fef3c7; color: #78350f; border-color: #fcd34d; }
 .adm-banner.danger { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
 .adm-banner.info { background: var(--brand-softer); color: var(--text); border-color: var(--brand-soft); }

@@ -117,6 +117,14 @@ async fn serve(cfg: Config, pool: db::Db, directory: Directory, keyring: rustmai
         cfg.database_url.clone(),
         keyring.master.clone(),
         cfg.blob_dir.clone(),
+        work_dir.clone(),
+        stop_rx.clone(),
+    ));
+    // "Update now" in Admin → Overview: backs up the database and asks for the new version.
+    tasks.spawn(rustmail::update_install::run_worker(
+        pool.clone(),
+        cfg.database_url.clone(),
+        keyring.master.clone(),
         work_dir,
         stop_rx.clone(),
     ));

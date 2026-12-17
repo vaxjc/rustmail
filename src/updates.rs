@@ -1,10 +1,11 @@
 //! "There's a new version" notice for administrators. Once a day the server asks GitHub which is the
-//! latest published release and stores the answer; it never downloads or installs anything.
+//! latest published release and stores the answer. Nothing is installed unless an administrator presses
+//! "Update now" (see `crate::update_install`).
 //!
 //! The request carries no data about the installation (not even its version): GitHub only sees the
 //! server's IP. It's turned off in Admin → Overview or with `RUSTMAIL_UPDATE_CHECK=false`.
 
-use crate::{db::Db, envvar, settings, util};
+use crate::{db::Db, envvar, settings, update_install, util};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -45,6 +46,10 @@ pub struct Status {
     pub locked: bool,
     /// The latest release is newer than this version.
     pub available: bool,
+    /// Who can install it from the web app: `host`, `webhook` or nobody.
+    pub method: Option<&'static str>,
+    /// Last update asked for from the web app.
+    pub run: Option<update_install::Run>,
     #[serde(flatten)]
     pub state: State,
 }
@@ -95,7 +100,9 @@ pub async fn status(db: &Db) -> anyhow::Result<Status> {
     let state = state(db).await?;
     let enabled = enabled(db).await?;
     let available = enabled && state.latest.as_ref().is_some_and(|r| newer(&r.version, current()));
-    Ok(Status { current: current(), enabled, locked: locked(), available, state })
+    let method = update_install::method(db).await?.map(|m| m.name());
+    let run = update_install::last_run(db).await?;
+    Ok(Status { current: current(), enabled, locked: locked(), available, method, run, state })
 }
 
 #[derive(Deserialize)]

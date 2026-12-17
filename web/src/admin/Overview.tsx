@@ -4,7 +4,7 @@ import { api } from "../api";
 import { ErrorBox, Loading, PageHead, RefreshButton, StatusChip, useApi, usePageTitle } from "./common";
 import { intlLocale } from "../lib/i18n";
 import { useT } from "./i18n";
-import { UpdateBanner, UpdateCard, useUpdates } from "./Updates";
+import { UpdateBanner, UpdateCard, UpdateDialogs, useUpdates } from "./Updates";
 import type { JSX } from "react";
 
 const nf = { format: (n: number) => n.toLocaleString(intlLocale()) };
@@ -26,7 +26,8 @@ export function Overview() {
       {!data && loading && <Loading />}
       {data && (
         <>
-          {updates.status && <UpdateBanner status={updates.status} />}
+          {updates.status && <UpdateBanner status={updates.status} open={updates.open} />}
+          <UpdateDialogs {...updates} />
           {!data.relay_configured && (
             <div className="adm-banner warn" role="status">
               <AlertTriangle size={18} />

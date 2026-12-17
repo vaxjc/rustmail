@@ -13,7 +13,7 @@ order: 1
 
 | Section | What's there | More |
 | --- | --- | --- |
-| **Overview** | Version, server name, public URL, incoming SMTP address, number of users, domains, aliases and stored messages; pending and failed jobs in the queue; whether a sending server is configured; receiving mode; whether there's a [new version](backups-and-upgrades.md#new-version-notice). | — |
+| **Overview** | Version, server name, public URL, incoming SMTP address, number of users, domains, aliases and stored messages; pending and failed jobs in the queue; whether a sending server is configured; receiving mode; whether there's a [new version](backups-and-upgrades.md#new-version-notice), with a button to [install it](backups-and-upgrades.md#updating-from-the-web-app). | — |
 | **Domains** | Added domains, live DNS check, catch-all and **Set up with Cloudflare** (automatic receiving and sending with an API token). | [Domains and DNS](domains-and-dns.md), [Receiving](receiving-mail.md#automatic-setup-with-cloudflare) |
 | **Users** | Accounts, roles, disabling, passwords, deleting. | Below |
 | **Aliases and lists** | Addresses that deliver mail to one or more users. | [Domains and DNS](domains-and-dns.md#aliases-and-lists) |
