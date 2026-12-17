@@ -66,9 +66,10 @@ RustMail doesn't trust the message's headers: it computes SPF, DKIM and DMARC fr
 - In the received email (with your mail client's "show original" or "view source" option), `SPF`, `DKIM` and `DMARC` must show `PASS`, and DKIM must sign with `d=example.com`, not with the provider's domain.
 - Only one `v=spf1` record per name: with two, both fail.
 - New SES accounts are in the *sandbox* until you request production access; on Cloudflare's free plan you can only send to verified addresses.
+- If mail leaves straight from your server, the IP's **reverse DNS (PTR)** must be your mail server's name. It's set at your server provider, not in Cloudflare.
 - A new domain needs a few days of moderate sending to build reputation.
 
-See [Sending mail](sending-mail.md) and [Domains and DNS](domains-and-dns.md).
+The full checklist, with the steps at each provider, is in [Staying out of spam](deliverability.md). See also [Sending mail](sending-mail.md) and [Domains and DNS](domains-and-dns.md).
 
 ### Sending fails because an address doesn't exist in the organisation
 

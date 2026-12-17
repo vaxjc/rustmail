@@ -5,6 +5,11 @@ import { CodeValue, errMsg, StatusChip, type ChipTone } from "../admin/common";
 import { sendingApi, type Level, type Readiness } from "./sendingApi";
 import "./sending.css";
 import { useT } from "./i18n";
+import { useT as useCheckT } from "./checks.i18n";
+import { checkText, recordNote } from "./checkText";
+import { DEFAULT_SOURCE_URL } from "../lib/about";
+
+const GUIDE = `${DEFAULT_SOURCE_URL}/blob/main/docs/deliverability.md`;
 
 const TONE: Record<Level, ChipTone> = { ok: "ok", warn: "warn", fail: "bad", unknown: "muted" };
 const LABEL = { ok: "level.ok", warn: "level.warn", fail: "level.fail", unknown: "level.unknown" } as const satisfies Record<Level, string>;
@@ -16,6 +21,7 @@ export function LevelChip({ level }: { level: Level }) {
 
 export function ReadinessPanel({ auto = false }: { auto?: boolean }) {
   const t = useT();
+  const ct = useCheckT();
   const [report, setReport] = useState<Readiness | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,17 +64,30 @@ export function ReadinessPanel({ auto = false }: { auto?: boolean }) {
       {report && (
         <>
           <ul className="snd-checks">
-            {report.checks.map((c) => (
-              <li key={c.id} className={`snd-check ${c.status}`}>
-                <div className="snd-check-head">
-                  <strong>{c.title}</strong>
-                  <LevelChip level={c.status} />
-                </div>
-                <p>{c.detail}</p>
-                {c.fix && <p className="snd-fix">{c.fix}</p>}
-              </li>
-            ))}
+            {report.checks.map((c) => {
+              const x = checkText(c, ct);
+              return (
+                <li key={c.id} className={`snd-check ${c.status}`}>
+                  <div className="snd-check-head">
+                    <strong>{x.title}</strong>
+                    <LevelChip level={c.status} />
+                  </div>
+                  <p>{x.detail}</p>
+                  {x.fix && (
+                    <p className="snd-fix">
+                      <strong>{ct("fix.label")}</strong> {x.fix}
+                    </p>
+                  )}
+                  {x.provider && <p className="snd-fix">{x.provider}</p>}
+                </li>
+              );
+            })}
           </ul>
+          <p className="adm-hint">
+            <a href={GUIDE} target="_blank" rel="noreferrer">
+              {ct("guide")}
+            </a>
+          </p>
           {report.records.length > 0 && (
             <>
               <h3 className="snd-sub">{t("ready.dnsTitle")}</h3>
@@ -82,7 +101,7 @@ export function ReadinessPanel({ auto = false }: { auto?: boolean }) {
                       <LevelChip level={r.status} />
                     </div>
                     <CodeValue value={r.value} copyLabel={t("ready.copyValue", { kind: r.kind, host: r.host })} />
-                    <p className="adm-hint">{r.note}</p>
+                    <p className="adm-hint">{recordNote(r, ct)}</p>
                   </li>
                 ))}
               </ul>

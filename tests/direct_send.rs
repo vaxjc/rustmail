@@ -659,7 +659,7 @@ async fn readiness_reports_problems_with_fixes() {
     net.set_mx("yahoo.com", &[(10, "mx1.yahoo.test")]);
     // Port 25 blocked (timeout on all of them).
     net.set_ips("mail.nuestro.test", &[ip]);
-    net.set_ptr(ip, &["ip-203-0-113-9.proveedor.test"]);
+    net.set_ptr(ip, &["vmi9.contaboserver.net"]);
     net.set_txt("nuestro.test", &["v=spf1 include:_spf.proveedor.test ~all"]);
     // On Spamcop; Spamhaus answers "public resolver".
     net.set_a("9.113.0.203.bl.spamcop.net", &[Ipv4Addr::new(127, 0, 0, 2)]);
@@ -683,6 +683,12 @@ async fn readiness_reports_problems_with_fixes() {
     assert!(get("port25").fix.unwrap().contains("Amazon SES"));
     assert_eq!(get("ptr").status, Level::Fail);
     assert!(get("ptr").fix.unwrap().contains("mail.nuestro.test"));
+    // Recognizes the provider by the generic name and says where its panel sets the PTR.
+    assert!(get("ptr").fix.unwrap().contains("Contabo"));
+    assert_eq!(get("ptr").code, "ptr.mismatch");
+    assert_eq!(get("ptr").params["provider"], "Contabo");
+    assert_eq!(get("ptr").params["host"], "mail.nuestro.test");
+    assert!(r.checks.iter().all(|c| !c.code.is_empty()), "every result can be translated: {:#?}", r.checks);
     let bl = get("dnsbl");
     assert_eq!(bl.status, Level::Fail);
     assert!(bl.detail.contains("SpamCop"));

@@ -15,6 +15,11 @@ follows [Semantic Versioning](https://semver.org/).
   records if Cloudflare is connected (or lists them), waits for verification and only then starts
   sending through the service. The pasted key isn't saved.
 - The domain page says whether the domain's DNS is at Cloudflare.
+- **Reverse DNS help**: the "Can this server send email?" check recognizes the server provider
+  (Contabo, Hetzner, OVHcloud, Vultr, Linode, Hostinger, AWS) and says where its panel sets the PTR.
+  It runs by itself when direct delivery is turned on, and its results are shown in the user's
+  language (they were always in English). New guide:
+  [Staying out of spam](docs/deliverability.md).
 - **Meeting transcription and analysis** in Meet. A host starts it from the call bar with an
   analysis template; every participant, guests included, is asked for consent and only the voices
   of those who agree are transcribed, with a visible banner for everyone. Each browser uploads

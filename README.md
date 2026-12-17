@@ -171,7 +171,7 @@ Pick one during install and change it later in **Admin → Sending and receiving
 - **Amazon SES**, **Cloudflare Email Service**, **ZeptoMail** or **any SMTP relay**.
 - A **dedicated RustMail sending server** shared by several installs.
 
-See [Sending mail](docs/sending-mail.md).
+See [Sending mail](docs/sending-mail.md) and [Staying out of spam](docs/deliverability.md).
 
 </details>
 

@@ -79,7 +79,7 @@ export function SendMethodChooser({
 }: {
   adminEmail: string;
   onSaved?: (m: MethodId) => void;
-  /** Check as soon as direct delivery is chosen (the wizard); in Admin, with the button. */
+  /** Check as soon as the page opens with direct delivery on (the wizard); in Admin, when turning it on or with the button. */
   autoCheck?: boolean;
 }) {
   const t = useT();
@@ -95,6 +95,7 @@ export function SendMethodChooser({
   const [security, setSecurity] = useState<RelaySecurity>("starttls");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [turnedOn, setTurnedOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testTo, setTestTo] = useState(adminEmail);
@@ -162,6 +163,7 @@ export function SendMethodChooser({
       if (method === "direct") {
         const st = await sendingApi.update({ mode: "direct" });
         setMode(st.mode);
+        setTurnedOn(true);
       } else {
         const r = relayInput();
         if (typeof r === "string") throw new Error(r);
@@ -362,7 +364,7 @@ export function SendMethodChooser({
         )}
       </form>
 
-      {method === "direct" && <ReadinessPanel key={mode} auto={autoCheck && saved === "direct"} />}
+      {method === "direct" && <ReadinessPanel key={mode} auto={(autoCheck || turnedOn) && saved === "direct"} />}
     </div>
   );
 }

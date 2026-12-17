@@ -20,6 +20,7 @@ RustMail is a self-hosted, open-source (AGPL-3.0-or-later) suite for mail, calen
 - [Administration](administration.md): the Admin panel, users and roles, passwords and the queue.
 - [Domains and DNS](domains-and-dns.md): MX, SPF, DKIM, DMARC, live checks, catch-all and aliases.
 - [Sending mail](sending-mail.md): direct delivery with DKIM from your server or through providers (Cloudflare Email Service, Amazon SES…), dedicated sending server, testing and retries.
+- [Staying out of spam](deliverability.md): reverse DNS (PTR) at each server provider, a checklist for sending from your own server and how to find out why a message goes to spam.
 - [Receiving mail](receiving-mail.md): direct SMTP (with STARTTLS, MTA-STS, TLS-RPT and DANE) or Cloudflare Email Routing, automatic setup with Cloudflare, limits and the inbound secret.
 
 ## Automate

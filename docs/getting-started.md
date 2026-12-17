@@ -56,7 +56,7 @@ Create the missing records in your DNS provider's panel. The minimum, in direct 
 | TXT | `_dmarc.example.com` | `v=DMARC1; p=none; adkim=r; aspf=r` |
 | CNAME/TXT | whatever your provider specifies | DKIM records |
 
-Also ask your VPS provider to set the reverse DNS record (PTR) of the IP to `mail.example.com`. What each record does, and how the table changes with Cloudflare, is in [Domains and DNS](domains-and-dns.md). DNS changes can take from minutes to hours to show up; reload the page to check again.
+Also ask your VPS provider to set the reverse DNS record (PTR) of the IP to `mail.example.com`. [Where to do it at each provider](deliverability.md#reverse-dns-ptr). What each record does, and how the table changes with Cloudflare, is in [Domains and DNS](domains-and-dns.md). DNS changes can take from minutes to hours to show up; reload the page to check again.
 
 ## 4. Connect a sending server
 

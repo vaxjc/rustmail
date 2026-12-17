@@ -159,13 +159,15 @@ By default mail only goes out over **IPv4** (many VPS IPv6 addresses have no PTR
 | Check | Why it matters |
 | --- | --- |
 | **Outbound port 25** | Without it nothing can be delivered. Most large clouds block it: ask for it to be opened (support form) or use a provider. |
-| **Reverse DNS (PTR)** | The IP must resolve to your server name (e.g. `mail.example.com`) and that name to the IP. You request it from your VPS provider, not in your DNS. Without a PTR, the large mailbox providers reject your mail or send it to spam. |
+| **Reverse DNS (PTR)** | The IP must resolve to your server name (e.g. `mail.example.com`) and that name to the IP. You set it at your VPS provider, not in your DNS: [where, at each provider](deliverability.md#reverse-dns-ptr). Without it, the large mailbox providers reject your mail or send it to spam. |
 | **Blocklists** | Spamhaus ZEN, Barracuda, SpamCop and Mailspike. An inherited IP may come "dirty": request delisting or change IP. Spamhaus doesn't answer public resolvers: if the server uses one, it shows as "Not checked". |
 | **SPF** | The domain's TXT record must include `ip4:<your IP>` (RustMail suggests the full record, keeping what you already had). |
 | **DKIM** | The TXT record `rustmail<yyyymm>._domainkey.<domain>` with the public key. Keys are created automatically and the private key never leaves the server (encrypted at rest if that's enabled). |
 | **DMARC** | `_dmarc.<domain>`; start with `p=none` and tighten it once everything passes. |
 
 The exact records are shown below the checks, ready to copy, and also in **Admin → Domains** (which in direct mode shows your DKIM and your IP in the SPF instead of the provider's).
+
+Turning direct delivery on in the web app runs these checks automatically. To get your mail into the inbox, follow [Staying out of spam](deliverability.md).
 
 ### Limits, warm-up and pause
 

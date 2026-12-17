@@ -33,7 +33,7 @@
 .snd-check-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .snd-check p { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .snd-check .snd-fix { color: var(--text-2); }
-.snd-check .snd-fix::before { content: "Cómo arreglarlo: "; font-weight: 600; color: var(--text); }
+.snd-check .snd-fix strong { font-weight: 600; color: var(--text); }
 
 .snd-records > li, .snd-keys > li, .snd-queue > li { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 0; }
 .snd-records .adm-hint, .snd-keys .adm-hint { margin: 6px 0 0; }

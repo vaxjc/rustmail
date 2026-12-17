@@ -39,7 +39,7 @@ export type SendingState = {
 };
 
 export type Level = "ok" | "warn" | "fail" | "unknown";
-export type Check = { id: string; title: string; status: Level; detail: string; fix?: string };
+export type Check = { id: string; title: string; status: Level; detail: string; fix?: string; code?: string; params?: Record<string, string> };
 export type DnsLine = { kind: string; host: string; value: string; note: string; status: Level };
 export type Readiness = { ip: string | null; hostname: string; checks: Check[]; records: DnsLine[]; ready: boolean; checked_at: number };
 

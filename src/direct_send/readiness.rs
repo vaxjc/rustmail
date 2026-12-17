@@ -16,7 +16,10 @@ use crate::{
     util,
 };
 use serde::Serialize;
-use std::net::{IpAddr, Ipv4Addr};
+use std::{
+    collections::BTreeMap,
+    net::{IpAddr, Ipv4Addr},
+};
 
 /// Domains whose MX is used to test port 25 (large mailbox providers, always online).
 pub const PROBE_DOMAINS: [&str; 3] = ["outlook.com", "yahoo.com", "icloud.com"];
@@ -47,6 +50,55 @@ pub struct Check {
     pub detail: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<String>,
+    /// Stable name of this result (e.g. `ptr.mismatch`) so the web app can show it in the user's language;
+    /// `title`, `detail` and `fix` are the same thing in English, for the CLI and the API.
+    pub code: String,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub params: BTreeMap<String, String>,
+}
+
+/// Value for a placeholder of the translated text (`Sync`: it lives across DNS lookups).
+type Param<'a> = &'a (dyn std::fmt::Display + Sync);
+
+impl Check {
+    fn tr(mut self, code: &str, params: &[(&str, Param<'_>)]) -> Self {
+        self.code = code.into();
+        self.params.extend(params.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        self
+    }
+}
+
+/// Server provider, recognized by the generic name it gives its IPs, and where its panel sets the PTR.
+pub struct Provider {
+    pub name: &'static str,
+    /// Endings of the PTR names it assigns by default.
+    suffixes: &'static [&'static str],
+    /// Path in its panel, with its own labels.
+    pub steps: &'static str,
+}
+
+pub const PROVIDERS: [Provider; 7] = [
+    Provider { name: "Contabo", suffixes: &["contaboserver.net"], steps: "Network → DNS Management → Reverse DNS Management" },
+    Provider { name: "Hetzner", suffixes: &["your-server.de"], steps: "Server → Networking → Reverse DNS" },
+    Provider {
+        name: "OVHcloud",
+        suffixes: &["ovh.net", "ovh.ca", "ovh.us"],
+        steps: "Network → Public IP Addresses → IP → Reverse DNS → Configure",
+    },
+    Provider { name: "Vultr", suffixes: &["vultrusercontent.com", "vultr.com"], steps: "Instance → Settings → IPv4 → Reverse DNS" },
+    Provider {
+        name: "Akamai (Linode)",
+        suffixes: &["linodeusercontent.com", "members.linode.com"],
+        steps: "Linodes → Network → Edit RDNS",
+    },
+    Provider { name: "Hostinger", suffixes: &["hstgr.cloud"], steps: "VPS → Settings → IP address → Set PTR record" },
+    Provider { name: "AWS", suffixes: &["amazonaws.com"], steps: "EC2 → Elastic IPs → Actions → Update reverse DNS" },
+];
+
+/// Provider that a PTR name belongs to, if it's still the generic one.
+pub fn provider_of(ptr: &str) -> Option<&'static Provider> {
+    let n = ptr.trim_end_matches('.').to_ascii_lowercase();
+    PROVIDERS.iter().find(|p| p.suffixes.iter().any(|s| n.strip_suffix(s).is_some_and(|rest| rest.ends_with('.'))))
 }
 
 /// DNS record to create (or to request from the provider, in the case of the PTR).
@@ -81,7 +133,7 @@ pub struct Input<'a> {
 }
 
 fn check(id: impl Into<String>, title: impl Into<String>, status: Level, detail: impl Into<String>, fix: Option<String>) -> Check {
-    Check { id: id.into(), title: title.into(), status, detail: detail.into(), fix }
+    Check { id: id.into(), title: title.into(), status, detail: detail.into(), fix, code: String::new(), params: BTreeMap::new() }
 }
 
 fn is_global_v4(ip: Ipv4Addr) -> bool {
@@ -108,11 +160,14 @@ async fn public_ip(net: &dyn Net, s: &DirectSettings, hostname: &str) -> (Option
     let title = "Server public IP";
     for (v, how) in [(&s.public_ip, "set in the settings"), (&s.bind_ipv4, "configured source IP")] {
         if let Ok(ip) = v.parse::<IpAddr>() {
-            return (Some(ip), check("ip", title, Level::Ok, format!("{ip} ({how})."), None));
+            return (Some(ip), check("ip", title, Level::Ok, format!("{ip} ({how})."), None).tr("ip.ok", &[("ip", &ip)]));
         }
     }
     if let Some(ip) = net.local_ip().filter(|ip| is_global(*ip) && ip.is_ipv4()) {
-        return (Some(ip), check("ip", title, Level::Ok, format!("{ip} (detected on the network interface)."), None));
+        return (
+            Some(ip),
+            check("ip", title, Level::Ok, format!("{ip} (detected on the network interface)."), None).tr("ip.ok", &[("ip", &ip)]),
+        );
     }
     let from_dns = net.ips(hostname).await.ok().and_then(|v| v.into_iter().find(|ip| ip.is_ipv4()));
     match from_dns {
@@ -126,7 +181,8 @@ async fn public_ip(net: &dyn Net, s: &DirectSettings, hostname: &str) -> (Option
                     "The server is behind NAT (e.g. Docker or a cloud with a private IP). Using {ip}, the one in the A record for {hostname}."
                 ),
                 Some("If that isn't the IP mail goes out with, enter it in \"Public IP\" in the direct sending settings.".into()),
-            ),
+            )
+            .tr("ip.nat", &[("ip", &ip), ("host", &hostname)]),
         ),
         None => (
             None,
@@ -136,7 +192,8 @@ async fn public_ip(net: &dyn Net, s: &DirectSettings, hostname: &str) -> (Option
                 Level::Fail,
                 "Couldn't determine this server's public IP.",
                 Some(format!("Create the A record for {hostname} or enter the IP in the direct sending settings.")),
-            ),
+            )
+            .tr("ip.missing", &[("host", &hostname)]),
         ),
     }
 }
@@ -169,50 +226,65 @@ async fn port25(net: &dyn Net) -> Check {
                     Level::Ok,
                     format!("Open: {host} answered \"{}\".", util::truncate_chars(&banner, 80)),
                     None,
-                );
+                )
+                .tr("port25.open", &[("host", host)]);
             }
             Ok(banner) => errors.push(format!("{host}: unexpected response \"{}\"", util::truncate_chars(&banner, 60))),
             Err(e) => errors.push(format!("{host}: {e}")),
         }
     }
+    let (code, joined) = (if errors.is_empty() { "port25.untested" } else { "port25.blocked" }, errors.join("; "));
     check(
         "port25",
         title,
         Level::Fail,
-        if errors.is_empty() { "Couldn't test it (is DNS working?).".to_string() } else { format!("Looks blocked. {}", errors.join("; ")) },
+        if errors.is_empty() { "Couldn't test it (is DNS working?).".to_string() } else { format!("Looks blocked. {joined}") },
         Some(
             "Many providers (especially the large clouds) block outbound port 25. Ask your provider to open it \
              (usually through a support form) or use a sending service such as Amazon SES."
                 .into(),
         ),
     )
+    .tr(code, &[("errors", &joined)])
 }
 
 async fn forward(net: &dyn Net, hostname: &str, ip: IpAddr) -> Check {
     let title = format!("A record for {hostname}");
     match net.ips(hostname).await {
-        Ok(v) if v.contains(&ip) => check("a", title, Level::Ok, format!("{hostname} points to {ip}."), None),
-        Ok(v) if !v.is_empty() => check(
-            "a",
-            title,
-            Level::Fail,
-            format!("{hostname} points to {}, not to {ip}.", v.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(", ")),
-            Some(format!("Change the A record for {hostname} to {ip}.")),
-        ),
+        Ok(v) if v.contains(&ip) => {
+            check("a", title, Level::Ok, format!("{hostname} points to {ip}."), None).tr("a.ok", &[("host", &hostname), ("ip", &ip)])
+        }
+        Ok(v) if !v.is_empty() => {
+            let found = v.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(", ");
+            check(
+                "a",
+                title,
+                Level::Fail,
+                format!("{hostname} points to {found}, not to {ip}."),
+                Some(format!("Change the A record for {hostname} to {ip}.")),
+            )
+            .tr("a.mismatch", &[("host", &hostname), ("ip", &ip), ("found", &found)])
+        }
         _ => {
             check("a", title, Level::Fail, format!("{hostname} doesn't resolve."), Some(format!("Create the A record {hostname} → {ip}.")))
+                .tr("a.missing", &[("host", &hostname), ("ip", &ip)])
         }
     }
 }
 
 async fn ptr(net: &dyn Net, hostname: &str, ip: IpAddr) -> Check {
     let title = "Reverse DNS (PTR)";
-    let fix = Some(format!(
-        "The PTR isn't created in your DNS: you request it from your VPS provider (in their dashboard it's usually called \"Reverse DNS\" or \"rDNS\"). Set {hostname} for the IP {ip}."
-    ));
+    let generic = format!(
+        "The PTR isn't created in your DNS (Cloudflare, your registrar…): only the company that owns the IP, your VPS provider, can change it. \
+         In their dashboard it's usually called \"Reverse DNS\" or \"rDNS\". Set {hostname} for the IP {ip}."
+    );
+    let fix = Some(generic.clone());
+    let base: [(&str, Param<'_>); 2] = [("host", &hostname), ("ip", &ip)];
     let names = match net.ptr(ip).await {
         Ok(v) => v,
-        Err(DnsError::Temporary(e)) => return check("ptr", title, Level::Unknown, format!("Couldn't look it up: {e}"), fix),
+        Err(DnsError::Temporary(e)) => {
+            return check("ptr", title, Level::Unknown, format!("Couldn't look it up: {e}"), fix).tr("ptr.unknown", &base);
+        }
         Err(DnsError::NxDomain) => vec![],
     };
     let want = hostname.trim_end_matches('.').to_ascii_lowercase();
@@ -224,26 +296,39 @@ async fn ptr(net: &dyn Net, hostname: &str, ip: IpAddr) -> Check {
             Level::Fail,
             format!("The IP {ip} has no PTR. Large mailbox providers reject or send to spam mail from IPs without a PTR."),
             fix,
-        );
+        )
+        .tr("ptr.missing", &base);
     }
     if !names.contains(&want) {
-        return check(
-            "ptr",
-            title,
-            Level::Fail,
-            format!("The PTR for {ip} is {}, but the server introduces itself as {want}.", names.join(", ")),
-            fix,
-        );
+        let found = names.join(", ");
+        let provider = names.iter().find_map(|n| provider_of(n));
+        let fix = match provider {
+            Some(p) => Some(format!(
+                "{generic} This IP belongs to {}: in its dashboard, {}. If the IP isn't listed there, the server is in another {} account.",
+                p.name, p.steps, p.name
+            )),
+            None => fix,
+        };
+        let c = check("ptr", title, Level::Fail, format!("The PTR for {ip} is {found}, but the server introduces itself as {want}."), fix)
+            .tr("ptr.mismatch", &base)
+            .tr("ptr.mismatch", &[("found", &found)]);
+        return match provider {
+            Some(p) => c.tr("ptr.mismatch", &[("provider", &p.name), ("steps", &p.steps)]),
+            None => c,
+        };
     }
     match net.ips(&want).await {
-        Ok(v) if v.contains(&ip) => check("ptr", title, Level::Ok, format!("{ip} → {want} → {ip} (confirmed both ways)."), None),
+        Ok(v) if v.contains(&ip) => {
+            check("ptr", title, Level::Ok, format!("{ip} → {want} → {ip} (confirmed both ways)."), None).tr("ptr.ok", &base)
+        }
         _ => check(
             "ptr",
             title,
             Level::Warn,
             format!("The PTR is {want}, but {want} doesn't point back to {ip}."),
             Some(format!("Create the A record {want} → {ip}.")),
-        ),
+        )
+        .tr("ptr.unconfirmed", &base),
     }
 }
 
@@ -255,7 +340,7 @@ fn reverse_v4(ip: Ipv4Addr) -> String {
 async fn blocklists(net: &dyn Net, ip: IpAddr) -> Check {
     let title = "Blocklists (DNSBL)";
     let IpAddr::V4(v4) = ip else {
-        return check("dnsbl", title, Level::Unknown, "Only IPv4 is checked.", None);
+        return check("dnsbl", title, Level::Unknown, "Only IPv4 is checked.", None).tr("dnsbl.v6", &[]);
     };
     let mut listed = Vec::new();
     let mut unknown = Vec::new();
@@ -280,7 +365,8 @@ async fn blocklists(net: &dyn Net, ip: IpAddr) -> Check {
             Level::Fail,
             if unknown.is_empty() { format!("The IP {ip} is listed on: {}.", listed.join(", ")) } else { format!("The IP {ip} is listed on: {}. Not checked: {}.", listed.join(", "), unknown.join("; ")) },
             Some("Request delisting on each list's website (usually immediate if the IP is new and clean). If it isn't granted, ask the provider for another IP or use a sending service.".into()),
-        );
+        )
+        .tr("dnsbl.listed", &[("ip", &ip), ("lists", &listed.join(", "))]);
     }
     if !unknown.is_empty() {
         return check(
@@ -293,9 +379,14 @@ async fn blocklists(net: &dyn Net, ip: IpAddr) -> Check {
                 unknown.join("; ")
             ),
             None,
+        )
+        .tr(
+            "dnsbl.partial",
+            &[("clean", &if clean.is_empty() { "—".to_string() } else { clean.join(", ") }), ("unknown", &unknown.join("; "))],
         );
     }
     check("dnsbl", title, Level::Ok, format!("{ip} isn't listed on {}.", clean.join(", ")), None)
+        .tr("dnsbl.ok", &[("ip", &ip), ("lists", &clean.join(", "))])
 }
 
 /// Does the published SPF authorize `ip`? Understands ip4/ip6, a, mx, include and redirect (up to 3 levels).
@@ -433,19 +524,28 @@ async fn domain_checks(
             Some(false) => Level::Fail,
         };
         let spf_count = txt.iter().filter(|t| t.to_ascii_lowercase().starts_with("v=spf1")).count();
+        let code = match (status, spf_count) {
+            (Level::Ok, _) => "spf.ok",
+            (_, 0) => "spf.missing",
+            (_, n) if n > 1 => "spf.multiple",
+            _ => "spf.mismatch",
+        };
         let detail = match (status, spf_count) {
             (Level::Ok, _) => format!("The SPF for {domain} authorizes {ip}."),
             (_, 0) => format!("{domain} has no SPF record."),
             (_, n) if n > 1 => format!("{domain} has {n} SPF records; there must be only one."),
             _ => format!("The SPF for {domain} doesn't include the IP {ip}."),
         };
-        checks.push(check(
-            format!("spf:{domain}"),
-            format!("SPF for {domain}"),
-            status,
-            detail,
-            (status != Level::Ok).then(|| format!("Publish this TXT on {domain}: {value}")),
-        ));
+        checks.push(
+            check(
+                format!("spf:{domain}"),
+                format!("SPF for {domain}"),
+                status,
+                detail,
+                (status != Level::Ok).then(|| format!("Publish this TXT on {domain}: {value}")),
+            )
+            .tr(code, &[("domain", &domain), ("ip", &ip), ("count", &spf_count), ("value", &value)]),
+        );
         records.push(DnsLine {
             kind: "TXT".into(),
             host: domain.into(),
@@ -456,13 +556,16 @@ async fn domain_checks(
     }
     let keys = dkim::keys_for(db, domain).await?;
     if keys.is_empty() {
-        checks.push(check(
-            format!("dkim:{domain}"),
-            format!("DKIM for {domain}"),
-            Level::Warn,
-            "There's no DKIM key for this domain yet.",
-            Some("Generate the key in Admin → Sending and receiving → DKIM signing.".into()),
-        ));
+        checks.push(
+            check(
+                format!("dkim:{domain}"),
+                format!("DKIM for {domain}"),
+                Level::Warn,
+                "There's no DKIM key for this domain yet.",
+                Some("Generate the key in Admin → Sending and receiving → DKIM signing.".into()),
+            )
+            .tr("dkim.nokey", &[("domain", &domain)]),
+        );
     }
     // The most recent of each algorithm.
     let mut shown = Vec::new();
@@ -492,7 +595,8 @@ async fn domain_checks(
                 status,
                 if status == Level::Ok { format!("Published at {}.", k.dns_host()) } else { format!("The TXT {} is missing.", k.dns_host()) },
                 (status != Level::Ok).then(|| "Copy the TXT record from the list below to your DNS provider. We sign anyway, but without the key published the signature isn't valid.".into()),
-            ));
+            )
+            .tr(if status == Level::Ok { "dkim.ok" } else { "dkim.missing" }, &[("domain", &domain), ("host", &k.dns_host())]));
         }
         records.push(DnsLine {
             kind: "TXT".into(),
@@ -510,17 +614,17 @@ async fn domain_checks(
     let dmarc = net.txt(&format!("_dmarc.{domain}")).await.unwrap_or_default();
     let has = dmarc.iter().any(|t| t.to_ascii_lowercase().starts_with("v=dmarc1"));
     let status = if has { Level::Ok } else { Level::Fail };
-    checks.push(check(
-        format!("dmarc:{domain}"),
-        format!("DMARC for {domain}"),
-        status,
-        if has {
-            format!("Published: {}", dmarc.iter().find(|t| t.to_ascii_lowercase().starts_with("v=dmarc1")).cloned().unwrap_or_default())
-        } else {
-            "There's no DMARC record. Large mailbox providers require it.".into()
-        },
-        (!has).then(|| format!("Create the TXT _dmarc.{domain} with: v=DMARC1; p=none; adkim=r; aspf=r")),
-    ));
+    let found = dmarc.iter().find(|t| t.to_ascii_lowercase().starts_with("v=dmarc1")).cloned().unwrap_or_default();
+    checks.push(
+        check(
+            format!("dmarc:{domain}"),
+            format!("DMARC for {domain}"),
+            status,
+            if has { format!("Published: {found}") } else { "There's no DMARC record. Large mailbox providers require it.".into() },
+            (!has).then(|| format!("Create the TXT _dmarc.{domain} with: v=DMARC1; p=none; adkim=r; aspf=r")),
+        )
+        .tr(if has { "dmarc.ok" } else { "dmarc.missing" }, &[("domain", &domain), ("value", &found)]),
+    );
     records.push(DnsLine {
         kind: "TXT".into(),
         host: format!("_dmarc.{domain}"),
@@ -567,13 +671,16 @@ pub async fn run(db: &Db, net: &dyn Net, input: Input<'_>) -> anyhow::Result<Rep
         });
     }
     if ip.is_some_and(|i| i.is_ipv6()) || input.settings.ip_family != super::IpFamily::Ipv4 {
-        checks.push(check(
-            "ipv6",
-            "IPv6",
-            Level::Warn,
-            "You also send over IPv6.",
-            Some("Each outbound IPv6 needs its own PTR and must be in the SPF; otherwise, leave it on \"IPv4 only\".".into()),
-        ));
+        checks.push(
+            check(
+                "ipv6",
+                "IPv6",
+                Level::Warn,
+                "You also send over IPv6.",
+                Some("Each outbound IPv6 needs its own PTR and must be in the SPF; otherwise, leave it on \"IPv4 only\".".into()),
+            )
+            .tr("ipv6.on", &[]),
+        );
     }
     for d in &input.domains {
         domain_checks(db, net, d, &hostname, ip, input.include_mx, &mut checks, &mut records).await?;
@@ -657,6 +764,9 @@ mod tests {
         );
         assert_eq!(spf_value(&[], ip, true), "v=spf1 mx ip4:203.0.113.5 ~all");
         assert_eq!(spf_value(&["v=spf1 ip4:203.0.113.5 -all".into()], ip, false), "v=spf1 ip4:203.0.113.5 -all");
+        assert_eq!(provider_of("vmi123.contaboserver.net.").map(|p| p.name), Some("Contabo"));
+        assert_eq!(provider_of("static.5.113.0.203.clients.your-server.de").map(|p| p.name), Some("Hetzner"));
+        assert!(provider_of("notcontaboserver.net").is_none() && provider_of("mail.example.com").is_none());
         assert_eq!(reverse_v4("1.2.3.4".parse().unwrap()), "4.3.2.1");
         assert!(
             !is_global("10.0.0.1".parse().unwrap())

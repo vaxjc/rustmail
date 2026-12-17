@@ -58,7 +58,7 @@ What's expected depends on the configured receiving mode and sending server:
 | CNAME (DKIM) | `<selector>._domainkey.example.com` | Whatever your sending provider gives you (check manually) |
 | TXT (DMARC) | `_dmarc.example.com` | `v=DMARC1; p=none; adkim=r; aspf=r` (any record starting with `v=DMARC1` is accepted) |
 
-Also: the web app's `A` record (`webmail.example.com`) and the IP's **PTR** record with the name `mail.example.com`, which RustMail doesn't check.
+Also: the web app's `A` record (`webmail.example.com`) and the IP's **PTR** record with the name `mail.example.com`, set at your server provider, not in this DNS. This page doesn't check it, but **Sending mode → Can this server send email?** does: see [Reverse DNS](deliverability.md#reverse-dns-ptr).
 
 With direct delivery, the check shows your RustMail DKIM key (TXT) and your server's IP in the SPF instead of the provider's: see [Sending mail](sending-mail.md#before-turning-it-on).
 

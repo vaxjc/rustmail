@@ -40794,6 +40794,17 @@
                 },
                 "fix": {
                   "type": "string"
+                },
+                "code": {
+                  "type": "string",
+                  "description": "Stable name of the result, e.g. ptr.mismatch (title, detail and fix are its English text)."
+                },
+                "params": {
+                  "type": "object",
+                  "description": "Values in the text: ip, host, found, provider and steps (where the provider's panel sets the PTR)…",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
                 }
               }
             }
