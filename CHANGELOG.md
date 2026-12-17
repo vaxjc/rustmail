@@ -9,7 +9,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 - **Connect with Cloudflare**: give permission on Cloudflare's page and RustMail sets up receiving
   and sending for the domain, with no tokens to copy. Needs an OAuth client in your Cloudflare
-  account, created once. The API token still works.
+  account and an empty `rustmail-email` Worker, created once. The API token still works.
 - **One-key setup of sending services** on the domain page: Resend (also with a *Connect* button),
   SendGrid, Mailgun, Postmark and Amazon SES. RustMail registers the domain, publishes the DNS
   records if Cloudflare is connected (or lists them), waits for verification and only then starts

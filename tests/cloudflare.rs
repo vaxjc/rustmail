@@ -94,9 +94,18 @@ async fn list_dns(h: HeaderMap, State(s): State<S>, Query(q): Query<HashMap<Stri
     )))
 }
 
+fn failure(code: i64, message: &str) -> (StatusCode, Json<Value>) {
+    (StatusCode::BAD_REQUEST, Json(json!({"success": false, "errors": [{"code": code, "message": message}], "result": null})))
+}
+
 async fn create_dns(h: HeaderMap, State(s): State<S>, Json(b): Json<Value>) -> R {
     authed(&h)?;
-    Ok(ok(add_dns(&mut s.lock().unwrap(), b)))
+    let mut cf = s.lock().unwrap();
+    let plain = |v: &Value| v["content"].as_str().unwrap().replace("\" \"", "").replace('"', "");
+    if cf.dns.iter().any(|r| r["type"] == b["type"] && r["name"] == b["name"] && plain(r) == plain(&b)) {
+        return Err(failure(81058, "An identical record already exists."));
+    }
+    Ok(ok(add_dns(&mut cf, b)))
 }
 
 async fn delete_dns(h: HeaderMap, State(s): State<S>, Path(id): Path<String>) -> R {
@@ -143,7 +152,12 @@ async fn routing_dns(h: HeaderMap, State(s): State<S>, Query(q): Query<HashMap<S
 
 async fn enable_routing(h: HeaderMap, State(s): State<S>, Json(b): Json<Value>) -> R {
     authed(&h)?;
-    let name = b["name"].as_str().unwrap().to_string();
+    // The name is only for subdomains: the zone's own is refused.
+    let name = match b["name"].as_str() {
+        Some("empresa.test") => return Err(failure(2007, "Invalid Input: must be a subdomains of empresa.test")),
+        Some(n) => n.to_string(),
+        None => "empresa.test".to_string(),
+    };
     let mut cf = s.lock().unwrap();
     // Like Cloudflare: it doesn't coexist with another provider's MX.
     if cf.dns.iter().any(|r| r["type"] == "MX" && r["name"] == name && !r["content"].as_str().unwrap().ends_with(".mx.cloudflare.net")) {
@@ -153,7 +167,9 @@ async fn enable_routing(h: HeaderMap, State(s): State<S>, Json(b): Json<Value>) 
         ));
     }
     cf.routing = name == "empresa.test";
-    for r in routing_records(&name) {
+    // An SPF record that's already there is left alone, and Cloudflare's isn't added.
+    let has_spf = cf.dns.iter().any(|r| r["name"] == name.as_str() && r["content"].as_str().unwrap().contains("v=spf1"));
+    for r in routing_records(&name).into_iter().filter(|r| !(has_spf && r["type"] == "TXT")) {
         add_dns(&mut cf, r);
     }
     if cf.leaks_to_apex {
@@ -251,7 +267,15 @@ async fn upload_script(h: HeaderMap, State(s): State<S>, Path((acc, name)): Path
     assert!(h.get("content-type").unwrap().to_str().unwrap().starts_with("multipart/form-data"));
     let text = String::from_utf8_lossy(&body).to_string();
     assert!(text.contains("export default") && text.contains("\"main_module\":\"worker.js\""));
-    s.lock().unwrap().workers.insert(name.clone(), text);
+    let mut cf = s.lock().unwrap();
+    // The OAuth permission updates Workers, but doesn't create them.
+    if h["authorization"].to_str().unwrap().contains("oauth-access-") && !cf.workers.contains_key(&name) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(json!({"success": false, "errors": [{"code": 10403, "message": "No access to the specified resource."}], "result": null})),
+        ));
+    }
+    cf.workers.insert(name.clone(), text);
     Ok(ok(json!({"id": name})))
 }
 
@@ -263,13 +287,27 @@ async fn subdomains(h: HeaderMap, State(s): State<S>) -> R {
 async fn create_subdomain(h: HeaderMap, State(s): State<S>, Json(b): Json<Value>) -> R {
     authed(&h)?;
     let sub = json!({"tag": "t1", "name": b["name"], "enabled": true});
-    s.lock().unwrap().subdomains.push(sub.clone());
+    let mut cf = s.lock().unwrap();
+    cf.subdomains.push(sub.clone());
+    // Cloudflare publishes the DKIM key itself, and a long one comes split in two strings.
+    if b["name"] == "empresa.test" {
+        let (a, z) = LONG_DKIM.split_at(255);
+        add_dns(&mut cf, json!({"type": "TXT", "name": "cf-bounce._domainkey.empresa.test", "content": format!("\"{a}\" \"{z}\"")}));
+    }
     Ok(ok(sub))
 }
+
+const LONG_DKIM: &str = concat!(
+    "v=DKIM1; h=sha256; k=rsa; p=",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+);
 
 async fn subdomain_dns(h: HeaderMap) -> R {
     authed(&h)?;
     Ok(ok(json!([
+        {"type": "TXT", "name": "cf-bounce._domainkey.empresa.test", "content": LONG_DKIM},
         {"type": "TXT", "name": "empresa.test", "content": "v=spf1 include:_spf.mx.cloudflare.net ~all"},
         {"type": "TXT", "name": "cf2024-1._domainkey.empresa.test", "content": "v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBg"},
         {"type": "TXT", "name": "_dmarc.empresa.test", "content": "v=DMARC1; p=none"},
@@ -613,6 +651,7 @@ async fn oauth_connection() {
         let url = reqwest::Url::parse(v["url"].as_str().unwrap()).unwrap();
         let q: HashMap<String, String> = url.query_pairs().into_owned().collect();
         assert_eq!(q["code_challenge_method"], "S256");
+        assert!(q["scope"].contains("workers-scripts.edit"), "{}", q["scope"]);
         assert!(q["scope"].contains("offline_access") && !q["scope"].contains("api-tokens"), "{}", q["scope"]);
         cf.lock().unwrap().challenge = q["code_challenge"].clone();
         q["state"].clone()
@@ -645,16 +684,34 @@ async fn oauth_connection() {
     // The first token was about to expire: it was renewed, and several requests at once renew it once.
     assert_eq!(cf.lock().unwrap().oauth, 2);
 
-    let (_, v) = call(
-        ana,
-        M::POST,
-        format!("{b}/admin/domains/{id}/cloudflare/receive"),
-        Some(json!({"inbound_url": "https://correo.empresa.test/api/inbound"})),
-    )
-    .await;
+    // Another app already sends from the domain: its SPF has to survive.
+    add_dns(
+        &mut cf.lock().unwrap(),
+        json!({"type": "TXT", "name": "empresa.test", "content": "\"v=spf1 include:_spf.otra-app.test ~all\""}),
+    );
+    let receive = async || {
+        let body = json!({"inbound_url": "https://correo.empresa.test/api/inbound"});
+        call(ana, M::POST, format!("{b}/admin/domains/{id}/cloudflare/receive"), Some(body)).await.1
+    };
+    let v = receive().await;
+    assert_eq!(v["ok"], false, "this permission can't create the Worker: {v}");
+    assert!(v.to_string().contains("create an empty one"), "{v}");
+    cf.lock().unwrap().workers.insert("rustmail-email".into(), String::new());
+    let v = receive().await;
     assert_eq!(v["ok"], true, "{v}");
     let (_, v) = call(ana, M::POST, format!("{b}/admin/domains/{id}/cloudflare/send"), Some(json!({"set_relay": true}))).await;
     assert_eq!(v["ok"], true, "{v}");
+    {
+        let cf = cf.lock().unwrap();
+        let at = |name: &str, what: &str| -> Vec<String> {
+            let all = cf.dns.iter().filter(|r| r["name"] == name).map(|r| r["content"].as_str().unwrap().to_string());
+            all.filter(|c| c.contains(what)).collect()
+        };
+        assert_eq!(at("empresa.test", "v=spf1"), ["v=spf1 include:_spf.otra-app.test include:_spf.mx.cloudflare.net ~all"]);
+        assert_eq!(at("cf-bounce._domainkey.empresa.test", "DKIM1").len(), 1, "not published twice");
+    }
+    let (_, s) = call(ana, M::GET, format!("{b}/admin/domains/{id}/cloudflare"), None).await;
+    assert_eq!((&s["receive"]["ready"], &s["send"]["ready"]), (&json!(true), &json!(true)), "{s}");
     let relay = rustmail::settings::relay(&app.db).await.unwrap().unwrap();
     assert_eq!((relay.username.as_str(), relay.password.as_str()), (rustmail::cloudflare::OAUTH_RELAY_USER, ""));
 

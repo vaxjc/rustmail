@@ -201,9 +201,10 @@ Cloudflare has no OAuth client shared by every RustMail server: each server uses
 
 1. In the Cloudflare dashboard, **Manage Account → OAuth clients**, create a client. It can stay private: it's only for your own account.
 2. As the redirect URL, paste the one shown on the domain page: `https://<your server>/api/admin/cloudflare/oauth/callback`.
-3. Choose **no authentication** for the token (public client with PKCE): there's no secret to keep.
-4. Add these permissions: `zone.read`, `dns.write`, `zone-settings.write`, `email-routing-rule.write`, `workers-scripts.write`, `email-sending.write` and `offline_access`.
-5. Paste the **client ID** into RustMail and save, or set it with `RUSTMAIL_CLOUDFLARE_CLIENT_ID`.
+3. Response type **Code**, grant types **Authorization Code** and **Refresh Token**, and token authentication method **None (PKCE)**: there's no secret to keep.
+4. Add these permissions: `zone.read` (*Zone: Read*), `dns.write` (*DNS: Edit*), `zone-settings.write` (*Zone Settings: Edit*), `email-routing-rule.write` (*Email Routing Rules: Edit*), `workers-scripts.edit` (*Workers: Edit*) and `email-sending.write` (*Email Sending: Edit*). `offline_access` comes with *Refresh Token*.
+5. In **Workers & Pages → Create → Hello World**, create an empty Worker named `rustmail-email`. *Workers: Edit* lets RustMail update that Worker but not create it; *Workers: Admin* could create it, and also delete any other Worker in your account.
+6. Paste the **client ID** into RustMail and save, or set it with `RUSTMAIL_CLOUDFLARE_CLIENT_ID`.
 
 From then on, **Connect with Cloudflare** is one click. The setup that runs when you come back never replaces anything of yours without asking: if the domain has another provider's MX records it stops and shows them, and if another sending server is in use it leaves it in place. RustMail renews the permission by itself, and **Disconnect** gives it back to Cloudflare.
 
@@ -232,7 +233,7 @@ Under *Zone Resources* choose your domains and under *Account Resources* your ac
 
 1. Deploys the `rustmail-email` Worker with the **public URL** of `/api/inbound` (must be HTTPS) and the **inbound secret** as a Worker secret.
 2. If the domain has MX records from **another provider**, it stops and shows them to you; it only deletes them if you check *Replace those MX records* (`--replace-mx` in the CLI). That service will stop receiving the domain's mail.
-3. Turns on Email Routing: Cloudflare publishes its MX and SPF records.
+3. Turns on Email Routing: Cloudflare publishes its MX and SPF records. If the domain already has an SPF record, RustMail adds Cloudflare to it.
 4. Sets the zone's **catch-all** rule to the Worker (for a subdomain, [one rule per address](#subdomains-in-cloudflare) instead). All the domain's mail reaches RustMail and RustMail rejects mailboxes that don't exist, so you don't need a rule per user or alias. Any custom rules you already had in Cloudflare still take priority.
 5. Switches RustMail's receiving mode to **Cloudflare**.
 

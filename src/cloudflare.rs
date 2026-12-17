@@ -169,13 +169,20 @@ impl DnsRecord {
     /// dot and without quotes in TXT records (Cloudflare adds or removes them depending on the case).
     pub fn same(&self, other: &DnsRecord) -> bool {
         fn norm(s: &str) -> String {
-            s.trim().trim_matches('"').trim_end_matches('.').to_ascii_lowercase()
+            txt_value(s).trim_end_matches('.').to_ascii_lowercase()
         }
         self.kind.eq_ignore_ascii_case(&other.kind)
             && norm(&self.name) == norm(&other.name)
             && norm(&self.content) == norm(&other.content)
             && (self.kind != "MX" || self.priority == other.priority)
     }
+}
+
+/// The text of a TXT record without its quotes. Values over 255 characters (a 2048-bit DKIM key) come
+/// split in several quoted strings, which count as one.
+fn txt_value(s: &str) -> String {
+    let s = s.trim();
+    if s.starts_with('"') { s.split('"').skip(1).step_by(2).collect() } else { s.to_string() }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -260,7 +267,7 @@ fn hint(status: u16, codes: &[i64], path: &str) -> &'static str {
     }
     if codes.contains(&10000) || codes.contains(&9106) || status == 403 {
         if path.contains("/workers/") {
-            return " — the token is missing the account permission \"Workers Scripts: Edit\".";
+            return " — the token is missing the account permission \"Workers Scripts: Edit\". If you connected without a token, the Worker has to exist already: create an empty one with that name in Cloudflare (Workers & Pages → Create → Hello World).";
         }
         if path.contains("/email/sending") {
             return " — the token is missing \"Email Sending: Edit\" (and the domain must be onboarded in Email Service).";
@@ -442,14 +449,16 @@ impl Client {
         Ok((records, missing))
     }
 
-    /// Lifts the lock Email Routing puts on the MX records of `name`.
-    pub async fn unlock_routing_dns(&self, zone: &str, name: &str) -> CfResult<Value> {
-        self.json(reqwest::Method::PATCH, &format!("/zones/{zone}/email/routing/dns"), json!({"name": name})).await
+    /// Lifts the lock Email Routing puts on the MX records of the zone itself.
+    pub async fn unlock_routing_dns(&self, zone: &str) -> CfResult<Value> {
+        self.json(reqwest::Method::PATCH, &format!("/zones/{zone}/email/routing/dns"), json!({})).await
     }
 
-    /// Enables Email Routing for `name`: Cloudflare publishes its MX and SPF there.
-    pub async fn enable_routing(&self, zone: &str, name: &str) -> CfResult<Value> {
-        self.json(reqwest::Method::POST, &format!("/zones/{zone}/email/routing/dns"), json!({"name": name})).await
+    /// Enables Email Routing for the zone itself, or for a `subdomain`: Cloudflare publishes its MX
+    /// and SPF there (the SPF only if there's none). Giving the zone's own name is an error (2007).
+    pub async fn enable_routing(&self, zone: &str, subdomain: Option<&str>) -> CfResult<Value> {
+        let body = subdomain.map_or_else(|| json!({}), |name| json!({"name": name}));
+        self.json(reqwest::Method::POST, &format!("/zones/{zone}/email/routing/dns"), body).await
     }
 
     pub async fn catch_all(&self, zone: &str) -> CfResult<Rule> {
@@ -631,8 +640,12 @@ pub async fn publish(cl: &Client, zone: &str, r: &DnsRecord) -> CfResult<Publish
     if matches!(r.kind.as_str(), "MX" | "CNAME") && !there.is_empty() {
         return Ok(Published::Conflict(format!("{} already has another {} record ({})", r.name, r.kind, there[0].content)));
     }
-    cl.create_dns(zone, &DnsRecord { id: None, ..r.clone() }).await?;
-    Ok(Published::Created)
+    match cl.create_dns(zone, &DnsRecord { id: None, ..r.clone() }).await {
+        Ok(_) => Ok(Published::Created),
+        // "An identical record already exists": Cloudflare publishes some of them on its own.
+        Err(e) if e.codes.contains(&81058) => Ok(Published::Already),
+        Err(e) => Err(e),
+    }
 }
 
 /// Hands a message to Email Service with the OAuth grant. Up to [`MAX_RECIPIENTS`] recipients.
@@ -838,6 +851,8 @@ mod tests {
             ttl: Some(1),
         };
         assert!(a.same(&b));
+        let split = DnsRecord { content: "\"v=spf1 include:_spf.mx\" \".cloudflare.net ~all\"".into(), ..a.clone() };
+        assert!(split.same(&b), "a long value comes in several strings");
         let mx1 = DnsRecord {
             id: None,
             kind: "MX".into(),

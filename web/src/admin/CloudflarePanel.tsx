@@ -40,7 +40,7 @@ export function tokenTemplateUrl(): string {
 }
 
 /** The same permissions for the OAuth client (see SCOPES in src/api/cloudflare.rs). */
-const OAUTH_SCOPES = "zone.read dns.write zone-settings.write email-routing-rule.write workers-scripts.write email-sending.write offline_access";
+const OAUTH_SCOPES = "zone.read dns.write zone-settings.write email-routing-rule.write workers-scripts.edit email-sending.write offline_access";
 
 /** Automatic domain setup with the Cloudflare API. */
 export function CloudflarePanel({ domainId, domainName, onChanged }: { domainId: string; domainName: string; onChanged: () => void }) {
@@ -208,6 +208,10 @@ function OauthConnect({ domainId, conn, onClient }: { domainId: string; conn: Cf
         <li>
           {t("cf.oauth.step.scopes")}
           <CodeValue value={OAUTH_SCOPES} copyLabel={t("cf.oauth.copyScopes")} />
+        </li>
+        <li>
+          {t.rich("cf.oauth.step.worker", { b: (c) => <strong>{c}</strong> })}
+          <CodeValue value="rustmail-email" copyLabel={t("cf.oauth.copyWorker")} />
         </li>
       </ol>
       <label className="field">

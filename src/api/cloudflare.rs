@@ -178,9 +178,11 @@ pub async fn disconnect(State(st): State<AppState>, _a: AdminUser) -> ApiResult<
 const CLIENT_ID_KEY: &str = "cloudflare_oauth_client";
 const STATE_COOKIE: &str = "cf_oauth_state";
 const OAUTH_PATH: &str = "/api/admin/cloudflare/oauth";
-/// Only what the setup uses. Nothing that could create other tokens.
+/// Only what the setup uses. Nothing that could create other tokens. `workers-scripts.edit` updates
+/// a Worker but can't create it; the one that can (`Admin`) could also delete every Worker in the
+/// account, so the Worker is created once by hand, empty.
 const SCOPES: &str =
-    "zone.read dns.write zone-settings.write email-routing-rule.write workers-scripts.write email-sending.write offline_access";
+    "zone.read dns.write zone-settings.write email-routing-rule.write workers-scripts.edit email-sending.write offline_access";
 
 fn env_client_id() -> Option<String> {
     crate::envvar::var("RUSTMAIL_CLOUDFLARE_CLIENT_ID").ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
@@ -508,10 +510,10 @@ impl Steps {
 async fn enable_routing(cl: &Client, zone: &Zone, domain: &str) -> Result<(), cloudflare::CfError> {
     let z = zone.id.as_str();
     if zone.name.eq_ignore_ascii_case(domain) {
-        return cl.enable_routing(z, &zone.name).await.map(|_| ());
+        return cl.enable_routing(z, None).await.map(|_| ());
     }
     let before: Vec<Option<String>> = cl.dns_records(z, "MX", &zone.name).await?.into_iter().map(|r| r.id).collect();
-    cl.enable_routing(z, domain).await?;
+    cl.enable_routing(z, Some(domain)).await?;
     let added: Vec<DnsRecord> = cl
         .dns_records(z, "MX", &zone.name)
         .await?
@@ -521,7 +523,7 @@ async fn enable_routing(cl: &Client, zone: &Zone, domain: &str) -> Result<(), cl
     if added.is_empty() {
         return Ok(());
     }
-    let _ = cl.unlock_routing_dns(z, &zone.name).await;
+    let _ = cl.unlock_routing_dns(z).await;
     for r in &added {
         if let Some(id) = &r.id {
             cl.delete_dns(z, id).await?;
@@ -595,13 +597,20 @@ pub async fn setup_receive(
     let below = !zone.name.eq_ignore_ascii_case(&domain);
     let enabled = cl.routing(z).await.map(|r| r.enabled).unwrap_or(false)
         || (below && cloudflare::routed_subdomains(&st.db).await?.contains_key(&domain));
-    let missing = cl.routing_dns(&zone, &domain).await.map(|(_, m)| m.len()).unwrap_or(1);
-    if enabled && missing == 0 {
+    let mx_published = cl.routing_dns(&zone, &domain).await.is_ok_and(|(_, missing)| missing.iter().all(|r| r.kind != "MX"));
+    if enabled && mx_published {
         steps.skip("routing", "Email Routing was already active with its records");
     } else if let Err(e) = enable_routing(&cl, &zone, &domain).await {
         return Ok(steps.fail("routing", e));
     } else {
         steps.ok("routing", format!("Email Routing enabled for {domain}; Cloudflare published its MX and SPF records"));
+    }
+    // If the domain already had an SPF record, Cloudflare leaves its own out: it's added to that one.
+    let missing = cl.routing_dns(&zone, &domain).await.map(|(_, m)| m).unwrap_or_default();
+    for r in missing.iter().filter(|r| r.kind == "TXT") {
+        if let Err(e) = publish_step(&cl, z, r, &mut steps).await {
+            return Ok(steps.fail("dns", e));
+        }
     }
 
     if below {
