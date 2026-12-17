@@ -220,7 +220,7 @@ impl Net for MockNet {
         Ok(self.ips.lock().expect("mutex").get(host.trim_end_matches('.')).cloned().unwrap_or_default())
     }
     async fn txt(&self, name: &str) -> Lookup<Vec<String>> {
-        Ok(self.txt.lock().expect("mutex").get(name.trim_end_matches('.')).cloned().unwrap_or_default())
+        self.txt.lock().expect("mutex").get(name.trim_end_matches('.')).cloned().ok_or(DnsError::NxDomain)
     }
     async fn ptr(&self, ip: IpAddr) -> Lookup<Vec<String>> {
         Ok(self.ptr.lock().expect("mutex").get(&ip).cloned().unwrap_or_default())

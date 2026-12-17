@@ -486,7 +486,11 @@ fn norm(s: &str) -> String {
 
 /// Is the key's DKIM TXT published? (compares the public key, ignoring whitespace).
 pub async fn dkim_published(net: &dyn Net, key: &dkim::DkimKey) -> Option<bool> {
-    let txt = net.txt(&key.dns_host()).await.ok()?;
+    let txt = match net.txt(&key.dns_host()).await {
+        Ok(t) => t,
+        Err(DnsError::NxDomain) => return Some(false),
+        Err(_) => return None,
+    };
     let want = norm(&key.dns_value());
     let p = |s: &str| s.split(';').find_map(|x| x.trim().strip_prefix("p=").map(|v| v.split_whitespace().collect::<String>()));
     Some(txt.iter().any(|t| norm(t) == want || p(t) == Some(key.public_key.clone())))
@@ -593,10 +597,20 @@ async fn domain_checks(
                 format!("dkim:{domain}"),
                 format!("DKIM for {domain}"),
                 status,
-                if status == Level::Ok { format!("Published at {}.", k.dns_host()) } else { format!("The TXT {} is missing.", k.dns_host()) },
-                (status != Level::Ok).then(|| "Copy the TXT record from the list below to your DNS provider. We sign anyway, but without the key published the signature isn't valid.".into()),
+                match status {
+                    Level::Ok => format!("Published at {}.", k.dns_host()),
+                    Level::Unknown => format!("Couldn't look up {} right now.", k.dns_host()),
+                    _ => format!("The TXT {} is missing.", k.dns_host()),
+                },
+                (status == Level::Fail).then(|| "Copy the TXT record from the list below to your DNS provider. We sign anyway, but without the key published the signature isn't valid.".into()),
             )
-            .tr(if status == Level::Ok { "dkim.ok" } else { "dkim.missing" }, &[("domain", &domain), ("host", &k.dns_host())]));
+            .tr(
+                match status {
+                    Level::Ok => "dkim.ok",
+                    Level::Unknown => "dkim.unknown",
+                    _ => "dkim.missing",
+                },
+                &[("domain", &domain), ("host", &k.dns_host())]));
         }
         records.push(DnsLine {
             kind: "TXT".into(),

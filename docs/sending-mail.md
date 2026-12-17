@@ -165,9 +165,9 @@ By default mail only goes out over **IPv4** (many VPS IPv6 addresses have no PTR
 | **DKIM** | The TXT record `rustmail<yyyymm>._domainkey.<domain>` with the public key. Keys are created automatically and the private key never leaves the server (encrypted at rest if that's enabled). |
 | **DMARC** | `_dmarc.<domain>`; start with `p=none` and tighten it once everything passes. |
 
-The exact records are shown below the checks, ready to copy, and also in **Admin → Domains** (which in direct mode shows your DKIM and your IP in the SPF instead of the provider's).
+The page shows how many things need fixing; **View details** opens the explanations. The exact records are there under **DNS records**, ready to copy, and also in **Admin → Domains** (which in direct mode shows your DKIM and your IP in the SPF instead of the provider's).
 
-Turning direct delivery on in the web app runs these checks automatically. To get your mail into the inbox, follow [Staying out of spam](deliverability.md).
+With direct delivery on, the web app runs these checks each time you open the page. Right after you turn it on, the details open by themselves if something needs fixing. To get your mail into the inbox, follow [Staying out of spam](deliverability.md).
 
 ### Limits, warm-up and pause
 

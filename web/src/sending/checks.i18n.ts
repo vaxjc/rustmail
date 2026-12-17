@@ -35,6 +35,7 @@ const en = {
   "spf.mismatch": "The SPF for {domain} doesn't include {ip}.",
   "dkim.ok": "Published at {host}.",
   "dkim.missing": "The TXT record {host} is missing.",
+  "dkim.unknown": "Couldn't look up {host} right now.",
   "dkim.nokey": "There's no DKIM key for this domain yet.",
   "dmarc.ok": "Published: {value}",
   "dmarc.missing": "There's no DMARC record. Large mailbox providers ask for it.",
@@ -59,6 +60,13 @@ const en = {
   "note.dkimRsa": "DKIM (RSA-2048): signs your messages. Essential.",
   "note.dkimEd": "DKIM (Ed25519): an additional, more modern signature. Optional; it's used as soon as you publish it.",
   "note.dmarc": "DMARC: start with p=none; once SPF and DKIM have passed for a few weeks, raise it to p=quarantine.",
+  "sum.fix": { one: "{count} thing to fix", other: "{count} things to fix" },
+  "sum.review": { one: "{count} to review", other: "{count} to review" },
+  "sum.ok": "Everything is fine.",
+  "sum.none": "Not checked yet.",
+  "sum.open": "View details",
+  "sum.fine": { one: "{count} correct check", other: "{count} correct checks" },
+  "sum.unknown": "Couldn't be checked",
   "guide": "Guide: reverse DNS and staying out of spam",
 };
 
@@ -96,6 +104,7 @@ const es: Translations<typeof en> = {
   "spf.mismatch": "El SPF de {domain} no incluye {ip}.",
   "dkim.ok": "Publicado en {host}.",
   "dkim.missing": "Falta el registro TXT {host}.",
+  "dkim.unknown": "No se pudo consultar {host} ahora.",
   "dkim.nokey": "Este dominio aún no tiene clave DKIM.",
   "dmarc.ok": "Publicado: {value}",
   "dmarc.missing": "No hay registro DMARC. Los grandes proveedores lo piden.",
@@ -120,6 +129,13 @@ const es: Translations<typeof en> = {
   "note.dkimRsa": "DKIM (RSA-2048): firma tus mensajes. Imprescindible.",
   "note.dkimEd": "DKIM (Ed25519): firma adicional y más moderna. Opcional; se usa en cuanto la publicas.",
   "note.dmarc": "DMARC: empieza con p=none; cuando SPF y DKIM lleven unas semanas pasando, súbelo a p=quarantine.",
+  "sum.fix": { one: "{count} cosa por arreglar", other: "{count} cosas por arreglar" },
+  "sum.review": { one: "{count} por revisar", other: "{count} por revisar" },
+  "sum.ok": "Todo está bien.",
+  "sum.none": "Aún sin comprobar.",
+  "sum.open": "Ver detalles",
+  "sum.fine": { one: "{count} comprobación correcta", other: "{count} comprobaciones correctas" },
+  "sum.unknown": "No se pudo comprobar",
   "guide": "Guía: DNS inverso y cómo no caer en spam",
 };
 

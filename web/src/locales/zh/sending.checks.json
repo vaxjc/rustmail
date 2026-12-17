@@ -32,6 +32,7 @@
   "spf.mismatch": "{domain} 的 SPF 不包含 {ip}。",
   "dkim.ok": "已发布于 {host}。",
   "dkim.missing": "缺少 TXT 记录 {host}。",
+  "dkim.unknown": "暂时无法查询 {host}。",
   "dkim.nokey": "此域名还没有 DKIM 密钥。",
   "dmarc.ok": "已发布：{value}",
   "dmarc.missing": "没有 DMARC 记录。大型邮箱服务商要求提供。",
@@ -56,5 +57,18 @@
   "note.dkimRsa": "DKIM（RSA-2048）：为您的邮件签名。必需。",
   "note.dkimEd": "DKIM（Ed25519）：额外的、更现代的签名。可选；发布后即开始使用。",
   "note.dmarc": "DMARC：从 p=none 开始；SPF 和 DKIM 连续通过几周后，提高到 p=quarantine。",
+  "sum.fix": {
+    "other": "{count} 项需要修复"
+  },
+  "sum.review": {
+    "other": "{count} 项需要检查"
+  },
+  "sum.ok": "一切正常。",
+  "sum.none": "尚未检查。",
+  "sum.open": "查看详情",
+  "sum.fine": {
+    "other": "{count} 项检查正常"
+  },
+  "sum.unknown": "无法检查",
   "guide": "指南：反向 DNS 与避免进入垃圾邮件"
 }

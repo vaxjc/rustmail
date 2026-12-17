@@ -32,6 +32,7 @@
   "spf.mismatch": "Der SPF für {domain} enthält {ip} nicht.",
   "dkim.ok": "Veröffentlicht unter {host}.",
   "dkim.missing": "Der TXT-Eintrag {host} fehlt.",
+  "dkim.unknown": "{host} konnte momentan nicht abgefragt werden.",
   "dkim.nokey": "Für diese Domain gibt es noch keinen DKIM-Schlüssel.",
   "dmarc.ok": "Veröffentlicht: {value}",
   "dmarc.missing": "Es gibt keinen DMARC-Eintrag. Große Anbieter verlangen ihn.",
@@ -56,5 +57,21 @@
   "note.dkimRsa": "DKIM (RSA-2048): signiert deine Nachrichten. Unverzichtbar.",
   "note.dkimEd": "DKIM (Ed25519): zusätzliche, modernere Signatur. Optional; wird genutzt, sobald du sie veröffentlichst.",
   "note.dmarc": "DMARC: beginne mit p=none; wenn SPF und DKIM einige Wochen bestanden haben, erhöhe auf p=quarantine.",
+  "sum.fix": {
+    "one": "{count} Punkt zu beheben",
+    "other": "{count} Punkte zu beheben"
+  },
+  "sum.review": {
+    "one": "{count} zu prüfen",
+    "other": "{count} zu prüfen"
+  },
+  "sum.ok": "Alles in Ordnung.",
+  "sum.none": "Noch nicht geprüft.",
+  "sum.open": "Details anzeigen",
+  "sum.fine": {
+    "one": "{count} Prüfung in Ordnung",
+    "other": "{count} Prüfungen in Ordnung"
+  },
+  "sum.unknown": "Konnte nicht geprüft werden",
   "guide": "Anleitung: Reverse DNS und wie du Spam-Ordner vermeidest"
 }

@@ -32,6 +32,7 @@
   "spf.mismatch": "De SPF van {domain} bevat {ip} niet.",
   "dkim.ok": "Gepubliceerd op {host}.",
   "dkim.missing": "Het TXT-record {host} ontbreekt.",
+  "dkim.unknown": "{host} kon nu niet worden opgezocht.",
   "dkim.nokey": "Dit domein heeft nog geen DKIM-sleutel.",
   "dmarc.ok": "Gepubliceerd: {value}",
   "dmarc.missing": "Er is geen DMARC-record. Grote aanbieders vragen erom.",
@@ -56,5 +57,21 @@
   "note.dkimRsa": "DKIM (RSA-2048): ondertekent je berichten. Onmisbaar.",
   "note.dkimEd": "DKIM (Ed25519): extra, modernere handtekening. Optioneel; wordt gebruikt zodra je die publiceert.",
   "note.dmarc": "DMARC: begin met p=none; als SPF en DKIM een paar weken slagen, verhoog naar p=quarantine.",
+  "sum.fix": {
+    "one": "{count} punt om op te lossen",
+    "other": "{count} punten om op te lossen"
+  },
+  "sum.review": {
+    "one": "{count} om na te kijken",
+    "other": "{count} om na te kijken"
+  },
+  "sum.ok": "Alles is in orde.",
+  "sum.none": "Nog niet gecontroleerd.",
+  "sum.open": "Details bekijken",
+  "sum.fine": {
+    "one": "{count} controle in orde",
+    "other": "{count} controles in orde"
+  },
+  "sum.unknown": "Kon niet worden gecontroleerd",
   "guide": "Handleiding: reverse DNS en uit de spam blijven"
 }

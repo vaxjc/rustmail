@@ -75,12 +75,11 @@ function detect(mode: SendMode, relay: AdminSettings["relay"]): { method: Method
 export function SendMethodChooser({
   adminEmail,
   onSaved,
-  autoCheck = false,
+  wizard = false,
 }: {
   adminEmail: string;
   onSaved?: (m: MethodId) => void;
-  /** Check as soon as the page opens with direct delivery on (the wizard); in Admin, when turning it on or with the button. */
-  autoCheck?: boolean;
+  wizard?: boolean;
 }) {
   const t = useT();
   const [settings, setSettings] = useState<AdminSettings | null>(null);
@@ -241,7 +240,7 @@ export function SendMethodChooser({
         ))}
       </fieldset>
 
-      {!autoCheck && method !== "direct" && method !== "rustmail" && (
+      {!wizard && method !== "direct" && method !== "rustmail" && (
         <p className="adm-hint">{t.rich("chooser.autoTip", { link: (c) => <Link to="/admin/domains">{c}</Link> })}</p>
       )}
       <form className="snd-creds" onSubmit={(e) => void save(e)} noValidate>
@@ -334,7 +333,7 @@ export function SendMethodChooser({
             />
           </label>
         )}
-        {method === "direct" && (
+        {method === "direct" && saved !== "direct" && (
           <div className="adm-banner warn">
             <Info size={18} />
             <span>{t("chooser.directWarning")}</span>
@@ -364,7 +363,7 @@ export function SendMethodChooser({
         )}
       </form>
 
-      {method === "direct" && <ReadinessPanel key={mode} auto={(autoCheck || turnedOn) && saved === "direct"} />}
+      {method === "direct" && <ReadinessPanel key={mode} auto={saved === "direct"} openOnProblems={turnedOn} />}
     </div>
   );
 }

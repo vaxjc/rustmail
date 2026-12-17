@@ -32,6 +32,7 @@
   "spf.mismatch": "SPF dla {domain} nie zawiera {ip}.",
   "dkim.ok": "Opublikowano w {host}.",
   "dkim.missing": "Brakuje rekordu TXT {host}.",
+  "dkim.unknown": "Nie można teraz sprawdzić {host}.",
   "dkim.nokey": "Ta domena nie ma jeszcze klucza DKIM.",
   "dmarc.ok": "Opublikowano: {value}",
   "dmarc.missing": "Nie ma rekordu DMARC. Duzi dostawcy go wymagają.",
@@ -56,5 +57,27 @@
   "note.dkimRsa": "DKIM (RSA-2048): podpisuje Twoje wiadomości. Niezbędny.",
   "note.dkimEd": "DKIM (Ed25519): dodatkowy, nowocześniejszy podpis. Opcjonalny; używany od chwili publikacji.",
   "note.dmarc": "DMARC: zacznij od p=none; gdy SPF i DKIM przechodzą od kilku tygodni, zmień na p=quarantine.",
+  "sum.fix": {
+    "one": "{count} rzecz do naprawienia",
+    "few": "{count} rzeczy do naprawienia",
+    "many": "{count} rzeczy do naprawienia",
+    "other": "{count} rzeczy do naprawienia"
+  },
+  "sum.review": {
+    "one": "{count} do sprawdzenia",
+    "few": "{count} do sprawdzenia",
+    "many": "{count} do sprawdzenia",
+    "other": "{count} do sprawdzenia"
+  },
+  "sum.ok": "Wszystko w porządku.",
+  "sum.none": "Jeszcze nie sprawdzono.",
+  "sum.open": "Pokaż szczegóły",
+  "sum.fine": {
+    "one": "{count} test bez zastrzeżeń",
+    "few": "{count} testy bez zastrzeżeń",
+    "many": "{count} testów bez zastrzeżeń",
+    "other": "{count} testu bez zastrzeżeń"
+  },
+  "sum.unknown": "Nie udało się sprawdzić",
   "guide": "Poradnik: odwrotny DNS i jak unikać spamu"
 }

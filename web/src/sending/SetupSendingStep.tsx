@@ -13,7 +13,7 @@ export function SetupSendingStep({ adminEmail, onDone }: { adminEmail: string; o
       <p className="muted adm-setup-lead">
         {t("setup.lead")}
       </p>
-      <SendMethodChooser adminEmail={adminEmail} onSaved={setSaved} autoCheck />
+      <SendMethodChooser adminEmail={adminEmail} onSaved={setSaved} wizard />
       <div className="adm-setup-actions">
         <button type="button" className="btn outline adm-tall" onClick={onDone}>
           {saved ? t("action.continue") : t("setup.notNow")}

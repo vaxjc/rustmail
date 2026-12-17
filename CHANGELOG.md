@@ -5,6 +5,18 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-17
+
+### Changed
+
+- "Can this server send email?" takes one line with how many things need fixing; the explanations and
+  the DNS records open in a dialog. With direct delivery on, it checks when the page opens.
+- The direct delivery warning is no longer shown once direct delivery is in use.
+
+### Fixed
+
+- That check said "Not checked" instead of "Missing" when a domain's DKIM record didn't exist.
+
 ## [0.2.0] — 2026-12-16
 
 Upgrading from 0.1.0: the database migrates by itself at startup and can't go back, so make a backup
@@ -276,5 +288,6 @@ The following is still accepted (with a notice in the log):
   Vault's local store (`orbita-boveda`) keep their names: they are part of the on-disk format and
   renaming them would make existing data unreadable.
 
+[0.2.1]: https://github.com/vaxjc/rustmail/releases/tag/v0.2.1
 [0.2.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vaxjc/rustmail/releases/tag/v0.1.0

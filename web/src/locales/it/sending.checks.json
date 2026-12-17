@@ -32,6 +32,7 @@
   "spf.mismatch": "L’SPF di {domain} non include {ip}.",
   "dkim.ok": "Pubblicato in {host}.",
   "dkim.missing": "Manca il record TXT {host}.",
+  "dkim.unknown": "Al momento non è stato possibile consultare {host}.",
   "dkim.nokey": "Questo dominio non ha ancora una chiave DKIM.",
   "dmarc.ok": "Pubblicato: {value}",
   "dmarc.missing": "Non c’è un record DMARC. I grandi provider lo richiedono.",
@@ -56,5 +57,21 @@
   "note.dkimRsa": "DKIM (RSA-2048): firma i tuoi messaggi. Indispensabile.",
   "note.dkimEd": "DKIM (Ed25519): firma aggiuntiva e più moderna. Facoltativa; viene usata appena la pubblichi.",
   "note.dmarc": "DMARC: inizia con p=none; quando SPF e DKIM sono validi da qualche settimana, passa a p=quarantine.",
+  "sum.fix": {
+    "one": "{count} cosa da correggere",
+    "other": "{count} cose da correggere"
+  },
+  "sum.review": {
+    "one": "{count} da controllare",
+    "other": "{count} da controllare"
+  },
+  "sum.ok": "Tutto a posto.",
+  "sum.none": "Non ancora controllato.",
+  "sum.open": "Vedi dettagli",
+  "sum.fine": {
+    "one": "{count} controllo corretto",
+    "other": "{count} controlli corretti"
+  },
+  "sum.unknown": "Impossibile controllare",
   "guide": "Guida: DNS inverso e come evitare lo spam"
 }
