@@ -38,7 +38,7 @@ hex = "0.4.3"
 hmac = "0.13"
 lettre = { version = "0.11.26", default-features = false, features = ["tokio1", "tokio1-rustls", "ring", "rustls-native-certs", "smtp-transport", "builder"] }
 # `generate`: RSA/Ed25519 DKIM keys for direct delivery (see src/direct_send/dkim.rs).
-mail-auth = { version = "0.7", features = ["generate"] }
+mail-auth = { version = "0.17", features = ["generate"] }
 mail-parser = "0.11.9"
 psl = "2.1.276"
 # Filters with regular expressions (see src/rules.rs): compiled with size limits, linear time.
