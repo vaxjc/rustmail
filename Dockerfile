@@ -25,7 +25,7 @@ RUN npm run build
 ############################
 # 2) Rust binary in release mode
 ############################
-FROM rust:1.100-trixie AS build
+FROM rust:1.101-trixie AS build
 WORKDIR /src
 
 # Dependency cache: build a dummy project with the same Cargo.toml/Cargo.lock.
